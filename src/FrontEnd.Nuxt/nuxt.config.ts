@@ -101,10 +101,6 @@ export default defineNuxtConfig({
       applicationInsightsConnectionString: '',
     },
   },
-  appConfig: {
-    name: 'YoFi.V3',
-    icon: 'dollar-sign',
-  },
   nitro: {
     prerender: {
       routes: ['/health'],
