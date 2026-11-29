@@ -163,9 +163,11 @@ infrastructure provisioning is a manual step run from a local clone of this repo
 Run from a local clone of this site config repo:
 
 ```powershell
-.\Provision-Resources.ps1 `
+.\scripts\Provision-Resources.ps1 `
     -ResourceGroup "<resource_group>" `
+    -ResourceGroupFE "<resource_group_fe>" `
     -Location "<location>" `
+    -StaticWebAppLocation "<static_webapp_region>" `
     -ParametersFile "<path/to/this/repo>/infra/parameters.json"
 ```
 

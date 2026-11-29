@@ -95,7 +95,7 @@ Seeding is split across two sources:
 ### Create a site config repo
 
 Create a private site config repository for the deployment. Follow the
-[Site Config Template README](../../site-config-template/README.md) to bootstrap and populate it.
+[Site Config Template README](../infra/site-config-template/README.md) to bootstrap and populate it.
 The provisioning script expects `infra/parameters.json` from that repo; the pipeline requires
 `backend/config.toml` and `frontend/` from it as well.
 
@@ -156,7 +156,7 @@ A successful run prints the server version and exits cleanly.
 ### Apply PostgreSQL Migrations
 
 Apply migrations from your local machine using
-[`Apply-PostgresMigration.ps1`](scripts/Apply-PostgresMigration.ps1) to verify the migration
+[`scripts/Apply-PostgresMigration.ps1`](scripts/Apply-PostgresMigration.ps1) to verify the migration
 SQL works correctly before the pipeline runs it.
 
 Generate a migration script locally
@@ -170,7 +170,7 @@ This will generate a Migration SQL script '.\out\postgres-migration.sql'
 Next, we will apply it to the remote server
 
 ```powershell
-.\Apply-PostgresMigration.ps1 `
+.\scripts\Apply-PostgresMigration.ps1 `
     -PostgresServerFqdn "<postgres_fqdn>" `
     -DatabaseName "<database_name>" `
     -MigrationSqlPath .\out\postgres-migration.sql
@@ -182,7 +182,7 @@ Run [`scripts/Grant-AppServiceRole.ps1`](scripts/Grant-AppServiceRole.ps1) to gr
 Service managed identity DML-only access. Only needed after first provisioning.
 
 ```powershell
-.\Grant-AppServiceRole.ps1 -ResourceGroup <resource_group> `
+.\scripts\Grant-AppServiceRole.ps1 -ResourceGroup <resource_group> `
     -WebAppName <web_name> `
     -PostgresServerFqdn <postgres_fqdn> `
     -DatabaseName <database_name>

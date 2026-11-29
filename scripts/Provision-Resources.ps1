@@ -3,30 +3,51 @@
 Provisions Azure resources for the YoFi.V3 application.
 
 .DESCRIPTION
-This script creates an Azure Resource Group and deploys all required Azure resources
-using Bicep templates. It provisions a Static Web App, Web App, Log Analytics Workspace,
-and Application Insights, then outputs the deployment information needed for CI/CD pipelines.
+This script creates Azure Resource Groups and deploys all required Azure resources
+using Bicep templates. It provisions a Static Web App (in a dedicated frontend resource
+group), Web App, Log Analytics Workspace, and Application Insights, then outputs the
+deployment information needed for CI/CD pipelines.
 
 .PARAMETER ResourceGroup
-The name of the Azure Resource Group to create or use. This parameter is required.
+The name of the primary Azure Resource Group to create or use (backend resources).
+This parameter is required.
+
+.PARAMETER ResourceGroupFE
+The name of the Azure Resource Group for the frontend Static Web App. Keeping the
+frontend in a separate resource group allows the backend to be torn down and
+reprovisioned without losing the Static Web App custom domain configuration.
+This parameter is required.
 
 .PARAMETER Location
-The Azure region where the Resource Group will be created (e.g., "eastus", "westus2").
+The Azure region where the primary Resource Group will be created (e.g., "eastus", "westus2").
 This parameter is required.
 
 .PARAMETER StaticWebAppLocation
-The Azure region where the Static Web App will be created. This may differ from the
-Resource Group location. This parameter is required.
+The Azure region where the Static Web App will be created. Static Web Apps are only
+available in a limited set of regions (westus2, centralus, eastus2, westeurope, eastasia).
+This parameter is required.
+
+.PARAMETER ParametersFile
+Path to the parameters.json file from the site config repo (infra/parameters.json).
+This file supplies site-specific values such as database name, Key Vault reference,
+Postgres server details, and custom domain names.
+This parameter is required.
 
 .EXAMPLE
-.\Provision-Resources.ps1 -ResourceGroup "yofi-rg" -Location "eastus" -StaticWebAppLocation "eastus2"
-Creates a resource group in East US and provisions all resources with the Static Web App in East US 2.
+.\Provision-Resources.ps1 `
+    -ResourceGroup "yofi-rg" `
+    -ResourceGroupFE "yofi-fe-rg" `
+    -Location "eastus" `
+    -StaticWebAppLocation "eastus2" `
+    -ParametersFile "C:\repos\site-config\infra\parameters.json"
+Creates resource groups in East US and provisions all resources with the Static Web App in East US 2.
 
 .OUTPUTS
 The script outputs deployment information including:
 - Resource names (Static Web App, Web App, Log Analytics, App Insights)
 - Endpoints (Frontend URL, Backend API URL)
 - Deployment pipeline inputs (tokens and connection strings)
+- DNS settings for custom domain verification
 
 .NOTES
 Requires Azure CLI to be installed and authenticated.
@@ -49,16 +70,29 @@ param(
     $Location,
     [Parameter(Mandatory=$true)]
     [string]
-    $StaticWebAppLocation
+    $StaticWebAppLocation,
+    [Parameter(Mandatory=$true)]
+    [string]
+    $ParametersFile
 )
 
 $ErrorActionPreference = "Stop"
 
 try {
+    if (-not (Test-Path $ParametersFile)) {
+        throw "Parameters file not found: $ParametersFile"
+    }
+
     Write-Host "Creating Resource Group $ResourceGroup in $Location..." -ForegroundColor Cyan
     az group create --name $ResourceGroup --location $Location
     if ($LASTEXITCODE -ne 0) {
         throw "Failed to create resource group with exit code $LASTEXITCODE"
+    }
+
+    Write-Host "Creating Frontend Resource Group $ResourceGroupFE in $Location..." -ForegroundColor Cyan
+    az group create --name $ResourceGroupFE --location $Location
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to create frontend resource group with exit code $LASTEXITCODE"
     }
 
     Write-Host "Deploying to Resource Group $ResourceGroup..." -ForegroundColor Cyan
@@ -72,7 +106,7 @@ try {
     $DeploymentName = "Deploy-$(Get-Random)"
     Write-Verbose "Deployment name: $DeploymentName"
 
-    $result = az deployment group create --name $DeploymentName --resource-group $ResourceGroup --template-file $TemplatePath --parameter staticWebAppLocation=$StaticWebAppLocation --parameter frontEndResourceGroup=$ResourceGroupFE | ConvertFrom-Json
+    $result = az deployment group create --name $DeploymentName --resource-group $ResourceGroup --template-file $TemplatePath --parameters "@$ParametersFile" --parameter staticWebAppLocation=$StaticWebAppLocation --parameter frontEndResourceGroup=$ResourceGroupFE | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0) {
         throw "Deployment failed with exit code $LASTEXITCODE"
     }

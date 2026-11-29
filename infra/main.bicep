@@ -1,6 +1,6 @@
 //
 // Provisions a complete set of needed production resources for
-// ListsWebApp V4 UAT
+// YoFi.V3 production deployments
 //
 // Includes:
 //    * Azure Static Web App hosting the front-end Nuxt application
