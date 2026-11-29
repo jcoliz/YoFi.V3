@@ -123,6 +123,13 @@ Double-check that the configuration key, e.g. `IdentitySeeder--Site--Users--0--P
 
 Currently we use `YoFi-Release` and `YoFi-UAT` for deployment monikers.
 
+### Pre-configure DNS Entries
+
+Provisioning goes most smoothly if we set the DNS entries up with our DNS provider *before* provisioning. We can
+set up the `CNAME` entries now. Later, we will come back and add domain validation entries.
+
+To find the needed values, run the `Provision-Resources.ps1` script with the `-WhatIf` switch.
+
 ### Provision Azure Resources
 
 Note that this environment crosses two resource groups. `ResourceGroupFE` contains only the front end static web app. `ResourceGroup` contains everything else.
@@ -213,3 +220,7 @@ To deploy to UAT:
 git tag 0.0.0-alpha.0 -m "Initial Release"
 git push --tags
 ```
+
+### Validate DNS Entries
+
+TODO
