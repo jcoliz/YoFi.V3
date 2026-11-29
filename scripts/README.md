@@ -167,6 +167,9 @@ available for downstream users to supply their own password.
 ### Azure Deployment
 
 ```powershell
+# Preview what resources would be created (no changes made)
+.\Provision-Resources.ps1 -ResourceGroup "yofi-rg" -ResourceGroupFE "yofi-fe-rg" -Location "eastus2" -StaticWebAppLocation "eastus2" -ParametersFile "C:\site-config\infra\parameters.json" -WhatIf
+
 # Provision Azure resources (includes JWT key generation)
 .\Provision-Resources.ps1 -ResourceGroup "yofi-rg" -Location "eastus2" -StaticWebAppLocation "eastus2"
 
