@@ -55,6 +55,12 @@ This folder contains scripts of many different kinds. Often these would be scatt
 |--------|----------|
 | [`Generate-ApiClient.ps1`](Generate-ApiClient.ps1) | Generates TypeScript API client for frontend from backend API specification using NSwag |
 
+### CI Utilities
+
+| Script | Synopsis |
+|--------|----------|
+| [`New-CiTestPassword.ps1`](New-CiTestPassword.ps1) | Generates a random password for CI functional tests and sets it as a secret Azure Pipelines variable |
+
 ### Build Utilities
 
 | Script | Synopsis |
