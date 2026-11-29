@@ -59,15 +59,17 @@ Email = "admin@your-domain.com"
 UserName = "Administrator"
 Roles = [ "Administrator" ]
 
-# Optional: seed lists owned by a seeded user.
+# Optional: seed workspaces owned by a seeded user.
 
-[[IdentitySeeder.Site.Lists]]
+[[IdentitySeeder.Site.Tenants]]
 Key = "00000000-0000-0000-0000-000000000000"
-Name = "Main List"
+Name = "Demo Tenant"
+Description = "This is the demo tenant."
 OwnerName = "Administrator"
 
-# Optional: seed entitlements granting a role access to a list.
+# Optional: seed workspace roles to a seeded user.
 
-[[IdentitySeeder.Site.RoleClaims]]
-Role = "Administrator"
-Claims = [ { Type = "entitlement", Value = "00000000-0000-0000-0000-000000000000:Read:Write:Manage:Default" } ]
+[[IdentitySeeder.Site.TenantRoles]]
+Key = "00000000-0000-0000-0000-000000000000"
+UserName = "Administrator"
+Role = "Owner"

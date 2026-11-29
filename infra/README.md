@@ -85,12 +85,13 @@ Seeding is split across two sources:
 
 ### JWT Key in Azure Key Vault
 
-1. Create a JWT key for the deployment. Use `New-JwtKey.ps1` to generate a JWT signing key.
+1. Create a JWT key for the deployment.
 2. Store it in Azure Key Vault. Use the Audience value matching the Jwt:Audience setting in your site configuration.
 
-  ```powershell
-  az keyvault secret set --vault-name <kv-name> --name "<Audience>--Jwt--Key" --value "<base64-encoded-key>"
-  ```
+```powershell
+$env:JWT_KEY = ./scripts/New-JwtKey.ps1
+az keyvault secret set --vault-name <kv-name> --name "<Audience>--Jwt--Key" --value $env:JWT_KEY
+```
 
 ### Create a site config repo
 
@@ -104,11 +105,17 @@ The provisioning script expects `infra/parameters.json` from that repo; the pipe
 Production deployments must have a user registered having the Functional Test role. Currently, we seed a user name and password in the site config repo.
 In the future, we should move to seeding an invitation.
 
+Create a password and save it to a file locally
+
+```powershell
+.\scripts\New-Password.ps1 -OutFile out/pw0
+```
+
 The user's password must be available to the deployment pipeline, so it can run functional tests against the deployed bits.
 Add the password to the key vault, taking care to ensure that the password matches exactly!
 
 ```powershell
-az keyvault secret set --vault-name <kv-name> --name "{Deployment}--testPword" --value "<tester-password>"
+az keyvault secret set --vault-name <kv-name> --name "{Deployment}--testPword" --file out/pw0
 ```
 
 Likewise, if we're seeding the test user (which is the current required state, because invitations are not implemented yet),
@@ -116,19 +123,12 @@ the backend seeder needs the password at runtime. So, we must also set the passw
 by the backend configuration.
 
 ```powershell
-az keyvault secret set --vault-name <kv-name> --name "{Deployment}--IdentitySeeder--Site--Users--0--Password" --value "<tester-password>"
+az keyvault secret set --vault-name <kv-name> --name "{Deployment}--IdentitySeeder--Site--Users--0--Password" --file out/pw0
 ```
 
 Double-check that the configuration key, e.g. `IdentitySeeder--Site--Users--0--Password` exactly matches the form used in your `backend/config.toml`.
 
 Currently we use `YoFi-Release` and `YoFi-UAT` for deployment monikers.
-
-### Pre-configure DNS Entries
-
-Provisioning goes most smoothly if we set the DNS entries up with our DNS provider *before* provisioning. We can
-set up the `CNAME` entries now. Later, we will come back and add domain validation entries.
-
-To find the needed values, run the `Provision-Resources.ps1` script with the `-WhatIf` switch.
 
 ### Provision Azure Resources
 
@@ -136,9 +136,19 @@ Note that this environment crosses two resource groups. `ResourceGroupFE` contai
 This is to make ephemeral deployments easier to manage. We can tear down the primary resource group, and leave the front end resource group still running.
 This is helpful because assigning custom domains to static web apps include some manual steps, so it's simpler to leave the front end up all the time.
 
+#### Step 1: Provision without custom domains
+
+Custom domains are best applied after the provisioning has been completed once without them.
+
+First, remove parameters `frontEndDomain` and `backEndDomain` from your `parameters.json` file. Then run a complete deployment.
+
 ```powershell
 .\Provision-Resources.ps1 -ResourceGroup "<resource_group>" -ResourceGroupFE "<resource_group>" -Location "<location>" -ParametersFile "<path/to/parameters.json>"
 ```
+
+#### Step 2: Add front-end custom domain
+
+> [!TODO]
 
 ### Static Web App Token in Key Vault
 
@@ -162,9 +172,7 @@ A successful run prints the server version and exits cleanly.
 
 ### Apply PostgreSQL Migrations
 
-Apply migrations from your local machine using
-[`scripts/Apply-PostgresMigration.ps1`](scripts/Apply-PostgresMigration.ps1) to verify the migration
-SQL works correctly before the pipeline runs it.
+Apply migrations from your local machine to verify the migration SQL works correctly before the pipeline runs it.
 
 Generate a migration script locally
 
@@ -185,8 +193,7 @@ Next, we will apply it to the remote server
 
 ### Grant DML access to App Service
 
-Run [`scripts/Grant-AppServiceRole.ps1`](scripts/Grant-AppServiceRole.ps1) to grant the App
-Service managed identity DML-only access. Only needed after first provisioning.
+Grant DML-only access to the newly-deployed App Service managed identity. This is only needed after the first provisioning.
 
 ```powershell
 .\scripts\Grant-AppServiceRole.ps1 -ResourceGroup <resource_group> `
@@ -210,7 +217,6 @@ pipeline definition. Set these pipeline variables:
 | `azureAppServiceUrl` | Full URL of the backend API | Deployment script outputs |
 | `appInsightsConnectionString` | Application Insights connection string | Deployment script outputs |
 | `azureFrontEndUrl` | Location of deployed frontend | Deployment script outputs |
-| `siteConfigRepo` | URL of the private site config repo | |
 
 ### Deploy the pipeline
 

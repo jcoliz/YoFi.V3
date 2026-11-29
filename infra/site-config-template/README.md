@@ -132,10 +132,10 @@ runtime by `Program.cs` via `AddTomlFile`.
 | `Jwt.Issuer` | JWT issuer claim | `"ListsWebApp.UAT"` | `"ListsWebApp"` |
 | `Jwt.Audience` | JWT audience claim — also used to derive Key Vault secret prefix | `"ListsWebApp.UAT"` | `"ListsWebApp"` |
 | `Jwt.Lifespan` | Access token lifetime | `"00:05:00"` | `"00:15:00"` |
-| `[[Role]]` | Additional roles to seed (Name, Id) | — | — |
-| `[[User]]` | Users to seed (Name, Email, Roles) | Test users | Real seeded users (if any) |
-| `[[List]]` | Lists to seed (Key, UserName, Name) | Test lists | Real seeded lists (if any) |
-| `[[Access]]` | Entitlements to seed (Role, Subject, Actions) | Test entitlements | Real entitlements |
+| `[[IdentitySeeder.Site.Roles]]` | Additional roles to seed (Name, Id) | — | — |
+| `[[IdentitySeeder.Site.Users]]` | Users to seed (Name, Email, Roles) | Test users | Real seeded users (if any) |
+| `[[IdentitySeeder.Site.Tenants]]` | Workspaces to seed (Key, Name, Description, OwnerName) | Test workspaces | Real seeded workspaces (if any) |
+| `[[IdentitySeeder.Site.TenantRoles]]` | Workspace roles to seed (Key, UserName, Role) | Test entitlements | Real entitlements (if any) |
 
 ---
 
