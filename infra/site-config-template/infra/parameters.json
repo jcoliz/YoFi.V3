@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "staticWebAppLocation": {
+      "value": "<static-webapp-region>"
+    },
+    "postgresServerName": {
+      "value": "<shared-postgres-server-name>"
+    },
+    "postgresServerFqdn": {
+      "value": "<shared-postgres-server-fqdn>"
+    },
+    "postgresServerGroup": {
+      "value": "<shared-postgres-server-resource-group>"
+    },
+    "databaseName": {
+      "value": "<database-name>"
+    },
+    "keyVaultName": {
+      "value": "<shared-keyvault-name>"
+    },
+    "keyVaultGroup": {
+      "value": "<shared-keyvault-resource-group>"
+    },
+    "frontEndDomain": {
+      "value": ""
+    },
+    "backEndDomain": {
+      "value": ""
+    },
+    "backEndDomainVerificationId": {
+      "value": ""
+    }
+  }
+}

@@ -43,6 +43,9 @@ param(
     $ResourceGroup,
     [Parameter(Mandatory=$true)]
     [string]
+    $ResourceGroupFE,
+    [Parameter(Mandatory=$true)]
+    [string]
     $Location,
     [Parameter(Mandatory=$true)]
     [string]
@@ -58,13 +61,6 @@ try {
         throw "Failed to create resource group with exit code $LASTEXITCODE"
     }
 
-    Write-Host "Generating JWT signing key..." -ForegroundColor Cyan
-    # Generate cryptographically secure 256-bit (32 bytes) random key
-    $jwtKeyBytes = New-Object byte[] 32
-    [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($jwtKeyBytes)
-    $jwtKey = [Convert]::ToBase64String($jwtKeyBytes)
-    Write-Verbose "Generated JWT key: $jwtKey"
-
     Write-Host "Deploying to Resource Group $ResourceGroup..." -ForegroundColor Cyan
     $Top = "$PSScriptRoot/.."
     $TemplatePath = "$Top/infra/main.bicep"
@@ -76,7 +72,7 @@ try {
     $DeploymentName = "Deploy-$(Get-Random)"
     Write-Verbose "Deployment name: $DeploymentName"
 
-    $result = az deployment group create --name $DeploymentName --resource-group $ResourceGroup --template-file $TemplatePath --parameter staticWebAppLocation=$StaticWebAppLocation --parameter jwtKey=$jwtKey | ConvertFrom-Json
+    $result = az deployment group create --name $DeploymentName --resource-group $ResourceGroup --template-file $TemplatePath --parameter staticWebAppLocation=$StaticWebAppLocation --parameter frontEndResourceGroup=$ResourceGroupFE | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0) {
         throw "Deployment failed with exit code $LASTEXITCODE"
     }
@@ -85,6 +81,7 @@ try {
     $webAppName = $result.properties.outputs.webAppName.value
     $webAppDefaultHostName = $result.properties.outputs.webAppDefaultHostName.value
     $appInsightsName = $result.properties.outputs.appInsightsName.value
+    $backEndDomainVerificationId = $result.properties.outputs.backEndDomainVerificationId.value
 
     Write-Verbose "Retrieving deployment token for Static Web App..."
     $deploymentToken = az staticwebapp secrets list --name $staticWebAppName --resource-group $ResourceGroup --query "properties.apiKey" -o tsv
@@ -117,15 +114,9 @@ try {
     Write-Output "  backendBaseUrl: https://$webAppDefaultHostName"
     Write-Output "  appInsightsConnectionString: $insightsConnectionString"
     Write-Host ""
-    Write-Host "JWT Configuration:" -ForegroundColor Cyan
-    Write-Output "  JWT Issuer: https://$webAppDefaultHostName"
-    Write-Output "  JWT Audience: https://$webAppDefaultHostName"
-    Write-Output "  JWT Key: $jwtKey"
-    Write-Output "  JWT Lifespan: 00:20:00"
+    Write-Host "DNS Settings:" -ForegroundColor Cyan
+    Write-Output "  backEndDomainVerificationId: $backEndDomainVerificationId"
     Write-Host ""
-    Write-Host "IMPORTANT: Store the JWT key securely! It will not be displayed again." -ForegroundColor Yellow
-    Write-Host "The JWT key is configured as an App Service application setting and does not need to be" -ForegroundColor Yellow
-    Write-Host "added to pipeline variables. Save it only for backup/recovery purposes." -ForegroundColor Yellow
 }
 catch {
     Write-Error "Failed to provision resources: $_"

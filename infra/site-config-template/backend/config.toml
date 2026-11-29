@@ -1,0 +1,73 @@
+#
+# Site configuration template — replace ALL placeholder values before use.
+#
+# Non-secret, environment-specific settings. Baked into the deployment
+# artifact at build time. Secrets (JWT key, user passwords) are stored
+# in a shared Key Vault and read at runtime by the application.
+#
+# See .azure/site-config-template/README.md for full documentation.
+#
+
+[Startup]
+EnableSwaggerUi = false
+
+[Jwt]
+Issuer = "YourSiteName"
+Audience = "YourSiteName"
+Lifespan = "00:15:00"
+
+[Resend]
+DisableTransport = true # Set to false if you want to send emails via the Resend service.
+ApiToken = ""
+FromEmailAddress = ""
+FromSenderName = ""
+
+[IdentitySeeder.Site]
+Order = 200
+
+# Recommended: Seed invitations for functional test user and an administrator.
+# (Rather than seeding the user directly, which would require storing passwords in the configuration.)
+
+# Tester
+[[IdentitySeeder.Site.Invitations]]
+Code = "00000000-0000-0000-0000-000000000000"
+Roles = [ "Functional Tests" ]
+Claims = [ { Type = "entitlement", Value = "f6a1c48d-959b-4cc1-ac0c-e92e4cf49133:Read:Write:Manage" } ]
+
+# Admin
+[[IdentitySeeder.Site.Invitations]]
+Code = "00000000-0000-0000-0000-000000000000"
+Roles = [ "Administrator" ]
+
+# Optional: seed additional roles beyond the built-in Administrator and Functional Tests roles.
+
+[[IdentitySeeder.Site.Roles]]
+Name = "Users"
+Id = "00000000-0000-0000-0000-000000000000"
+
+# Optional: Seed users. Passwords are stored in Key Vault, not here.
+# The Key Vault secret name is derived from Jwt.Audience and the user index:
+#   <Audience-dots-to-dashes>--IdentitySeeder--Site--Users--0--Password  →  IdentitySeeder:Site:Users:0:Password
+
+[[IdentitySeeder.Site.Users]]
+Email = "tester@your-domain.com"
+UserName = "Tester"
+Roles = [ "Functional Tests" ]
+
+[[IdentitySeeder.Site.Users]]
+Email = "admin@your-domain.com"
+UserName = "Administrator"
+Roles = [ "Administrator" ]
+
+# Optional: seed lists owned by a seeded user.
+
+[[IdentitySeeder.Site.Lists]]
+Key = "00000000-0000-0000-0000-000000000000"
+Name = "Main List"
+OwnerName = "Administrator"
+
+# Optional: seed entitlements granting a role access to a list.
+
+[[IdentitySeeder.Site.RoleClaims]]
+Role = "Administrator"
+Claims = [ { Type = "entitlement", Value = "00000000-0000-0000-0000-000000000000:Read:Write:Manage:Default" } ]

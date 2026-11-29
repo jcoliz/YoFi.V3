@@ -87,6 +87,7 @@ Seeding is split across two sources:
 
 1. Create a JWT key for the deployment. Use `New-JwtKey.ps1` to generate a JWT signing key.
 2. Store it in Azure Key Vault. Use the Audience value matching the Jwt:Audience setting in your site configuration.
+
   ```powershell
   az keyvault secret set --vault-name <kv-name> --name "<Audience>--Jwt--Key" --value "<base64-encoded-key>"
   ```
@@ -107,8 +108,19 @@ The user's password must be available to the deployment pipeline, so it can run 
 Add the password to the key vault, taking care to ensure that the password matches exactly!
 
 ```powershell
-az keyvault secret set --vault-name <kv-name> --name "{Deployment}--testPword" --value "<token-from-deployment-output>"
+az keyvault secret set --vault-name <kv-name> --name "{Deployment}--testPword" --value "<tester-password>"
 ```
+
+Likewise, if we're seeding the test user (which is the current required state, because invitations are not implemented yet),
+the backend seeder needs the password at runtime. So, we must also set the password with a key which will be found
+by the backend configuration.
+
+```powershell
+az keyvault secret set --vault-name <kv-name> --name "{Deployment}--IdentitySeeder--Site--Users--0--Password" --value "<tester-password>"
+```
+
+Double-check that the configuration key, e.g. `IdentitySeeder--Site--Users--0--Password` exactly matches the form used in your `backend/config.toml`.
+
 Currently we use `YoFi-Release` and `YoFi-UAT` for deployment monikers.
 
 ### Provision Azure Resources
