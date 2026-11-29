@@ -9,6 +9,15 @@ are drawn from all four character classes and the result is shuffled using a cry
 secure RNG. The generated password is written to standard output so callers can capture and
 use it however they need.
 
+When -OutFile is specified the password is also saved to that file (UTF-8, no BOM). The
+file path is resolved relative to PowerShell's current location, so relative paths work as
+expected regardless of the .NET working directory.
+
+.PARAMETER OutFile
+Optional path to a file where the generated password will be saved. The password is always
+written to standard output as well, so callers can capture it with $p = .\New-Password.ps1
+-OutFile secret.txt.
+
 .EXAMPLE
 .\New-Password.ps1
 Generates a random password and writes it to standard output.
@@ -17,16 +26,26 @@ Generates a random password and writes it to standard output.
 $password = .\New-Password.ps1
 Captures the generated password into a variable for further use.
 
+.EXAMPLE
+.\New-Password.ps1 -OutFile .\secret.txt
+Generates a random password, saves it to secret.txt, and writes it to standard output.
+
+.EXAMPLE
+$password = .\New-Password.ps1 -OutFile .\secret.txt
+Generates a random password, saves it to secret.txt, and captures it in $password.
+
 .NOTES
-The password is written only to stdout. No secrets are written to the host or any log stream
-by this script; callers are responsible for handling the output securely.
+No secrets are written to the host or any log stream by this script; callers are responsible
+for handling the output securely.
 
 All randomness uses [System.Security.Cryptography.RandomNumberGenerator]::GetInt32 for
 cryptographic quality.
 #>
 
 [CmdletBinding()]
-param()
+param(
+    [string] $OutFile
+)
 
 $ErrorActionPreference = "Stop"
 
@@ -62,7 +81,22 @@ try {
     }
 
     $pword = -join $arr
-    Write-Output $pword
+
+    if ($OutFile)
+    {
+        # Resolve relative to PowerShell's current location so that paths like
+        # .\secret.txt work correctly regardless of the .NET working directory.
+        $resolvedPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutFile)
+        [System.IO.File]::WriteAllText(
+            $resolvedPath,
+            $pword,
+            [System.Text.UTF8Encoding]::new($false)
+        )
+    }
+    else
+    {
+        Write-Output $pword
+    }
 }
 catch {
     Write-Error "Failed to generate password: $_"

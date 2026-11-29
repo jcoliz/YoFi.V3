@@ -26,11 +26,6 @@ This parameter is required.
 The Azure region where the primary Resource Group will be created (e.g., "eastus", "westus2").
 This parameter is required.
 
-.PARAMETER StaticWebAppLocation
-The Azure region where the Static Web App will be created. Static Web Apps are only
-available in a limited set of regions (westus2, centralus, eastus2, westeurope, eastasia).
-This parameter is required.
-
 .PARAMETER ParametersFile
 Path to the parameters.json file from the site config repo (infra/parameters.json).
 This file supplies site-specific values such as database name, Key Vault reference,
@@ -47,7 +42,6 @@ to Azure. Use this to preview what resources would be created or modified.
     -ResourceGroup "yofi-rg" `
     -ResourceGroupFE "yofi-fe-rg" `
     -Location "eastus" `
-    -StaticWebAppLocation "eastus2" `
     -ParametersFile "C:\repos\site-config\infra\parameters.json"
 Creates resource groups in East US and provisions all resources with the Static Web App in East US 2.
 
@@ -56,7 +50,6 @@ Creates resource groups in East US and provisions all resources with the Static 
     -ResourceGroup "yofi-rg" `
     -ResourceGroupFE "yofi-fe-rg" `
     -Location "eastus" `
-    -StaticWebAppLocation "eastus2" `
     -ParametersFile "C:\repos\site-config\infra\parameters.json" `
     -WhatIf
 Previews what resources would be created or modified without making any changes to Azure.
@@ -76,7 +69,7 @@ The script uses the Bicep template located at ../infra/main.bicep.
 https://learn.microsoft.com/en-us/azure/azure-resource-manager/bicep/overview
 #>
 
-[CmdletBinding(SupportsShouldProcess)]
+[CmdletBinding()]
 param(
     [Parameter(Mandatory=$true)]
     [string]
@@ -87,9 +80,6 @@ param(
     [Parameter(Mandatory=$true)]
     [string]
     $Location,
-    [Parameter(Mandatory=$true)]
-    [string]
-    $StaticWebAppLocation,
     [Parameter(Mandatory=$true)]
     [string]
     $ParametersFile,
@@ -112,12 +102,24 @@ try {
         throw "Bicep template not found: $TemplatePath"
     }
 
+    Write-Host "Creating Resource Group $ResourceGroup in $Location..." -ForegroundColor Cyan
+    az group create --name $ResourceGroup --location $Location
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to create resource group with exit code $LASTEXITCODE"
+    }
+
+    Write-Host "Creating Frontend Resource Group $ResourceGroupFE in $Location..." -ForegroundColor Cyan
+    az group create --name $ResourceGroupFE --location $Location
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to create frontend resource group with exit code $LASTEXITCODE"
+    }
+
     if ($WhatIf) {
         Write-Host "Running what-if analysis for Resource Group $ResourceGroup..." -ForegroundColor Cyan
         Write-Host "(No changes will be made to Azure)" -ForegroundColor Yellow
         Write-Host ""
 
-        az deployment group what-if --resource-group $ResourceGroup --template-file $TemplatePath --parameters "@$ParametersFile" --parameter staticWebAppLocation=$StaticWebAppLocation --parameter frontEndResourceGroup=$ResourceGroupFE
+        az deployment group what-if --resource-group $ResourceGroup --template-file $TemplatePath --parameters @$ParametersFile --parameter frontEndResourceGroup=$ResourceGroupFE
         if ($LASTEXITCODE -ne 0) {
             throw "What-if analysis failed with exit code $LASTEXITCODE"
         }
@@ -126,24 +128,12 @@ try {
         Write-Host "What-if analysis complete. No changes were made." -ForegroundColor Green
     }
     else {
-        Write-Host "Creating Resource Group $ResourceGroup in $Location..." -ForegroundColor Cyan
-        az group create --name $ResourceGroup --location $Location
-        if ($LASTEXITCODE -ne 0) {
-            throw "Failed to create resource group with exit code $LASTEXITCODE"
-        }
-
-        Write-Host "Creating Frontend Resource Group $ResourceGroupFE in $Location..." -ForegroundColor Cyan
-        az group create --name $ResourceGroupFE --location $Location
-        if ($LASTEXITCODE -ne 0) {
-            throw "Failed to create frontend resource group with exit code $LASTEXITCODE"
-        }
-
         Write-Host "Deploying to Resource Group $ResourceGroup..." -ForegroundColor Cyan
 
         $DeploymentName = "Deploy-$(Get-Random)"
         Write-Verbose "Deployment name: $DeploymentName"
 
-        $result = az deployment group create --name $DeploymentName --resource-group $ResourceGroup --template-file $TemplatePath --parameters "@$ParametersFile" --parameter staticWebAppLocation=$StaticWebAppLocation --parameter frontEndResourceGroup=$ResourceGroupFE | ConvertFrom-Json
+        $result = az deployment group create --name $DeploymentName --resource-group $ResourceGroup --template-file $TemplatePath --parameters "@$ParametersFile" --parameter frontEndResourceGroup=$ResourceGroupFE | ConvertFrom-Json
         if ($LASTEXITCODE -ne 0) {
             throw "Deployment failed with exit code $LASTEXITCODE"
         }
@@ -155,7 +145,7 @@ try {
         $backEndDomainVerificationId = $result.properties.outputs.backEndDomainVerificationId.value
 
         Write-Verbose "Retrieving deployment token for Static Web App..."
-        $deploymentToken = az staticwebapp secrets list --name $staticWebAppName --resource-group $ResourceGroup --query "properties.apiKey" -o tsv
+        $deploymentToken = az staticwebapp secrets list --name $staticWebAppName --resource-group $ResourceGroupFE --query "properties.apiKey" -o tsv
         if ($LASTEXITCODE -ne 0) {
             throw "Failed to retrieve Static Web App token with exit code $LASTEXITCODE"
         }
