@@ -66,11 +66,13 @@ Seeding is split across two sources:
 
 - Roles: `Administrator`, `Functional Tests`
 
-### TODO: Site config repo `config.toml`
+### Site config repo `config.toml`
 
 - JWT Issuer, Audience, Lifespan
-- Lists with entitlements for ad-hoc testing
-- Invitations for a Functional Tests user, an Administrator, and any ad-hoc users desired.
+- Workspaces with roles for ad-hoc testing
+
+> [!TODO]
+> Invitations for a Functional Tests user, an Administrator, and any ad-hoc users desired, to follow.
 
 ---
 
@@ -100,10 +102,17 @@ Create a private site config repository for the deployment. Follow the
 The provisioning script expects `infra/parameters.json` from that repo; the pipeline requires
 `backend/config.toml` and `frontend/` from it as well.
 
+Ensure the site config repo is checked into your personal Azure DevOps project with the name
+expected by the pipeline you're targeting, e.g.
+
+*  `Site.YoFi.UAT/Site.YoFi.UAT` for [UAT](.azure\pipelines\uat.yaml)
+
+> [!TODO]
+> Release pipeline to follow
+
 ### Functional test user password in Key Vault
 
-Production deployments must have a user registered having the Functional Test role. Currently, we seed a user name and password in the site config repo.
-In the future, we should move to seeding an invitation.
+Production deployments must have a user registered having the Functional Test role. Currently, we seed a user name and password in the site config repo. In the future, we should move to seeding an invitation, then claiming it after production is live
 
 Create a password and save it to a file locally
 
@@ -130,25 +139,30 @@ Double-check that the configuration key, e.g. `IdentitySeeder--Site--Users--0--P
 
 Currently we use `YoFi-Release` and `YoFi-UAT` for deployment monikers.
 
-### Provision Azure Resources
+### Provision Azure Resources without custom domains
 
-Note that this environment crosses two resource groups. `ResourceGroupFE` contains only the front end static web app. `ResourceGroup` contains everything else.
-This is to make ephemeral deployments easier to manage. We can tear down the primary resource group, and leave the front end resource group still running.
-This is helpful because assigning custom domains to static web apps include some manual steps, so it's simpler to leave the front end up all the time.
+It works best to provision the entire deployment without custom domains first. Then, set up DNS entries, and
+finally re-reploy with the custom domains.
 
-#### Step 1: Provision without custom domains
+> [!NOTE]
+> This environment crosses two resource groups. `ResourceGroupFE` contains only the front end static web app. `ResourceGroup` contains everything else.
+> This is to make ephemeral deployments easier to manage. We can tear down the primary resource group, and leave the front end resource group still running.
+> This is helpful because assigning custom domains to static web apps include some manual steps, so it's simpler to leave the front end up all the time.
 
-Custom domains are best applied after the provisioning has been completed once without them.
+Remove parameters `frontEndDomain` and `backEndDomain` from your `parameters.json` file.
 
-First, remove parameters `frontEndDomain` and `backEndDomain` from your `parameters.json` file. Then run a complete deployment.
+Then run a complete deployment.
 
 ```powershell
 .\Provision-Resources.ps1 -ResourceGroup "<resource_group>" -ResourceGroupFE "<resource_group>" -Location "<location>" -ParametersFile "<path/to/parameters.json>"
 ```
-
-#### Step 2: Add front-end custom domain
+### Setup DNS configuration for front-end
 
 > [!TODO]
+> DNS configuration for backend will follow. For now, access the backend through it's default `web-xxx`
+> name.
+
+### Provision Azure Resources **with** custom domains
 
 ### Static Web App Token in Key Vault
 
