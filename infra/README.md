@@ -112,7 +112,7 @@ expected by the pipeline you're targeting, e.g.
 
 ### Functional test user password in Key Vault
 
-Production deployments must have a user registered having the Functional Test role. Currently, we seed a user name and password in the site config repo. In the future, we should move to seeding an invitation, then claiming it after production is live
+Production deployments must have a user registered having the Functional Test role. Currently, we seed a user name and password in the site config repo. In the future, we should move to seeding an invitation, then claiming it after production is live.
 
 Create a password and save it to a file locally
 
@@ -120,8 +120,7 @@ Create a password and save it to a file locally
 .\scripts\New-Password.ps1 -OutFile out/pw0
 ```
 
-The user's password must be available to the deployment pipeline, so it can run functional tests against the deployed bits.
-Add the password to the key vault, taking care to ensure that the password matches exactly!
+The user's password must be available to the deployment pipeline, so it can run functional tests against the deployed bits. Add the password to the key vault.
 
 ```powershell
 az keyvault secret set --vault-name <kv-name> --name "{Deployment}--testPword" --file out/pw0
@@ -158,11 +157,32 @@ Then run a complete deployment.
 ```
 ### Setup DNS configuration for front-end
 
+Review the output of the provisioning script. Look for the frontend endpoint:
+
+```text
+Endpoints:
+  Frontend: https://{unique}.azurestaticapps.net
+```
+
+Set a `CNAME` record in DNS settings for your domain's subdomain to that endpoint. The following steps work
+best once that record successfully starts to resolve. Run `dig` and confirm that the expected frontend endpoint is returned.
+
+```bash
+dig sub.your-domain.com
+```
+
 > [!TODO]
 > DNS configuration for backend will follow. For now, access the backend through it's default `web-xxx`
 > name.
 
 ### Provision Azure Resources **with** custom domains
+
+Now, add the `frontEndDomain` parameter to `parameters.json`, replacing with your own domain setup of course.
+    ```
+    "frontEndDomain": { "value": "sub.your-domain.com" },
+    ```
+
+Then run the provisioning script exactly as before.
 
 ### Static Web App Token in Key Vault
 
@@ -240,7 +260,3 @@ To deploy to UAT:
 git tag 0.0.0-alpha.0 -m "Initial Release"
 git push --tags
 ```
-
-### Validate DNS Entries
-
-TODO
