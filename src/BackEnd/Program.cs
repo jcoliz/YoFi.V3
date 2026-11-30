@@ -33,6 +33,9 @@ try
     // Add site-specific config option
     builder.Configuration.AddTomlFile("config.toml", optional: true, reloadOnChange: true);
 
+    // Add Key Vault config source, if configured
+    builder.Configuration.SetupAzureKeyVault(logger);
+
     // Configure application logging
     // TODO: Would be better to get the logging configuration from the app settings rather than hardcoding here
     builder.Logging.AddTerseConsoleLogFormatter(options => { options.IncludeScopes = false; options.IncludeTraceId = true; });

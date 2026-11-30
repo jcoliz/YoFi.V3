@@ -54,9 +54,27 @@ public static partial class StartupLogging
         string checkpoint,
         [CallerMemberName] string? location = null);
 
+    [LoggerMessage(14, LogLevel.Information, "{Location}: OK. Key Vault secrets loaded")]
+    public static partial void LogOkKeyVault(
+        this ILogger logger,
+        [CallerMemberName] string? location = null);
+
+    [LoggerMessage(15, LogLevel.Error, "{Location}: Failed to load Key Vault secrets")]
+    public static partial void LogKeyVaultFailed(
+        this ILogger logger,
+        Exception exception,
+        [CallerMemberName] string? location = null);
+
+    [LoggerMessage(16, LogLevel.Information, "{Location}: Using Key Vault prefix {Prefix}")]
+    public static partial void LogKeyVaultPrefix(
+        this ILogger logger,
+        string prefix,
+        [CallerMemberName] string? location = null);
+
     [LoggerMessage(21, LogLevel.Information, "{Location}: Version: {Version}")]
     public static partial void LogVersion(
         this ILogger logger,
         string version,
         [CallerMemberName] string? location = null);
+
 }

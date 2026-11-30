@@ -7,6 +7,8 @@
 
   <ItemGroup>
     <PackageReference Include="Alexinea.Extensions.Configuration.Toml" />
+    <PackageReference Include="Azure.Extensions.AspNetCore.Configuration.Secrets" />
+    <PackageReference Include="Azure.Identity" />
     <ProjectReference Include="..\ServiceDefaults\YoFi.V3.ServiceDefaults.csproj" />
     <ProjectReference Include="..\Controllers\YoFi.V3.Controllers.csproj" />
     <ProjectReference Include="..\Data\PostgreSQL\YoFi.V3.Data.PostgreSQL.csproj" />
