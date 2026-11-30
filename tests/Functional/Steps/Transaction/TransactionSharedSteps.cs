@@ -33,16 +33,12 @@ public class TransactionSharedSteps(ITestContext context)
         // Try create modal first
         if (await transactionsPage.CreateModal.IsVisibleAsync())
         {
-            await transactionsPage.CreateModal.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 5000 });
-            var isVisible = await transactionsPage.CreateModal.IsVisibleAsync();
-            Assert.That(isVisible, Is.False, "Create modal should be closed");
+            await transactionsPage.ExpectCreateModalHiddenAsync();
         }
         // Fallback to edit modal
         else if (await transactionsPage.EditModal.IsVisibleAsync())
         {
-            await transactionsPage.EditModal.WaitForAsync(new() { State = WaitForSelectorState.Hidden, Timeout = 5000 });
-            var isVisible = await transactionsPage.EditModal.IsVisibleAsync();
-            Assert.That(isVisible, Is.False, "Edit modal should be closed");
+            await transactionsPage.ExpectEditModalHiddenAsync();
         }
     }
 
