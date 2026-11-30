@@ -365,10 +365,7 @@ public class TransactionListSteps(ITestContext context) : TransactionStepsBase(c
         await transactionsPage.WaitForLoadingCompleteAsync();
 
         // And: Verify the memo in the transaction list
-        var actualMemo = await transactionsPage.GetTransactionMemoAsync(payee);
-
-        Assert.That(actualMemo?.Trim(), Is.EqualTo(expectedMemo),
-            $"Expected memo to be '{expectedMemo}' but was '{actualMemo}'");
+        await transactionsPage.ExpectTransactionMemoAsync(payee, expectedMemo);
     }
 
     /// <summary>

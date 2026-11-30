@@ -981,6 +981,23 @@ public partial class TransactionsPage(IPage page) : BasePage(page)
     }
 
     /// <summary>
+    /// Verifies that the transaction row for the specified payee has the expected memo.
+    /// </summary>
+    /// <param name="payee">The payee name of the transaction</param>
+    /// <param name="expectedMemo">The expected memo text</param>
+    /// <remarks>
+    /// Composes a locator for the memo cell in the row identified by payee,
+    /// then uses a Playwright expect assertion so the check retries until the
+    /// cell text matches or the timeout expires.
+    /// </remarks>
+
+    public async Task ExpectTransactionMemoAsync(string payee, string expectedMemo)
+    {
+        var memoCell = await TransactionsTableCell(payee, "memo");
+        await Assertions.Expect(memoCell).ToHaveTextAsync(new Regex($@"^\s*{Regex.Escape(expectedMemo)}\s*$"));
+    }
+
+    /// <summary>
     /// Gets whether a transaction is shown with the split badge.
     /// </summary>
     /// <param name="payeeName">The payee name of the transaction</param>
