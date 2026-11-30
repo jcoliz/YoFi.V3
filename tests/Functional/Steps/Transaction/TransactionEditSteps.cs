@@ -305,10 +305,7 @@ public class TransactionEditSteps(ITestContext context) : TransactionStepsBase(c
         // we stored its key for easy reference.
         var key = _context.ObjectStore.Get<string>(ObjectStoreKeys.TransactionKey);
         await transactionsPage.WaitForTransactionRowByKeyAsync(Guid.Parse(key));
-
-        var hasTransaction = await transactionsPage.HasTransactionAsync(payee);
-
-        Assert.That(hasTransaction, Is.True, "Updated transaction should be visible");
+        await transactionsPage.ExpectTransactionForAsync(payee);
     }
 
     /// <summary>
