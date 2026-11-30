@@ -443,6 +443,15 @@ public partial class ImportPage(IPage page) : BasePage(page)
     }
 
     /// <summary>
+    /// Expects the import button to be enabled in the import review page
+    /// </summary>
+    /// <returns></returns>
+    public async Task ExpectImportButtonToBeEnabledAsync()
+    {
+        await Assertions.Expect(ImportButton).ToBeEnabledAsync();
+    }
+
+    /// <summary>
     /// Confirms the import in the modal dialog
     /// </summary>
     public async Task ConfirmImportAsync()

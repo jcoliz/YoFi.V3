@@ -252,8 +252,7 @@ public class BankImportAssertionSteps(ITestContext context) : BankImportStepsBas
     public async Task IShouldBeAbleToCompleteTheImportReview()
     {
         var importPage = _context.GetOrCreatePage<ImportPage>();
-        var isImportButtonEnabled = await importPage.ImportButton.IsEnabledAsync();
-        Assert.That(isImportButtonEnabled, Is.True, "Expected the import button to be enabled, but it was not");
+        await importPage.ExpectImportButtonToBeEnabledAsync();
     }
 
     /// <summary>
