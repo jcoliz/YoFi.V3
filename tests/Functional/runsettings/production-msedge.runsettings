@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+	<Playwright>
+		<BrowserName>chromium</BrowserName>
+		<LaunchOptions>
+			<Channel>msedge</Channel>
+			<Headless>true</Headless> <!-- Optional: set to true or remove for headless mode -->
+		</LaunchOptions>
+	</Playwright>
+	<TestRunParameters>
+		<Parameter name="webAppUrl" value="{PRODUCTION_WEB_APP_URL}" />
+		<Parameter name="apiUrl" value="{PRODUCTION_API_BASE_URL}" />
+		<Parameter name="defaultTimeout" value="30000" />
+		<Parameter name="screenshotContext" value="Production" />
+		<Parameter name="userName" value="Tester" />
+		<Parameter name="userPassword" value="{TESTPWORD_PROD}" />
+	</TestRunParameters>
+	 <RunConfiguration>
+	   <MaxCpuCount>1</MaxCpuCount>
+	   <EnvironmentVariables>
+	     <PWDEBUG>0</PWDEBUG>
+	   </EnvironmentVariables>
+	 </RunConfiguration>
+	 <NUnit>
+	   <NumberOfTestWorkers>1</NumberOfTestWorkers>
+	 </NUnit>
+</RunSettings>
