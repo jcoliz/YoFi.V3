@@ -965,6 +965,22 @@ public partial class TransactionsPage(IPage page) : BasePage(page)
     }
 
     /// <summary>
+    /// Verifies that the transaction row for the specified payee has the expected category.
+    /// </summary>
+    /// <param name="payee">The payee name of the transaction</param>
+    /// <param name="expectedCategory">The expected category value</param>
+    /// <remarks>
+    /// Composes a locator for the category cell in the row identified by payee,
+    /// then uses a Playwright expect assertion so the check retries until the
+    /// cell text matches or the timeout expires.
+    /// </remarks>
+    public async Task ExpectTransactionCategoryAsync(string payee, string expectedCategory)
+    {
+        var categoryCell = await TransactionsTableCell(payee, "category");
+        await Assertions.Expect(categoryCell).ToHaveTextAsync(new Regex($@"^\s*{Regex.Escape(expectedCategory)}\s*$"));
+    }
+
+    /// <summary>
     /// Gets whether a transaction is shown with the split badge.
     /// </summary>
     /// <param name="payeeName">The payee name of the transaction</param>
@@ -1312,6 +1328,14 @@ public partial class TransactionsPage(IPage page) : BasePage(page)
         await SubmitCreateFormAsync();
     }
 
+    /// <summary>
+    /// Verifies that the create modal is or becomes hidden.
+    /// </summary>
+    public async Task ExpectCreateModalHiddenAsync()
+    {
+        await Assertions.Expect(CreateModal).ToBeHiddenAsync();
+    }
+
     #endregion
 
     #region Edit Transaction
@@ -1489,6 +1513,14 @@ public partial class TransactionsPage(IPage page) : BasePage(page)
         await FillEditPayeeAsync(newPayee);
         await FillEditAmountAsync(newAmount);
         await SubmitEditFormAsync();
+    }
+
+    /// <summary>
+    /// Verifies that the edit modal is or becomes hidden.
+    /// </summary>
+    public async Task ExpectEditModalHiddenAsync()
+    {
+        await Assertions.Expect(EditModal).ToBeHiddenAsync();
     }
 
     #endregion

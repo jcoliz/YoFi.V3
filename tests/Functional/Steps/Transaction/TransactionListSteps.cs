@@ -394,10 +394,7 @@ public class TransactionListSteps(ITestContext context) : TransactionStepsBase(c
         await transactionsPage.WaitForTransactionAsync(payee);
 
         // And: Verify the category in the transaction list
-        var actualCategory = await transactionsPage.GetTransactionCategoryAsync(payee);
-
-        Assert.That(actualCategory?.Trim(), Is.EqualTo(expectedCategory),
-            $"Expected category to be '{expectedCategory}' but was '{actualCategory}'");
+        await transactionsPage.ExpectTransactionCategoryAsync(payee, expectedCategory);
     }
 
     /// <summary>
