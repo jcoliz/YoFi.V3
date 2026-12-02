@@ -48,31 +48,9 @@ public sealed class OriginalYoFiSplitWorksheetHandler : IImportWorksheetHandler,
     {
         var errors = ImmutableArray.CreateBuilder<DataImportIssueDto>();
         var headers = ReadHeaders(worksheet);
-        CheckRequiredColumns(headers, errors);
-        CheckIgnoredColumns(headers, errors);
-        CheckDataRows(worksheet, headers, errors);
-        return new Analysis(errors.Count, headers.IgnoredColumns, errors.ToImmutable(), []);
-    }
-
-    private void CheckRequiredColumns(HeaderMap headers, ImmutableArray.CreateBuilder<DataImportIssueDto> errors)
-    {
         foreach (var name in new[] { "Amount", "Category", "TransactionID" })
-        {
-            if (!headers.Columns.ContainsKey(name))
-            {
-                errors.Add(new DataImportIssueDto(1, name, "missing_header", $"The required {name} column is missing."));
-            }
-        }
-    }
-
-    private void CheckIgnoredColumns(HeaderMap headers, ImmutableArray.CreateBuilder<DataImportIssueDto> errors)
-    {
+            if (!headers.Columns.ContainsKey(name)) errors.Add(new DataImportIssueDto(1, name, "missing_header", $"The required {name} column is missing."));
         var ignored = headers.Names.Where(name => !new[] { "ID", "Amount", "Category", "Memo", "TransactionID" }.Contains(name, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        headers.IgnoredColumns = ignored;
-    }
-
-    private void CheckDataRows(IXLWorksheet worksheet, HeaderMap headers, ImmutableArray.CreateBuilder<DataImportIssueDto> errors)
-    {
         var validator = new SplitEditDtoValidator();
         var count = 0;
         if (errors.Count == 0)
@@ -83,67 +61,24 @@ public sealed class OriginalYoFiSplitWorksheetHandler : IImportWorksheetHandler,
                 if (worksheet.Row(row).IsEmpty()) continue;
                 var amountColumn = headers.Columns["Amount"];
                 var categoryColumn = headers.Columns["Category"];
-                if (!TryGetAmount(worksheet, row, amountColumn, out var amount))
-                {
-                    errors.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal."));
-                    continue;
-                }
+                if (!worksheet.Cell(row, amountColumn).TryGetValue(out decimal amount))
+                { errors.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal.")); continue; }
                 var category = CategoryHelper.SanitizeCategory(worksheet.Cell(row, categoryColumn).GetString());
-                var memo = TryGetMemo(worksheet, headers);
-                if (!ValidateTransactionId(worksheet, row, headers))
-                {
-                    errors.Add(new DataImportIssueDto(row, "TransactionID", "invalid_value", "TransactionID must match a legacy transaction ID."));
-                    continue;
-                }
+                var memo = headers.Columns.TryGetValue("Memo", out var memoColumn)
+                    ? worksheet.Cell(row, memoColumn).GetString().Trim() : string.Empty;
+                var result = validator.Validate(new SplitEditDto(amount, category, string.IsNullOrWhiteSpace(memo) ? null : memo));
+                if (!result.IsValid)
+                { foreach (var failure in result.Errors) errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage)); continue; }
+                if (!headers.Columns.TryGetValue("TransactionID", out var linkColumn) || !long.TryParse(worksheet.Cell(row, linkColumn).GetString().Trim(), out _))
+                { errors.Add(new DataImportIssueDto(row, "TransactionID", "invalid_value", "TransactionID must match a legacy transaction ID.")); continue; }
                 count++;
             }
         }
+        return new Analysis(count, ignored, errors.ToImmutable(), []);
     }
-
-    private bool TryGetAmount(IXLWorksheet worksheet, int row, int amountColumn, out decimal amount)
-    {
-        return worksheet.Cell(row, amountColumn).TryGetValue(out amount);
-    }
-
-    private string? TryGetMemo(IXLWorksheet worksheet, HeaderMap headers)
-    {
-        if (headers.Columns.TryGetValue("Memo", out var memoColumn))
-        {
-            return worksheet.Cell(row, memoColumn).GetString().Trim();
-        }
-        return null;
-    }
-
-    private bool ValidateTransactionId(IXLWorksheet worksheet, int row, HeaderMap headers)
-    {
-        if (!headers.Columns.TryGetValue("TransactionID", out var linkColumn)) return false;
-        var transactionId = worksheet.Cell(row, linkColumn).GetString().Trim();
-        return long.TryParse(transactionId, out _);
-    }
-
     private static HeaderMap ReadHeaders(IXLWorksheet worksheet)
-    {
-        var dict = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        var names = new List<string>();
-        foreach (var cell in worksheet.Row(1).CellsUsed())
-        {
-            var name = cell.GetString().Trim();
-            if (name.Length > 0)
-            {
-                dict.TryAdd(name, cell.Address.ColumnNumber);
-                names.Add(name);
-            }
-        }
-        return new HeaderMap(dict, names);
-    }
-
-    private sealed record HeaderMap(Dictionary<string, int> Columns, IReadOnlyCollection<string> Names)
-    {
-        public IReadOnlyCollection<string> IgnoredColumns { get; set; } = Array.Empty<string>();
-    }
-
+    { var dict = new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase); var names = new List<string>(); foreach (var cell in worksheet.Row(1).CellsUsed()) { var name = cell.GetString().Trim(); if (name.Length > 0) { dict.TryAdd(name, cell.Address.ColumnNumber); names.Add(name); } } return new HeaderMap(dict,names); }
+    private sealed record HeaderMap(Dictionary<string,int> Columns, IReadOnlyCollection<string> Names);
     private sealed record Analysis(int Count, IReadOnlyCollection<string> IgnoredColumns, IReadOnlyCollection<DataImportIssueDto> Errors, IReadOnlyCollection<DataImportIssueDto> SkippedRows)
-    {
-        public ImportWorksheetPreviewDto Preview(string name, string dataType) => new(name, dataType, Count, SkippedRows.Count, IgnoredColumns, Errors, SkippedRows);
-    }
+    { public ImportWorksheetPreviewDto Preview(string name, string dataType) => new(name, dataType, Count, SkippedRows.Count, IgnoredColumns, Errors, SkippedRows); }
 }
