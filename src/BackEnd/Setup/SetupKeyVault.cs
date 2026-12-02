@@ -58,7 +58,7 @@ public static class __SetupAzureKeyVault
 ///   KV secret "ListsWebApp-UAT--User--0--Password" → config key "User:0:Password"
 ///   KV secret "OtherApp--SomeKey" → skipped (wrong prefix)
 /// </remarks>
-public class PrefixKeyVaultSecretManager(string prefix) : KeyVaultSecretManager
+internal class PrefixKeyVaultSecretManager(string prefix) : KeyVaultSecretManager
 {
     private readonly string _prefix = prefix;
 
