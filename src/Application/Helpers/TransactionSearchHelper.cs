@@ -146,31 +146,46 @@ internal static partial class TransactionSearchHelper
             return false;
         }
 
-        var integerPart = decimalIndex < 0 ? number : number[..decimalIndex];
-        var fractionalPart = decimalIndex < 0 ? string.Empty : number[(decimalIndex + 1)..];
-        if (decimalIndex >= 0 && fractionalPart.Any(character => !char.IsAsciiDigit(character)))
+        var hasDecimal = decimalIndex >= 0;
+        var integerPart = hasDecimal ? number[..decimalIndex] : number;
+        var fractionalPart = hasDecimal ? number[(decimalIndex + 1)..] : string.Empty;
+
+        if (hasDecimal && !IsValidDigits(fractionalPart))
         {
             return false;
         }
 
         if (integerPart.Length == 0)
         {
-            return decimalIndex >= 0 && fractionalPart.Length > 0;
+            return hasDecimal && fractionalPart.Length > 0;
         }
 
+        return IsValidGroupedInteger(integerPart);
+    }
+
+    /// <summary>
+    /// Determines whether every character in the value is an ASCII digit.
+    /// </summary>
+    /// <param name="value">The string to inspect.</param>
+    /// <returns>True when the value contains no non-digit characters; an empty value is valid.</returns>
+    private static bool IsValidDigits(string value) => value.All(char.IsAsciiDigit);
+
+    /// <summary>
+    /// Validates the comma-grouped integer portion of a number.
+    /// </summary>
+    /// <param name="integerPart">The digits before the decimal point, possibly containing comma separators.</param>
+    /// <returns>True when every group is ASCII digits and the groups follow the 1-3 digit leading, 3-digit trailing pattern.</returns>
+    private static bool IsValidGroupedInteger(string integerPart)
+    {
         var groups = integerPart.Split(',');
+
         if (groups.Any(group => group.Length == 0 || group.Any(character => !char.IsAsciiDigit(character))))
         {
             return false;
         }
 
-        if (groups.Length > 1
-            && (groups[0].Length is < 1 or > 3 || groups.Skip(1).Any(group => group.Length != 3)))
-        {
-            return false;
-        }
-
-        return true;
+        return groups.Length == 1
+            || (groups[0].Length is > 0 and < 4 && groups.Skip(1).All(group => group.Length == 3));
     }
 
     /// <summary>
