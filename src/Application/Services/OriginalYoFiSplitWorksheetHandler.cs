@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Collections.Immutable;
 using ClosedXML.Excel;
 using YoFi.V3.Application.Dto;
@@ -46,7 +47,7 @@ public sealed class OriginalYoFiSplitWorksheetHandler : IImportWorksheetHandler,
 
     private Analysis Analyze(IXLWorksheet worksheet)
     {
-        var errors = ImmutableArray.CreateBuilder<DataImportIssueDto>();
+        var errors = ImmutableList.CreateBuilder<DataImportIssueDto>();
         var headers = ReadHeaders(worksheet);
         CheckRequiredColumns(headers, errors);
         CheckIgnoredColumns(headers, errors);
@@ -54,7 +55,7 @@ public sealed class OriginalYoFiSplitWorksheetHandler : IImportWorksheetHandler,
         return new Analysis(errors.Count, headers.IgnoredColumns, errors.ToImmutable(), []);
     }
 
-    private void CheckRequiredColumns(HeaderMap headers, ImmutableArray.CreateBuilder<DataImportIssueDto> errors)
+    private void CheckRequiredColumns(HeaderMap headers, ImmutableList.CreateBuilder<DataImportIssueDto> errors)
     {
         foreach (var name in new[] { "Amount", "Category", "TransactionID" })
         {
@@ -65,13 +66,13 @@ public sealed class OriginalYoFiSplitWorksheetHandler : IImportWorksheetHandler,
         }
     }
 
-    private void CheckIgnoredColumns(HeaderMap headers, ImmutableArray.CreateBuilder<DataImportIssueDto> errors)
+    private void CheckIgnoredColumns(HeaderMap headers, ImmutableList.CreateBuilder<DataImportIssueDto> errors)
     {
         var ignored = headers.Names.Where(name => !new[] { "ID", "Amount", "Category", "Memo", "TransactionID" }.Contains(name, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         headers.IgnoredColumns = ignored;
     }
 
-    private void CheckDataRows(IXLWorksheet worksheet, HeaderMap headers, ImmutableArray.CreateBuilder<DataImportIssueDto> errors)
+    private void CheckDataRows(IXLWorksheet worksheet, HeaderMap headers, ImmutableList.CreateBuilder<DataImportIssueDto> errors)
     {
         var validator = new SplitEditDtoValidator();
         var count = 0;
