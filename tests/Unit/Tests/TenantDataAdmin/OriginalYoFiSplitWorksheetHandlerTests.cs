@@ -189,7 +189,7 @@ public class OriginalYoFiSplitWorksheetHandlerTests
             [[12m, "Food", 101]]);
 
         Assert.DoesNotThrow(() =>
-            ((IWorkbookImportContextHandler)_handler).SetWorkbookContext(workbook));
+            ((IWorkbookImportContextHandler)_handler).SetWorkbookContext(worksheet));
     }
 
     private static XLWorkbook Workbook(IEnumerable<object?> headers, IEnumerable<object?[]> rows)
