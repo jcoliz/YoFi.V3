@@ -228,7 +228,7 @@ This is an "income statement" made easier to use for lay users. The sections are
 - [ ] User can choose year range (start, end). Defaults to timeframe covered by all known transactions
 - [ ] User cannot view a chart for this report
 
-### Story 2346: User - Investigates transactions comprising a row, column, or cell in a report
+### Story 2346: User - Investigates transactions comprising a row, column, or cell in a report (report-drilldown)
 
 **As a** User
 **I want** discover which transactions exactly comprise one of the numbers shown on a report
