@@ -216,6 +216,23 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
+    /// Verifies an exact percentage from a calculated financial summary section.
+    /// </summary>
+    [Then("the {Section} summary percentage should be {Percentage}")]
+    public async Task TheSummarySectionPercentageShouldBe(string Section, string Percentage)
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        var actual = await page.GetSummarySectionPercentageAsync(Section);
+        var expected = decimal.Parse(
+            Percentage.TrimEnd('%'),
+            NumberStyles.AllowDecimalPoint,
+            CultureInfo.GetCultureInfo("en-US"));
+        Assert.That(actual, Is.EqualTo(expected),
+            "The financial summary section percentage should match the signed calculation.");
+    }
+
+
+    /// <summary>
     /// Then the report should show {Periods} amounts
     /// </summary>
     [Then("the report should show {Periods} amounts")]

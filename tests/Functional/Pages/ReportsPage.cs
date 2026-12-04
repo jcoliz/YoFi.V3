@@ -143,6 +143,28 @@ public class ReportsPage(IPage page) : BasePage(page)
     }
 
     /// <summary>
+    /// Reads an exact annual percentage from one calculated financial summary section.
+    /// </summary>
+    public async Task<decimal> GetSummarySectionPercentageAsync(string sectionName)
+    {
+        var sectionId = sectionName switch
+        {
+            "Net Income" => "net-income",
+            "Net Savings" => "net-savings",
+            _ => throw new ArgumentException(
+                $"Unsupported calculated financial summary section '{sectionName}'.",
+                nameof(sectionName))
+        };
+
+        var section = SummaryCollection.GetByTestId(sectionId);
+        await Assertions.Expect(section).ToBeVisibleAsync();
+        var percentage = section.GetByTestId("report-table").GetByTestId("report-grand-percentage");
+        await Assertions.Expect(percentage).ToBeVisibleAsync();
+        var text = await percentage.InnerTextAsync();
+        return decimal.Parse(text.Trim().TrimEnd('%'), NumberStyles.AllowDecimalPoint, CultureInfo.GetCultureInfo("en-US"));
+    }
+
+    /// <summary>
     /// Opens the detailed report behind a report-backed financial summary section.
     /// </summary>
     public async Task OpenSummaryDetailsAsync(string sectionName)

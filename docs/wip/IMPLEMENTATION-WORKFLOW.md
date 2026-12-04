@@ -325,6 +325,7 @@ commit, and wait for the user before starting the next one.
       2. Rebuild `tests/Functional`; the MSBuild target regenerates the C# Test Control client from that
          spec.
       3. Refresh the containers so the backend serves the new endpoint: `.\scripts\Refresh-Container.ps1`
+- [ ] If changes to the application code were made, be sure to refresh the containers with `.\scripts\Refresh-Container.ps1`
 - [ ] Run only this scenario:
       `.\scripts\Run-Tests.ps1 -Functional -Filter "FullyQualifiedName~<GeneratedScenarioName>"`
       The generated name is in `tests/Functional/obj/GeneratedFiles/.../<Feature>.feature.g.cs`.

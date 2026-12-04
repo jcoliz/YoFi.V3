@@ -255,7 +255,10 @@ function rowLink(categoryPath: string | undefined, month?: number) {
             >
             <template v-else>{{ formatAmount(report.totals?.annualTotal) }}</template>
           </td>
-          <td class="text-end text-nowrap">
+          <td
+            class="text-end text-nowrap"
+            data-test-id="report-grand-percentage"
+          >
             <a
               v-if="props.drilldownEnabled && report.totals?.percentage != null"
               class="report-drilldown-link"
