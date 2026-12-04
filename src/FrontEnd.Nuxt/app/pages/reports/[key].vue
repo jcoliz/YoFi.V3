@@ -37,7 +37,7 @@ watch(
       report.value = undefined
     }
   },
-  { flush: 'sync' },
+  { flush: 'sync', immediate: true },
 )
 
 onBeforeUnmount(() => {
