@@ -52,17 +52,6 @@ Commit scope and message format follow [`docs/COMMIT-CONVENTIONS.md`](../COMMIT-
 
 ---
 
-## Testing Gate
-
-Use [`docs/TESTING-STRATEGY.md`](../TESTING-STRATEGY.md) for test selection and ownership, and use
-[`scripts/Run-Tests.ps1`](../../scripts/Run-Tests.ps1) for execution. The design identifies which test
-layers are required for a feature; run the phase-specific gate before advancing.
-
-Never run `dotnet test` at the solution root. Integration and functional test requirements are owned by
-their project READMEs and scripts, not repeated in this workflow.
-
----
-
 ## Phase 1: Planning
 
 **Read first:** [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md), the ADRs in [`docs/adr`](../adr/README.md),
