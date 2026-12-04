@@ -145,7 +145,7 @@ Use these as the pattern for new code. Open and read them; do not rely on memory
 - [ ] Implement entity changes in `src/Entities` exactly as specified in the design.
 - [ ] Follow the repository rules for public documentation and validation.
 - [ ] Build: `dotnet build src/Entities`
-- [ ] Run unit tests: `.\scripts\Run-Tests.ps1 -Unit`
+- [ ] Run unit tests: `.\scripts\Run-Tests.ps1 -Unit`. Iterate until passing.
 
 **Commit:** `feat([feature-slug]): add [EntityName] entity`
 
@@ -238,7 +238,7 @@ the unchanged frontend.
 - [ ] Follow the repository documentation rules for public controller and action members.
 - [ ] Preserve backward compatibility with the currently deployed frontend. Any breaking change must
       already be itemized in the design.
-- [ ] Build: `dotnet build src/Backend`
+- [ ] Build: `dotnet build src/Backend`. Iterate until passing.
 
 ### 6.2 Controller integration tests
 
@@ -303,18 +303,7 @@ Generation pattern in [`.roorules`](../../.roorules).
 - [ ] Add JSDoc to new or changed files.
 - [ ] Verify phase completeness by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`
 
-### 8.3 Implementation Checks: Verify-Implementation.ps1 -Phase FrontEnd
-
-- [ ] In source/FrontEnd directory, run the following in sequencing, stopping at the first failure.
-- [ ] `pnpm test:components`.
-- [ ] `pnpm run format`
-- [ ] `pnpm run lint`
-- [ ] `pnpm typecheck`
-- [ ] `.\scripts\Refresh-Container.ps1`
-
-## Phase 8: Front End
-
-### 8.4 Component tests
+## Phase 8C: Component tests
 
 - [ ] Implement only the tests listed in the design's Component Tests section in `src/FrontEnd.Nuxt/tests/`.
       Test behavior contracts, not markup.
@@ -339,7 +328,7 @@ in priority order.
 
 ### 9.1 Environment
 
-- [ ] Confirm the containers are running the current frontend (Phase 8.4 refreshed them). If anything
+- [ ] Confirm the containers are running the current frontend (Phase 8C refreshed them). If anything
       has changed since, run `.\scripts\Refresh-Container.ps1` again. Agents may run this at any time
       without asking; run it after every backend or frontend change.
 - [ ] Run the existing functional suite once: `.\scripts\Run-Tests.ps1 -Functional`. Fix any regression
@@ -399,26 +388,30 @@ After the last scenario:
 
 ### 10.2 Merge
 
-The agent typically cannot perform these; draft the commands and ask the user.
+Use the repository's approved merge path, whether that is a pull request or a direct merge. Perform
+merge, push, and CI operations only when the current harness supports them and is authorized to do so.
+Do not bypass required reviews or branch protections.
 
-- [ ] Rebase the feature branch onto `main`.
-- [ ] Merge into `main` with `--ff-only`.
-- [ ] Push.
+- [ ] Confirm the required phase checks pass and all intended changes are committed.
+- [ ] Merge the feature branch to `main` through the repository's approved process.
 - [ ] Confirm the Azure Pipelines CI run ([`.azure/pipelines/ci.yaml`](../../.azure/pipelines/ci.yaml))
-      succeeds. Iterate until it does.
+      for the merged changes succeeds before marking the work implemented.
+- [ ] If an action is unavailable or unauthorized, do not claim it is complete. Hand off the current
+      branch and commit, completed checks and CI status, and the specific next action for the user.
 
 ### 10.3 Status updates
 
 Document lifecycle: `Draft -> In Review -> Approved -> Implemented`.
 ADO lifecycle: `New -> Active -> Resolved -> Closed`.
 
-Once CI is green on `main`:
+After the merge is on `main` and its CI is green:
 
 - [ ] PRD: check off the acceptance criteria that were implemented. If every story in the PRD is done,
       set `status: Implemented`; otherwise leave it `Approved` and note which stories remain.
 - [ ] Design: set `status: Implemented`.
 - [ ] Update [`docs/PRODUCT-ROADMAP.md`](../PRODUCT-ROADMAP.md).
-- [ ] Set the ADO work item to **Resolved**. If you cannot, ask the user.
+- [ ] Move the ADO work item from **Active** to **Resolved**. If the harness cannot perform or verify
+      this transition, report the current state and hand off the requested transition.
 
 **Commit:** `docs([feature-slug]): mark [stories] implemented`
 
@@ -428,7 +421,8 @@ Performed by a human after deployment to a cloud environment (UAT or Release). F
 validated individually or batched per deployment.
 
 - [ ] Manually validate the feature in the deployed environment.
-- [ ] Set the ADO work item to **Closed**.
+- [ ] After validation, move the ADO work item from **Resolved** to **Closed**. If the harness cannot
+      perform or verify this transition, report the current state and hand off the requested transition.
 - [ ] Documents stay `Implemented`; there is no "Closed" document status.
 
 ---
@@ -470,7 +464,7 @@ Things to pore over and think about how to improve
 
 * **Clarify "never stop containers" vs. rebuild/refresh behavior:** Ground Rule 5 says never to stop or tear down containers (refreshing is fine), while Phase 7/8/9 rely on `.\scripts\Refresh-Container.ps1`. Explicitly noting what `Refresh-Container.ps1` does (e.g., whether it recreates/restarts cleanly without `down -v` or touching unrelated containers) avoids hesitation or bad shell commands.
 
-* **Phase 10 merge & status sequencing:** Because agents typically cannot push to `main` or flip ADO states directly, keeping a crisp handoff block at the end of Phase 10—exact git commands to run, exact ADO state transitions (`Active` -> `Resolved` -> `Closed`), and which doc edits happen before vs. after CI—reduces end-of-story friction.
+* **Phase 10 merge & status sequencing:** Define the required merge, CI, document, and ADO outcomes and their order, but make actions conditional on the harness's capabilities and authorization. When an action cannot be performed or verified, require a precise handoff rather than prescribing one set of Git commands for every environment.
 
 ### Push repetitive checks from prose into scripts/linters
 
@@ -555,7 +549,7 @@ Ensure output does not contain warnings...
 
 The script README can own exact thresholds if they must remain configurable.
 
-#### 4. Add `Verify-FuncationalScenarios.ps1`
+#### 4. Add `Verify-FunctionalScenarios.ps1`
 
 Parse the design’s Gherkin and compare it with:
 
@@ -583,7 +577,10 @@ Avoid full Gherkin-semantic parsing initially. A canonical scenario-name list is
 functional_feature: tests/Functional/Features/Transactions.feature
 ```
 
-#### 5. Add build warning gates
+#### 5. [X] Add build warning gates
+
+Complete: Fixing this by adding `<TreatWarningsAsErrors>true</TreatWarningsAsErrors>` to the build props. Now warnings will cause
+failures, which is included in the "iterate until passing" concept.
 
 Instead of repeating XML documentation or lint instructions, introduce two scripts:
 
