@@ -193,7 +193,7 @@ Skip this phase if the design states no data changes.
 - [ ] Write unit tests in `tests/Unit/` covering normal, boundary, and error paths for logic that does
       not require a database. Update existing unit tests affected by signature changes.
 - [ ] Run: `.\scripts\Run-Tests.ps1 -Unit`; iterate until all pass.
-- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve any reported coverage gaps. Code Coverage standards are >=90% line coverage or <=10 uncovered lines, for each method. Re-run the check until it exits successfully.
+- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve any reported coverage gaps.
 - [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve risk hotspots in the new code. This is done after code coverage meets the standard. Risk hotspots indicate methods with too high cyclomatic complexity. Re-run the check until no new risk hotspot warnings remain. (Note that in the current state there are some pre-existing risk hotspots.)
 
 **Commits:** `feat([feature-slug]): implement application layer`. If unit tests are written separately, they can be committed with

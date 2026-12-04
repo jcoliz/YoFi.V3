@@ -1,4 +1,4 @@
-<# 
+<#
 .SYNOPSIS
 Checks unit test code coverage and fails on coverage gaps.
 
@@ -128,7 +128,7 @@ try {
     $hasCoverageGaps = $false
     if ($lowCoverageClasses.Count -gt 0) {
         $hasCoverageGaps = $true
-        Write-Host "Coverage gaps (>=10 uncovered lines and <90% line coverage):" -ForegroundColor Red
+        Write-Host "Coverage gaps (>10 uncovered lines and <90% line coverage):" -ForegroundColor Red
         foreach ($class in $lowCoverageClasses) {
             Write-Host "  $($class.Name): $($class.Uncovered) uncovered lines, $($class.Percentage)% line coverage"
         }
