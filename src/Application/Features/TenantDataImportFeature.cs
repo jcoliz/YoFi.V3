@@ -78,27 +78,10 @@ public sealed class TenantDataImportFeature(
 
         using var workbook = OpenWorkbook(file);
         var detected = DetectFormat(workbook);
-        var previews = new List<ImportWorksheetPreviewDto>();
-        var handlers = new List<IImportWorksheetHandler>();
-        var ignored = new List<string>();
-
-        if (detected is not null)
-        {
-            foreach (var worksheet in workbook.Worksheets)
-            {
-                var handler = FindHandler(detected, worksheet.Name);
-                if (handler is null)
-                {
-                    ignored.Add(worksheet.Name);
-                    continue;
-                }
-
-                handlers.Add(handler);
-                if (handler is IWorkbookImportContextHandler contextHandler)
-                    contextHandler.SetWorkbookContext(workbook);
-                previews.Add(handler.Preview(worksheet));
-            }
-        }
+        var plan = BuildImportPlan(workbook, detected);
+        var previews = plan.Previews;
+        var handlers = plan.Handlers;
+        var ignored = plan.Ignored;
 
         var preview = new TenantDataImportPreviewDto(detected, previews, ignored, sha256);
         if (!preview.CanImport)
@@ -120,25 +103,14 @@ public sealed class TenantDataImportFeature(
         foreach (var item in ordered)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            foreach (var requiredName in item.Handler.RequiresWorksheetNames)
-            {
-                if (!workbookWorksheetNames.Contains(requiredName))
-                {
-                    throw new TenantDataImportValidationException(new TenantDataImportPreviewDto(
-                        detected,
-                        previews,
-                        ignored,
-                        sha256));
-                }
-                if (!completedWorksheetNames.Contains(requiredName))
-                {
-                    throw new TenantDataImportValidationException(new TenantDataImportPreviewDto(
-                        detected,
-                        previews,
-                        ignored,
-                        sha256));
-                }
-            }
+            ValidateDependencies(
+                item.Handler,
+                workbookWorksheetNames,
+                completedWorksheetNames,
+                detected,
+                previews,
+                ignored,
+                sha256);
 
             if (item.Handler is IWorkbookImportContextHandler contextHandler)
                 contextHandler.SetWorkbookContext(workbook);
@@ -148,6 +120,57 @@ public sealed class TenantDataImportFeature(
         }
 
         return new TenantDataImportResultDto(results);
+    }
+
+    private ImportPlan BuildImportPlan(XLWorkbook workbook, string? detected)
+    {
+        var previews = new List<ImportWorksheetPreviewDto>();
+        var handlers = new List<IImportWorksheetHandler>();
+        var ignored = new List<string>();
+
+        if (detected is null)
+        {
+            return new ImportPlan(previews, handlers, ignored);
+        }
+
+        foreach (var worksheet in workbook.Worksheets)
+        {
+            var handler = FindHandler(detected, worksheet.Name);
+            if (handler is null)
+            {
+                ignored.Add(worksheet.Name);
+                continue;
+            }
+
+            handlers.Add(handler);
+            if (handler is IWorkbookImportContextHandler contextHandler)
+            {
+                contextHandler.SetWorkbookContext(workbook);
+            }
+            previews.Add(handler.Preview(worksheet));
+        }
+
+        return new ImportPlan(previews, handlers, ignored);
+    }
+
+    private static void ValidateDependencies(
+        IImportWorksheetHandler handler,
+        IReadOnlySet<string> workbookWorksheetNames,
+        IReadOnlySet<string> completedWorksheetNames,
+        string? detected,
+        IReadOnlyCollection<ImportWorksheetPreviewDto> previews,
+        IReadOnlyCollection<string> ignored,
+        string sha256)
+    {
+        foreach (var requiredName in handler.RequiresWorksheetNames)
+        {
+            if (!workbookWorksheetNames.Contains(requiredName)
+                || !completedWorksheetNames.Contains(requiredName))
+            {
+                throw new TenantDataImportValidationException(
+                    new TenantDataImportPreviewDto(detected, previews, ignored, sha256));
+            }
+        }
     }
 
     private XLWorkbook OpenWorkbook(byte[] file)
@@ -198,4 +221,9 @@ public sealed class TenantDataImportFeature(
                 $"Multiple import handlers are registered for format '{formatId}' worksheet '{worksheetName}'.")
         };
     }
+
+    private sealed record ImportPlan(
+        IReadOnlyList<ImportWorksheetPreviewDto> Previews,
+        IReadOnlyList<IImportWorksheetHandler> Handlers,
+        IReadOnlyCollection<string> Ignored);
 }
