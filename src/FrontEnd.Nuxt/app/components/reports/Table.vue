@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import type { ReportResultDto } from '~/utils/apiclient'
+import { buildReportDrilldownHref } from '~/utils/reportDrilldown'
 
-/** Displays an annual report with optional monthly columns, category hierarchy, and totals. */
-defineProps<{ report: ReportResultDto }>()
+interface Props {
+  /** Annual report data containing category rows and month/annual totals. */
+  report: ReportResultDto
+}
+
+const props = defineProps<Props>()
+const report = computed(() => props.report)
 
 const months = [
   'January',
@@ -36,6 +42,22 @@ function getRowHeaderLevelClass(depth: number, displayDepth: number): string {
   if (levelsAboveDeepest === 1) return 'report-header-level-2'
   return 'report-header-level-1'
 }
+
+function reportLink(
+  scope: { categoryPath?: string; uncategorized?: boolean; month?: number } = {},
+) {
+  return buildReportDrilldownHref(report.value, scope)
+}
+
+function rowLink(categoryPath: string | undefined, month?: number) {
+  if (categoryPath === 'Uncategorized') {
+    return reportLink({ uncategorized: true, month })
+  }
+  if (categoryPath) {
+    return reportLink({ categoryPath, month })
+  }
+  return reportLink({ month })
+}
 </script>
 
 <template>
@@ -58,12 +80,19 @@ function getRowHeaderLevelClass(depth: number, displayDepth: number): string {
           <th scope="col">{{ report.categoryRoot ?? 'Category' }}</th>
           <template v-if="report.hasMonthColumns">
             <th
-              v-for="month in months"
+              v-for="(month, monthIndex) in months"
               :key="month"
               scope="col"
               class="text-end"
             >
-              {{ month }}
+              <a
+                :href="reportLink({ month: monthIndex + 1 })"
+                target="_blank"
+                rel="noopener"
+                data-test-id="report-month-heading-drilldown"
+                :aria-label="`Investigate ${month} for all categories in ${report.name}`"
+                >{{ month }}</a
+              >
             </th>
           </template>
           <th
@@ -100,7 +129,14 @@ function getRowHeaderLevelClass(depth: number, displayDepth: number): string {
             scope="row"
             :style="{ paddingLeft: `${0.5 + Math.max(0, (row.depth ?? 1) - 1) * 1.5}rem` }"
           >
-            {{ row.categoryName }}
+            <a
+              :href="rowLink(row.categoryPath)"
+              target="_blank"
+              rel="noopener"
+              data-test-id="report-row-drilldown"
+              :aria-label="`Investigate annual transactions for ${row.categoryName}`"
+              >{{ row.categoryName }}</a
+            >
           </th>
           <template v-if="report.hasMonthColumns">
             <td
@@ -108,34 +144,97 @@ function getRowHeaderLevelClass(depth: number, displayDepth: number): string {
               :key="month"
               class="text-end text-nowrap"
             >
-              {{ formatAmount(row.monthlyAmounts?.[month]) }}
+              <a
+                v-if="row.monthlyAmounts?.[month] != null"
+                :href="rowLink(row.categoryPath, month + 1)"
+                target="_blank"
+                rel="noopener"
+                data-test-id="report-month-drilldown"
+                :aria-label="`Investigate ${months[month]} transactions for ${row.categoryName}`"
+                >{{ formatAmount(row.monthlyAmounts?.[month]) }}</a
+              >
+              <template v-else>{{ formatAmount(row.monthlyAmounts?.[month]) }}</template>
             </td>
           </template>
 
-          <td class="text-end text-nowrap">{{ formatAmount(row.annualTotal) }}</td>
-          <td class="text-end text-nowrap">{{ formatPercentage(row.percentage) }}</td>
+          <td class="text-end text-nowrap">
+            <a
+              :href="rowLink(row.categoryPath)"
+              target="_blank"
+              rel="noopener"
+              data-test-id="report-row-total-drilldown"
+              :aria-label="`Investigate annual total for ${row.categoryName}`"
+              >{{ formatAmount(row.annualTotal) }}</a
+            >
+          </td>
+          <td class="text-end text-nowrap">
+            <a
+              v-if="row.percentage != null"
+              :href="rowLink(row.categoryPath)"
+              target="_blank"
+              rel="noopener"
+              data-test-id="report-row-percentage-drilldown"
+              :aria-label="`Investigate transactions represented by ${row.categoryName} percentage`"
+              >{{ formatPercentage(row.percentage) }}</a
+            >
+            <template v-else>{{ formatPercentage(row.percentage) }}</template>
+          </td>
         </tr>
       </tbody>
       <tfoot class="fw-bold">
         <tr>
-          <th scope="row">Grand total</th>
+          <th scope="row">
+            <a
+              :href="reportLink()"
+              target="_blank"
+              rel="noopener"
+              data-test-id="report-grand-total-label-drilldown"
+              aria-label="Investigate annual transactions comprising the grand total"
+              >Grand total</a
+            >
+          </th>
           <template v-if="report.hasMonthColumns">
             <td
               v-for="(_, month) in months"
               :key="month"
               class="text-end text-nowrap"
             >
-              {{ formatAmount(report.totals?.monthlyAmounts?.[month]) }}
+              <a
+                v-if="report.totals?.monthlyAmounts?.[month] != null"
+                :href="reportLink({ month: month + 1 })"
+                target="_blank"
+                rel="noopener"
+                data-test-id="report-month-total-drilldown"
+                :aria-label="`Investigate ${months[month]} grand-total transactions`"
+                >{{ formatAmount(report.totals?.monthlyAmounts?.[month]) }}</a
+              >
+              <template v-else>{{ formatAmount(report.totals?.monthlyAmounts?.[month]) }}</template>
             </td>
           </template>
           <td
             class="text-end text-nowrap"
             data-test-id="report-grand-total"
           >
-            {{ formatAmount(report.totals?.annualTotal) }}
+            <a
+              :href="reportLink()"
+              target="_blank"
+              rel="noopener"
+              data-test-id="report-grand-total-drilldown"
+              aria-label="Investigate annual transactions comprising the grand total"
+              >{{ formatAmount(report.totals?.annualTotal) }}</a
+            >
           </td>
           <td class="text-end text-nowrap">
-            {{ formatPercentage(report.totals?.annualTotal ? 1 : null) }}
+            <a
+              v-if="report.totals?.annualTotal"
+              :href="reportLink()"
+              target="_blank"
+              rel="noopener"
+              data-test-id="report-grand-percentage-drilldown"
+              aria-label="Investigate annual transactions comprising the grand-total percentage"
+              >{{ formatPercentage(1) }}</a
+            >
+            <template v-else>{{ formatPercentage(null) }}</template>
           </td>
         </tr>
       </tfoot>

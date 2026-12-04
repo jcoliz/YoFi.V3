@@ -337,9 +337,17 @@ defineExpose({ validateAndCommit, resetDraft })
                   :tenant-key="tenantKey"
                   :maxlength="200"
                   :disabled="disabled"
+                  :described-by="'category-filter-help'"
                   @keyup.enter.prevent="commitImmediately"
                   @blur="commitOnBlur"
                 />
+                <HelpText
+                  id="category-filter-help"
+                  class="form-text"
+                >
+                  Use ^Home:Utilities for that category and descendants, Expenses for report
+                  expenses, or a normal value for substring matching.
+                </HelpText>
               </div>
               <div class="col-12 col-md-6">
                 <label

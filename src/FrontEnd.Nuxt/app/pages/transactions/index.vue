@@ -4,6 +4,7 @@
  *
  * Displays and manages transactions for the selected workspace.
  * Supports viewing, creating, quick editing, searching, advanced filtering, and creating payee rules.
+ * Initializes and synchronizes advanced filters from report drilldown route parameters.
  * Displays server-derived unbalanced status beside existing split indicators.
  * Delete functionality is restricted to the transaction details page only.
  */
@@ -20,7 +21,11 @@ import { useUserPreferencesStore } from '~/stores/userPreferences'
 import { useTransactionSearchStore } from '~/stores/transactionSearch'
 import { handleApiError } from '~/utils/errorHandler'
 import { formatDateOnly, fromDateInputValue } from '~/utils/dateOnly'
-import type { TransactionAdvancedFilters } from '~/types/transactionFilters'
+import {
+  emptyTransactionAdvancedFilters,
+  type TransactionAdvancedFilters,
+} from '~/types/transactionFilters'
+import { parseTransactionFilterQuery, transactionFilterQuery } from '~/utils/transactionFilterQuery'
 import TransactionCreateRuleAction from '~/components/transaction/CreateRuleAction.vue'
 import TransactionQuickEditAction from '~/components/transaction/QuickEditAction.vue'
 
@@ -84,6 +89,9 @@ const createRuleAction = ref<InstanceType<typeof TransactionCreateRuleAction> | 
  * Kept in a store so they survive navigating to transaction details and back.
  */
 const transactionSearchStore = useTransactionSearchStore()
+const route = useRoute()
+const router = useRouter()
+const drilldownInitialized = ref(false)
 const { searchText, filters, showFilters, currentPage, hasActiveFilters } =
   storeToRefs(transactionSearchStore)
 const searchDraft = ref(searchText.value)
@@ -164,6 +172,30 @@ useAuthenticationGuard().requireAuthenticatedUser(afterMounted)
 async function afterMounted() {
   ready.value = true
   userPreferencesStore.loadFromStorage()
+
+  if (!drilldownInitialized.value) {
+    drilldownInitialized.value = true
+    const deepLinkFilters = parseTransactionFilterQuery(route.query)
+    if (
+      Object.prototype.hasOwnProperty.call(route.query, 'fromDate') ||
+      Object.prototype.hasOwnProperty.call(route.query, 'toDate') ||
+      Object.prototype.hasOwnProperty.call(route.query, 'category') ||
+      Object.prototype.hasOwnProperty.call(route.query, 'uncategorizedOnly')
+    ) {
+      if (!deepLinkFilters) {
+        error.value = {
+          title: 'Invalid filter link',
+          detail: 'The transaction filter link is invalid.',
+        }
+        showError.value = true
+        return
+      }
+      transactionSearchStore.replaceQuery('', deepLinkFilters)
+      showFilters.value = true
+      searchDraft.value = ''
+    }
+  }
+
   if (currentTenantKey.value) {
     await loadTransactions()
   }
@@ -234,12 +266,27 @@ function commitPanelDraft(): boolean | null {
   if (!nextFilters) return filterPanel.value ? null : false
   if (sameFilters(nextFilters, filters.value)) return false
   transactionSearchStore.setFilters(nextFilters)
+  synchronizeFilterRoute(nextFilters)
   return true
+}
+
+function preserveNonFilterQuery(query: typeof route.query) {
+  const filterKeys = new Set(['fromDate', 'toDate', 'category', 'uncategorizedOnly'])
+  return Object.fromEntries(Object.entries(query).filter(([key]) => !filterKeys.has(key)))
+}
+
+function synchronizeFilterRoute(nextFilters: TransactionAdvancedFilters) {
+  const currentQuery = preserveNonFilterQuery(route.query)
+  void router.replace({
+    path: route.path,
+    query: { ...currentQuery, ...transactionFilterQuery(nextFilters) },
+  })
 }
 
 function handleFilterCommit(nextFilters: TransactionAdvancedFilters) {
   if (loading.value || sameFilters(nextFilters, filters.value)) return
   transactionSearchStore.setFilters(nextFilters)
+  synchronizeFilterRoute(nextFilters)
   void loadTransactions(1)
 }
 
@@ -274,6 +321,7 @@ function handleFiltersToggle() {
 
 function handleClearAll() {
   transactionSearchStore.clearAll()
+  synchronizeFilterRoute(emptyTransactionAdvancedFilters())
   showFilters.value = true
   searchDraft.value = ''
   filterPanel.value?.resetDraft()
@@ -377,6 +425,10 @@ function formatCurrency(amount: number | undefined): string {
 }
 
 function retryLoadTransactions() {
+  if (showError.value && error.value?.detail === 'The transaction filter link is invalid.') {
+    const currentQuery = preserveNonFilterQuery(route.query)
+    void router.replace({ path: route.path, query: currentQuery })
+  }
   void loadTransactions(retryPageNumber.value)
 }
 </script>

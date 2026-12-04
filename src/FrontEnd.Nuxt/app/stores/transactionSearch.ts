@@ -60,6 +60,15 @@ export const useTransactionSearchStore = defineStore('transactionSearch', () => 
   }
 
   /**
+   * Replaces the complete in-memory transaction query and returns to page one.
+   */
+  function replaceQuery(nextSearch: string, nextFilters: TransactionAdvancedFilters) {
+    searchText.value = nextSearch
+    filters.value = { ...nextFilters }
+    currentPage.value = 1
+  }
+
+  /**
    * Clears the entire query while preserving the panel's expanded state.
    */
   function clearAll() {
@@ -90,6 +99,7 @@ export const useTransactionSearchStore = defineStore('transactionSearch', () => 
     clearSearch,
     clearFilters,
     setFilters,
+    replaceQuery,
     clearAll,
     reset,
   }
