@@ -293,10 +293,10 @@ Feature: Reports
       And I select report year 2025
       Then the Income summary total should be 1000.00
       And the Taxes summary total should be -100.00
-      And the Net Income summary total should be 900.00
+      And the "Net Income" summary total should be 900.00
       And the Expenses summary total should be -400.00
       And the Savings summary total should be -200.00
-      And the Net Savings summary total should be 500.00
+      And the "Net Savings" summary total should be 500.00
 
     @pri:1
     @id:2

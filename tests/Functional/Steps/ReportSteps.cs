@@ -216,20 +216,6 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
-    /// Verifies the Net Income annual total.
-    /// </summary>
-    [Then("the Net Income summary total should be {Total}")]
-    public Task TheNetIncomeSummaryTotalShouldBe(string Total) =>
-        TheSummarySectionTotalShouldBe("Net Income", Total);
-
-    /// <summary>
-    /// Verifies the Net Savings annual total.
-    /// </summary>
-    [Then("the Net Savings summary total should be {Total}")]
-    public Task TheNetSavingsSummaryTotalShouldBe(string Total) =>
-        TheSummarySectionTotalShouldBe("Net Savings", Total);
-
-    /// <summary>
     /// Then the report should show {Periods} amounts
     /// </summary>
     [Then("the report should show {Periods} amounts")]
