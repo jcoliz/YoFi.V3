@@ -1,5 +1,5 @@
 ---
-status: In Review
+status: Approved
 target_release: Beta 2
 ado: https://dev.azure.com/jcoliz/YoFiV3/_workitems/edit/2344
 parent: Feature 2207 Reports
@@ -354,20 +354,16 @@ The page:
 
 ### Shared route-shell context
 
-> [!IMPORTANT]
-> This part I need to review and understand more deeply.
-> Everything else I'm happy with.
-
 Add
-[`app/composables/useReportWorkspace.ts`](../../../src/FrontEnd.Nuxt/app/composables/useReportWorkspace.ts).
+[`app/composables/useReportContext.ts`](../../../src/FrontEnd.Nuxt/app/composables/useReportContext.ts).
 JSDoc summary: "Provides report catalog, workspace-year, and route state to
 nested Reports pages."
 
 Export two functions:
 
 ```ts
-export function provideReportWorkspace(): ReportWorkspaceContext
-export function useReportWorkspace(): ReportWorkspaceContext
+export function provideReportContext(): ReportContext
+export function useReportContext(): ReportContext
 ```
 
 The context exposes:
@@ -382,8 +378,8 @@ The context exposes:
 | `selectReport` | `(reportId: string \| null) => Promise<void>` | Navigate to Summary for `null`, otherwise a detail route. |
 | `selectYear` | `(year: number) => Promise<void>` | Persist and replace the current route's year query. |
 
-The parent calls `provideReportWorkspace` once and renders the selectors after
-authentication. Nested pages call `useReportWorkspace`. Do not create a second
+The parent calls `provideReportContext` once and renders the selectors after
+authentication. Nested pages call `useReportContext`. Do not create a second
 Pinia store or duplicate catalog/year API calls.
 
 ### Report selection controls
