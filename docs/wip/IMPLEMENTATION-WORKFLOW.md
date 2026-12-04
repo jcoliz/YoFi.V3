@@ -241,12 +241,10 @@ unchanged from `main`, which is exactly the production condition being simulated
 
 Run from the repository root.
 
-- [ ] Regenerate the TypeScript client: `pwsh -File ./scripts/Generate-ApiClient.ps1`
+- [ ] Regenerate the TypeScript client: `./scripts/Generate-ApiClient.ps1`
 - [ ] Verify the new methods and DTOs named in the design's Controllers section appear in
       [`apiclient.ts`](../../src/FrontEnd.Nuxt/app/utils/apiclient.ts). Never hand-edit this file.
-- [ ] Confirm the only generated-file change in `git diff` is `apiclient.ts`.
-- [ ] From `src/FrontEnd.Nuxt/`, run `pnpm typecheck`. Fix any existing frontend code broken by the
-      regenerated client (renamed methods, changed DTO shapes) before adding new UI.
+- [ ] Ensure the front-end implementation phase starts cleanly by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`. Fix any existing frontend code broken by the regenerated client (renamed methods, changed DTO shapes) before adding new UI.
 - [ ] The same script also refreshes `tests/Functional/Infrastructure/TestControl/openapi-test-control.json`;
       the C# Test Control client regenerates from it when `tests/Functional` builds.
 

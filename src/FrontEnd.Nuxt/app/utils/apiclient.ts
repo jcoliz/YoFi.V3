@@ -1646,6 +1646,77 @@ export class ReportsClient {
     }
 
     /**
+     * Gets the tenant's annual income, expense, and savings summary.
+     * @param year (optional) Calendar year, or the current UTC year when omitted.
+     */
+    getSummary(year: number | null | undefined, tenantKey: string): Promise<ReportSummaryResultDto> {
+        let url_ = this.baseUrl + "/api/tenant/{tenantKey}/reports/summary?";
+        if (tenantKey === undefined || tenantKey === null)
+            throw new globalThis.Error("The parameter 'tenantKey' must be defined.");
+        url_ = url_.replace("{tenantKey}", encodeURIComponent("" + tenantKey));
+        if (year !== undefined && year !== null)
+            url_ += "year=" + encodeURIComponent("" + year) + "&";
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "GET",
+            headers: {
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processGetSummary(_response);
+        });
+    }
+
+    protected processGetSummary(response: Response): Promise<ReportSummaryResultDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ReportSummaryResultDto.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 500) {
+            return response.text().then((_responseText) => {
+            let result500: any = null;
+            let resultData500 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result500 = ProblemDetails.fromJS(resultData500);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result500);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReportSummaryResultDto>(null as any);
+    }
+
+    /**
      * Gets the selected built-in report for a calendar year with optional display overrides.
      * @param reportId Stable identifier of a built-in report.
      * @param year (optional) Calendar year to report, defaulting to the current UTC year.
@@ -7124,14 +7195,136 @@ export interface IReportYearsDto {
     defaultYear: number;
 }
 
+/** An annual financial summary grouped into the left and right presentation columns. */
+export class ReportSummaryResultDto implements IReportSummaryResultDto {
+    year?: number;
+    leftSections?: ReportSummarySectionDto[];
+    rightSections?: ReportSummarySectionDto[];
+
+    constructor(data?: IReportSummaryResultDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.year = _data["year"];
+            if (Array.isArray(_data["leftSections"])) {
+                this.leftSections = [] as any;
+                for (let item of _data["leftSections"])
+                    this.leftSections!.push(ReportSummarySectionDto.fromJS(item));
+            }
+            if (Array.isArray(_data["rightSections"])) {
+                this.rightSections = [] as any;
+                for (let item of _data["rightSections"])
+                    this.rightSections!.push(ReportSummarySectionDto.fromJS(item));
+            }
+        }
+    }
+
+    static fromJS(data: any): ReportSummaryResultDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new ReportSummaryResultDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["year"] = this.year;
+        if (Array.isArray(this.leftSections)) {
+            data["leftSections"] = [];
+            for (let item of this.leftSections)
+                data["leftSections"].push(item ? item.toJSON() : undefined as any);
+        }
+        if (Array.isArray(this.rightSections)) {
+            data["rightSections"] = [];
+            for (let item of this.rightSections)
+                data["rightSections"].push(item ? item.toJSON() : undefined as any);
+        }
+        return data;
+    }
+}
+
+/** An annual financial summary grouped into the left and right presentation columns. */
+export interface IReportSummaryResultDto {
+    year?: number;
+    leftSections?: ReportSummarySectionDto[];
+    rightSections?: ReportSummarySectionDto[];
+}
+
+/** One report-backed or calculated table displayed in the financial summary. */
+export class ReportSummarySectionDto implements IReportSummarySectionDto {
+    id?: string;
+    name?: string;
+    detailReportId?: string | undefined;
+    isCalculated?: boolean;
+    percentageLabel?: string;
+    report?: ReportResultDto;
+
+    constructor(data?: IReportSummarySectionDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.detailReportId = _data["detailReportId"];
+            this.isCalculated = _data["isCalculated"];
+            this.percentageLabel = _data["percentageLabel"];
+            this.report = _data["report"] ? ReportResultDto.fromJS(_data["report"]) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): ReportSummarySectionDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new ReportSummarySectionDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["detailReportId"] = this.detailReportId;
+        data["isCalculated"] = this.isCalculated;
+        data["percentageLabel"] = this.percentageLabel;
+        data["report"] = this.report ? this.report.toJSON() : undefined as any;
+        return data;
+    }
+}
+
+/** One report-backed or calculated table displayed in the financial summary. */
+export interface IReportSummarySectionDto {
+    id?: string;
+    name?: string;
+    detailReportId?: string | undefined;
+    isCalculated?: boolean;
+    percentageLabel?: string;
+    report?: ReportResultDto;
+}
+
 /** Annual report data with category rows and explicit report totals. */
 export class ReportResultDto implements IReportResultDto {
     /** Stable report identifier. */
     id?: string;
     /** Display name of the report. */
     name?: string;
-    /** Category filter root used as the category-column header, or null for reports spanning roots. */
+    /** Category filter root, or null for reports spanning roots. */
     categoryRoot?: string | undefined;
+    /** Column heading used for the report's category column. */
+    categoryHeader?: string;
     /** Calendar year represented by the report. */
     year?: number;
     /** Effective number of category levels included below the report filter root. */
@@ -7159,6 +7352,7 @@ export class ReportResultDto implements IReportResultDto {
             this.id = _data["id"];
             this.name = _data["name"];
             this.categoryRoot = _data["categoryRoot"];
+            this.categoryHeader = _data["categoryHeader"];
             this.year = _data["year"];
             this.displayDepth = _data["displayDepth"];
             this.hasMonthColumns = _data["hasMonthColumns"];
@@ -7184,6 +7378,7 @@ export class ReportResultDto implements IReportResultDto {
         data["id"] = this.id;
         data["name"] = this.name;
         data["categoryRoot"] = this.categoryRoot;
+        data["categoryHeader"] = this.categoryHeader;
         data["year"] = this.year;
         data["displayDepth"] = this.displayDepth;
         data["hasMonthColumns"] = this.hasMonthColumns;
@@ -7204,8 +7399,10 @@ export interface IReportResultDto {
     id?: string;
     /** Display name of the report. */
     name?: string;
-    /** Category filter root used as the category-column header, or null for reports spanning roots. */
+    /** Category filter root, or null for reports spanning roots. */
     categoryRoot?: string | undefined;
+    /** Column heading used for the report's category column. */
+    categoryHeader?: string;
     /** Calendar year represented by the report. */
     year?: number;
     /** Effective number of category levels included below the report filter root. */
@@ -7310,6 +7507,8 @@ export class ReportTotalsDto implements IReportTotalsDto {
     monthlyAmounts?: number[] | undefined;
     /** Signed annual report total. */
     annualTotal?: number;
+    /** Signed share of the applicable denominator, or null when that denominator is zero. */
+    percentage?: number | undefined;
 
     constructor(data?: IReportTotalsDto) {
         if (data) {
@@ -7328,6 +7527,7 @@ export class ReportTotalsDto implements IReportTotalsDto {
                     this.monthlyAmounts!.push(item);
             }
             this.annualTotal = _data["annualTotal"];
+            this.percentage = _data["percentage"];
         }
     }
 
@@ -7346,6 +7546,7 @@ export class ReportTotalsDto implements IReportTotalsDto {
                 data["monthlyAmounts"].push(item);
         }
         data["annualTotal"] = this.annualTotal;
+        data["percentage"] = this.percentage;
         return data;
     }
 }
@@ -7356,6 +7557,8 @@ export interface IReportTotalsDto {
     monthlyAmounts?: number[] | undefined;
     /** Signed annual report total. */
     annualTotal?: number;
+    /** Signed share of the applicable denominator, or null when that denominator is zero. */
+    percentage?: number | undefined;
 }
 
 /** Display metadata and supported entity types for a bundled sample scenario. */
