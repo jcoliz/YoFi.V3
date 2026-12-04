@@ -24,7 +24,7 @@ Use one of the following types to categorize your commit:
 - **style**: Code style changes (formatting, missing semicolons, etc.) with no logic changes
 - **refactor**: Code changes that neither fix a bug nor add a feature
 - **perf**: Performance improvements
-- **test**: Adding, updating, fixing, or refactoring tests (use this for all test-related changes)
+- **tests**: Adding, updating, fixing, or refactoring tests (use this for all test-related changes)
 - **build**: Changes to build system, dependencies, or project configuration (e.g., NuGet packages, npm dependencies, .csproj files)
 - **ci**: Changes to CI/CD configuration files and scripts
 - **revert**: Reverts a previous commit
@@ -41,14 +41,13 @@ Use when changes are isolated to a single layer:
 
 - **frontend**: FrontEnd.Nuxt (Vue/Nuxt SPA)
 - **backend**: BackEnd API service
-- **app**: Application layer (business logic Features)
-- **controllers**: Controller layer
+- **app**: Application layer (business logic Features), or application integration tests (e.g. `tests(app)`)
+- **controllers**: Controller layer, or controller integration tests (e.g. `tests(controllers)`)
 - **entities**: Entity/model definitions
-- **data**: Data layer (EF Core, migrations, database context)
+- **data**: Data layer (EF Core, migrations, database context), or data integration tests (e.g. `tests(data)`)
 - **infra**: Infrastructure as code (Bicep, Azure resources)
 - **unit**: Unit tests
 - **functional**: Functional/end-to-end tests
-- **integration**: Integration tests
 - **docs**: Documentation files
 - **scripts**: PowerShell automation scripts
 - **aspire**: AppHost/ServiceDefaults (.NET Aspire orchestration)

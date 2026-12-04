@@ -143,6 +143,31 @@ public class ReportsPage(IPage page) : BasePage(page)
     }
 
     /// <summary>
+    /// Opens the detailed report behind a report-backed financial summary section.
+    /// </summary>
+    public async Task OpenSummaryDetailsAsync(string sectionName)
+    {
+        var sectionId = sectionName switch
+        {
+            "Income" => "income",
+            _ => throw new ArgumentException(
+                $"Unsupported financial summary details section '{sectionName}'.",
+                nameof(sectionName))
+        };
+
+        var details = SummaryCollection
+            .GetByTestId(sectionId)
+            .GetByTestId("details");
+        await Assertions.Expect(details).ToBeVisibleAsync();
+        await details.ClickAsync();
+        await Page.WaitForURLAsync(
+            new Regex(@"/reports/income-detail(?:\?|$)",
+                RegexOptions.IgnoreCase));
+        await ReportTable.WaitForAsync(new()
+            { State = WaitForSelectorState.Visible });
+    }
+
+    /// <summary>
     /// Verifies the selected option after the initial report has loaded.
     /// </summary>
     public async Task ExpectSelectedReportAsync(string name)

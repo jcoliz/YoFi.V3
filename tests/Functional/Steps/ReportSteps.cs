@@ -92,6 +92,18 @@ public class ReportSteps(ITestContext _context)
         await _context.GetOrCreatePage<ReportsPage>().OpenCategoryDrilldownAsync(Category);
 
     /// <summary>
+    /// Opens the detailed report behind a financial summary section.
+    /// </summary>
+    [When("I open the {Section} summary details")]
+    [Provides(ObjectStoreKeys.SelectedReport)]
+    public async Task IOpenTheSummaryDetails(string Section)
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.OpenSummaryDetailsAsync(Section);
+        _context.ObjectStore.Add(ObjectStoreKeys.SelectedReport, $"{Section} Detail");
+    }
+
+    /// <summary>
     /// Opens a monthly category drilldown and verifies that it opens on the Transactions page in a new tab.
     /// </summary>
     [When("I open the {Month} amount for {Category} in a new Transactions tab")]

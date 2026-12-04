@@ -332,9 +332,7 @@ commit, and wait for the user before starting the next one.
       every scenario.
 - [ ] Present the commit message and wait for the user.
 
-**Commit per scenario:** present a drafted commit message following
-[`docs/COMMIT-CONVENTIONS.md`](../COMMIT-CONVENTIONS.md), including the scenario name and progress, then
-wait for the user.
+**Commit per scenario:** `tests(functional): add [feature-slug] @id:[#] [C# Symbolic Name of test]` e.g. `tests(functional): add report-summary @id:1 ViewTheAnnualFinancialSummary`
 
 ### 9.3 Full suite
 

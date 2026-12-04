@@ -297,3 +297,16 @@ Feature: Reports
       And the Expenses summary total should be -400.00
       And the Savings summary total should be -200.00
       And the Net Savings summary total should be 500.00
+
+    @pri:1
+    @id:2
+    Scenario: Open the detailed report behind a summary section
+      Given I have a workspace with a transaction:
+        | Date       | Payee    | Amount  | Category      |
+        | 2025-03-15 | Employer | 1000.00 | Income:Salary |
+      When user visits the "Financial Summary" page
+      And I select report year 2025
+      And I open the Income summary details
+      Then the displayed report should be "Income Detail"
+      And the report year should be 2025
+      And the report should include the category Salary
