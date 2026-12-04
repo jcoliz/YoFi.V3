@@ -57,6 +57,24 @@ public partial class ReportsController(
     }
 
     /// <summary>
+    /// Gets the tenant's annual income, expense, and savings summary.
+    /// </summary>
+    /// <param name="year">Calendar year, or the current UTC year when omitted.</param>
+    [HttpGet("summary")]
+    [RequireTenantRole(TenantRole.Viewer)]
+    [ProducesResponseType(typeof(ReportSummaryResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> GetSummary([FromQuery] int? year = null)
+    {
+        LogStartingSummary(year);
+
+        var result = await reportsFeature.GetSummaryAsync(year);
+
+        LogOkSummary(result.Year);
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Gets the selected built-in report for a calendar year with optional display overrides.
     /// </summary>
     /// <param name="reportId">Stable identifier of a built-in report.</param>
@@ -94,4 +112,10 @@ public partial class ReportsController(
     private partial void LogStartingReport(string reportId, [CallerMemberName] string? location = null);
     [LoggerMessage(4, LogLevel.Information, "{Location}: OK Report {ReportId} {Count} rows")]
     private partial void LogOkReport(string reportId, int count, [CallerMemberName] string? location = null);
+
+    [LoggerMessage(5, LogLevel.Debug, "{Location}: Starting financial summary for {Year}")]
+    private partial void LogStartingSummary(int? year, [CallerMemberName] string? location = null);
+
+    [LoggerMessage(6, LogLevel.Information, "{Location}: OK financial summary for {Year}")]
+    private partial void LogOkSummary(int year, [CallerMemberName] string? location = null);
 }

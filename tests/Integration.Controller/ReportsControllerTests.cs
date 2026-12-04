@@ -81,6 +81,91 @@ public class ReportsControllerTests : AuthenticatedTestBase
     }
 
     [Test]
+    public async Task GetSummary_AsViewer_ReturnsOrderedAnnualSections()
+    {
+        var tenantKey = await CreateTestTenantAsync("Report summary controller tenant");
+        using var client = CreateMultiTenantClient((tenantKey, TenantRole.Viewer));
+        await AddReportSplitAsync(2034, "Income:Salary", 1000m, tenantKey);
+        await AddReportSplitAsync(2034, "Taxes:Federal", -250m, tenantKey);
+        await AddReportSplitAsync(2034, "Food:Groceries", -600m, tenantKey);
+        await AddReportSplitAsync(2034, "Savings:Emergency", -200m, tenantKey);
+
+        var response = await client.GetAsync(
+            $"/api/tenant/{tenantKey}/reports/summary?year=2034");
+        var summary = await response.Content.ReadFromJsonAsync<ReportSummaryResultDto>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(summary, Is.Not.Null);
+            Assert.That(summary!.Year, Is.EqualTo(2034));
+            Assert.That(summary.LeftSections.Select(section => section.Id),
+                Is.EqualTo(new[] { "income", "taxes", "net-income" }));
+            Assert.That(summary.RightSections.Select(section => section.Id),
+                Is.EqualTo(new[] { "expenses", "savings", "net-savings" }));
+            Assert.That(summary.LeftSections.Select(section => section.DetailReportId),
+                Is.EqualTo(new[] { "income-detail", "taxes-detail", null }));
+            Assert.That(summary.RightSections.Select(section => section.DetailReportId),
+                Is.EqualTo(new[] { "expenses-detail", "savings-detail", null }));
+            Assert.That(summary.LeftSections.Select(section => section.PercentageLabel),
+                Is.EqualTo(new[] { "% Total", "% Total", "% of Income" }));
+            Assert.That(summary.RightSections.Select(section => section.PercentageLabel),
+                Is.EqualTo(new[] { "% Total", "% Total", "% of Net Income" }));
+            Assert.That(summary.LeftSections.Select(section => section.Report.Totals.AnnualTotal),
+                Is.EqualTo(new[] { 1000m, -250m, 750m }));
+            Assert.That(summary.RightSections.Select(section => section.Report.Totals.AnnualTotal),
+                Is.EqualTo(new[] { -600m, -200m, 150m }));
+            Assert.That(summary.LeftSections.Concat(summary.RightSections)
+                .SelectMany(section => section.Report.Rows)
+                .All(row => row.MonthlyAmounts is null),
+                Is.True);
+            Assert.That(summary.LeftSections.Concat(summary.RightSections)
+                .All(section => section.Report.Totals.MonthlyAmounts is null),
+                Is.True);
+        }
+    }
+
+    [Test]
+    public async Task GetSummary_WithoutAuthentication_ReturnsUnauthorized()
+    {
+        using var factory = new BaseTestWebApplicationFactory(useTestAuthentication: false);
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync($"/api/tenant/{_testTenantKey}/reports/summary");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+    }
+
+    [Test]
+    public async Task GetSummary_WithoutTenantAccess_ReturnsForbidden()
+    {
+        var unrelatedTenantKey = await CreateTestTenantAsync("Unrelated summary tenant");
+        using var client = CreateMultiTenantClient((unrelatedTenantKey, TenantRole.Viewer));
+
+        var response = await client.GetAsync($"/api/tenant/{_testTenantKey}/reports/summary");
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [TestCase("year=0")]
+    [TestCase("year=not-a-year")]
+    public async Task GetSummary_InvalidYear_Returns400ProblemDetails(string query)
+    {
+        SwitchToViewer();
+
+        var response = await _client.GetAsync(
+            $"/api/tenant/{_testTenantKey}/reports/summary?{query}");
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(problem, Is.Not.Null);
+            Assert.That(problem!.Extensions.ContainsKey("traceId"), Is.True);
+        }
+    }
+
+    [Test]
     public async Task GetReport_AsViewer_ReturnsTypedReportForRequestedYear()
     {
         SwitchToViewer();
@@ -279,6 +364,29 @@ public class ReportsControllerTests : AuthenticatedTestBase
             Splits =
             [
                 new Split { Amount = amount, Category = $"Income:{category}", Order = 0 }
+            ]
+        });
+        await dbContext.SaveChangesAsync();
+    }
+
+    private async Task AddReportSplitAsync(
+        int year,
+        string category,
+        decimal amount,
+        Guid? tenantKey = null)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenant = await dbContext.Tenants.SingleAsync(item => item.Key == (tenantKey ?? _testTenantKey));
+        dbContext.Transactions.Add(new Transaction
+        {
+            TenantId = tenant.Id,
+            Date = new DateOnly(year, 6, 15),
+            Payee = "Report summary controller integration test",
+            Amount = amount,
+            Splits =
+            [
+                new Split { Amount = amount, Category = category, Order = 0 }
             ]
         });
         await dbContext.SaveChangesAsync();
