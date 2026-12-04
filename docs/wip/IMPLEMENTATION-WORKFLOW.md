@@ -227,7 +227,7 @@ Skip this phase if the design states no data changes.
       not require a database. Update existing unit tests affected by signature changes.
 - [ ] Run: `.\scripts\Run-Tests.ps1 -Unit`; iterate until all pass.
 - [ ] Run: `.\scripts\Collect-CodeCoverage.ps1`; ensure the output does not contain any warnings of insufficient code coverage. Code Coverage standards are >=90% line coverage or <=10 uncovered lines, for each method. If such warnings are shown in the output, add tests to meet the coverage standard. Re-run the coverage script, and continue until no coverage warnings remain.
-- [ ] Run: `.\scripts\Collect-CodeCoverage.ps1`; ensure the output does not contain any warnings of risk hotspots. Do this **after** code coverage meets the standard. At this stage, risk hotspots show methods with too high cyclomatic complexity. If such warnings are shown, refactor the indicated methods to reduce the complexity. Re-run the coverage script, and continue until no risk hotspot warnings remain.
+- [ ] Run: `.\scripts\Collect-CodeCoverage.ps1`; ensure the output does not contain any warnings of risk hotspots in the new code. Do this **after** code coverage meets the standard. At this stage, risk hotspots show methods with too high cyclomatic complexity. If such warnings are shown, refactor the indicated methods to reduce the complexity. Re-run the coverage script, and continue until no risk hotspot warnings remain.
 
 **Commits:** `feat([feature-slug]): implement application layer`. If unit tests are written separately, they can be committed with
 `test(unit): add [feature] validation and logic tests`. If they're all together, include them with the `feat` commit.

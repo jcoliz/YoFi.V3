@@ -55,6 +55,35 @@ public class ReportsFeatureTests
     }
 
     [Test]
+    public async Task GetReportAsync_ReturnsTransactionCategoryFilterForEveryDefinition()
+    {
+        var expectedFilters = new Dictionary<string, string?>
+        {
+            ["expenses"] = "Expenses",
+            ["income"] = "^Income",
+            ["taxes"] = "^Taxes",
+            ["savings"] = "^Savings",
+            ["transfers"] = "^Transfer",
+            ["income-detail"] = "^Income",
+            ["taxes-detail"] = "^Taxes",
+            ["expenses-detail"] = "Expenses",
+            ["savings-detail"] = "^Savings",
+            ["all"] = null,
+            ["all-detail"] = null
+        };
+
+        foreach (var definition in _feature.GetAvailableReports())
+        {
+            var result = await _feature.GetReportAsync(definition.Id, 2024);
+
+            Assert.That(
+                result.TransactionCategoryFilter,
+                Is.EqualTo(expectedFilters[definition.Id]),
+                definition.Id);
+        }
+    }
+
+    [Test]
     public async Task GetAvailableYearsAsync_EmptyWorkspaceReturnsOnlyCurrentUtcYear()
     {
         var result = await _feature.GetAvailableYearsAsync();

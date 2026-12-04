@@ -54,7 +54,11 @@ public class TransactionsFeature
     /// <param name="toDate">Optional end date for filtering transactions (inclusive).</param>
     /// <param name="search">Optional search term for transaction payee, memos, split categories, and amount.</param>
     /// <param name="payee">Optional literal substring filter for transaction payees.</param>
-    /// <param name="category">Optional sanitized substring filter for split categories.</param>
+    /// <param name="category">
+    /// Optional split-category filter. Plain values use sanitized substring matching, a leading
+    /// caret matches that hierarchy and its descendants, and <c>Expenses</c> selects all
+    /// non-reserved report expense roots plus uncategorized splits.
+    /// </param>
     /// <param name="memo">Optional literal substring filter for transaction and split memos.</param>
     /// <param name="amount">Optional exact transaction amount filter.</param>
     /// <param name="uncategorizedOnly">Whether to include only transactions with an uncategorized split.</param>

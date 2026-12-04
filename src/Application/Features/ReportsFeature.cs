@@ -21,15 +21,24 @@ public class ReportsFeature(
 {
     private static readonly IReadOnlyList<ReportDefinition> Definitions =
     [
-        new("expenses", "Expenses", null, 1, false, true, ReportCategoryFilter.Expenses),
-        new("income", "Income", "Income", 1, false, false, SortDescending: true),
-        new("taxes", "Taxes", "Taxes", 1, false, false),
-        new("savings", "Savings", "Savings", 1, false, false),
-        new("transfers", "Transfers", "Transfer", 1, false, false),
-        new("income-detail", "Income Detail", "Income", 2, true, false, SortDescending: true),
-        new("taxes-detail", "Taxes Detail", "Taxes", 2, true, false),
-        new("expenses-detail", "Expenses Detail", null, 2, true, true, ReportCategoryFilter.Expenses),
-        new("savings-detail", "Savings Detail", "Savings", 2, false, false),
+        new("expenses", "Expenses", null, 1, false, true, ReportCategoryFilter.Expenses,
+            TransactionCategoryFilter: "Expenses"),
+        new("income", "Income", "Income", 1, false, false,
+            SortDescending: true, TransactionCategoryFilter: "^Income"),
+        new("taxes", "Taxes", "Taxes", 1, false, false,
+            TransactionCategoryFilter: "^Taxes"),
+        new("savings", "Savings", "Savings", 1, false, false,
+            TransactionCategoryFilter: "^Savings"),
+        new("transfers", "Transfers", "Transfer", 1, false, false,
+            TransactionCategoryFilter: "^Transfer"),
+        new("income-detail", "Income Detail", "Income", 2, true, false,
+            SortDescending: true, TransactionCategoryFilter: "^Income"),
+        new("taxes-detail", "Taxes Detail", "Taxes", 2, true, false,
+            TransactionCategoryFilter: "^Taxes"),
+        new("expenses-detail", "Expenses Detail", null, 2, true, true,
+            ReportCategoryFilter.Expenses, TransactionCategoryFilter: "Expenses"),
+        new("savings-detail", "Savings Detail", "Savings", 2, false, false,
+            TransactionCategoryFilter: "^Savings"),
         new("all", "All", null, 1, false, true, ReportCategoryFilter.All),
         new("all-detail", "All Detail", null, 2, true, true, ReportCategoryFilter.All)
     ];
@@ -216,7 +225,8 @@ public class ReportsFeature(
             rows,
             new ReportTotalsDto(
                 showMonths ? grandTotals : null,
-                grandTotal));
+                grandTotal),
+            definition.TransactionCategoryFilter);
     }
 
     /// <summary>
@@ -381,7 +391,8 @@ public class ReportsFeature(
         bool HasMonthColumns,
         bool IncludesUncategorized,
         ReportCategoryFilter CategoryFilter = ReportCategoryFilter.Root,
-        bool SortDescending = false);
+        bool SortDescending = false,
+        string? TransactionCategoryFilter = null);
 
     /// <summary>
     /// Describes the built-in category-selection rule independently of display settings.

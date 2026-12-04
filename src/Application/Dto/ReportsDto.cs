@@ -33,6 +33,7 @@ public sealed record ReportYearsDto(
 /// <param name="HasMonthColumns">Whether monthly amount columns are included.</param>
 /// <param name="Rows">Category rows included in the report.</param>
 /// <param name="Totals">Overall and category totals for the report.</param>
+/// <param name="TransactionCategoryFilter">Category token for report-wide transaction drilldown, or null when all categories are included.</param>
 public record ReportResultDto(
     string Id,
     string Name,
@@ -41,7 +42,8 @@ public record ReportResultDto(
     int DisplayDepth,
     bool HasMonthColumns,
     IReadOnlyList<ReportRowDto> Rows,
-    ReportTotalsDto Totals);
+    ReportTotalsDto Totals,
+    string? TransactionCategoryFilter);
 
 /// <summary>
 /// One category's annual amount and optional January-to-December amounts.

@@ -60,10 +60,7 @@ internal static class TransactionFilterHelper
         if (!string.IsNullOrEmpty(normalizedPayee))
             query = query.Where(transaction => transaction.Payee.ToLower().Contains(normalizedPayee));
 
-        var normalizedCategory = CategoryHelper.SanitizeCategory(category).ToLowerInvariant();
-        if (!string.IsNullOrEmpty(normalizedCategory))
-            query = query.Where(transaction =>
-                transaction.Splits.Any(split => split.Category.ToLower().Contains(normalizedCategory)));
+        query = ApplyCategoryFilter(query, category);
 
         var normalizedMemo = memo?.Trim().ToLowerInvariant();
         if (!string.IsNullOrEmpty(normalizedMemo))
@@ -72,6 +69,60 @@ internal static class TransactionFilterHelper
                 || transaction.Splits.Any(split => split.Memo != null && split.Memo.ToLower().Contains(normalizedMemo)));
 
         return query;
+    }
+
+    /// <summary>
+    /// Applies substring, hierarchy, or report Expenses category matching without materializing splits.
+    /// </summary>
+    /// <param name="query">Tenant-scoped transaction query to filter.</param>
+    /// <param name="category">Category token supplied by the client.</param>
+    /// <returns>The query with the requested category semantics applied.</returns>
+    /// <exception cref="ValidationException">A hierarchy marker has no usable category path.</exception>
+    private static IQueryable<Transaction> ApplyCategoryFilter(
+        IQueryable<Transaction> query,
+        string? category)
+    {
+        var trimmedCategory = category?.Trim();
+        if (string.IsNullOrEmpty(trimmedCategory))
+        {
+            return query;
+        }
+
+        if (string.Equals(trimmedCategory, "Expenses", StringComparison.OrdinalIgnoreCase))
+        {
+            return query.Where(transaction => transaction.Splits.Any(split =>
+                split.Category == string.Empty
+                || (split.Category.ToLower() != "income"
+                    && !split.Category.ToLower().StartsWith("income:")
+                    && split.Category.ToLower() != "taxes"
+                    && !split.Category.ToLower().StartsWith("taxes:")
+                    && split.Category.ToLower() != "savings"
+                    && !split.Category.ToLower().StartsWith("savings:")
+                    && split.Category.ToLower() != "transfer"
+                    && !split.Category.ToLower().StartsWith("transfer:"))));
+        }
+
+        if (trimmedCategory.StartsWith('^'))
+        {
+            var normalizedHierarchy = CategoryHelper.SanitizeCategory(trimmedCategory[1..]).ToLowerInvariant();
+            if (normalizedHierarchy.Length == 0)
+            {
+                throw new ValidationException(
+                    "category",
+                    "A category hierarchy filter requires a category.");
+            }
+
+            var descendantPrefix = normalizedHierarchy + ":";
+            return query.Where(transaction => transaction.Splits.Any(split =>
+                split.Category.ToLower() == normalizedHierarchy
+                || split.Category.ToLower().StartsWith(descendantPrefix)));
+        }
+
+        var normalizedCategory = CategoryHelper.SanitizeCategory(trimmedCategory).ToLowerInvariant();
+        return normalizedCategory.Length == 0
+            ? query
+            : query.Where(transaction => transaction.Splits.Any(split =>
+                split.Category.ToLower().Contains(normalizedCategory)));
     }
 
     private static IQueryable<Transaction> ApplyAmountFilter(IQueryable<Transaction> query, string? amount)

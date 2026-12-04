@@ -36,6 +36,108 @@ public class TransactionFilterHelperTests
     }
 
     [Test]
+    public void Apply_HierarchyCategoryMatchesExactPathAndDescendantsAtSegmentBoundary()
+    {
+        var exact = new Transaction
+        {
+            Payee = "Exact",
+            Splits = [new Split { Category = "Some:Thing" }]
+        };
+        var descendant = new Transaction
+        {
+            Payee = "Descendant",
+            Splits = [new Split { Category = "some:thing:Else" }]
+        };
+        var similarName = new Transaction
+        {
+            Payee = "Similar name",
+            Splits = [new Split { Category = "Some:Things" }]
+        };
+        var embedded = new Transaction
+        {
+            Payee = "Embedded",
+            Splits = [new Split { Category = "Many:Some:Things" }]
+        };
+
+        var result = ApplyCategory(
+            new[] { exact, descendant, similarName, embedded },
+            " ^some :: thing ");
+
+        Assert.That(result, Is.EquivalentTo(new[] { exact, descendant }));
+    }
+
+    [Test]
+    public void Apply_ExpensesMatchesNonReservedRootsAndUncategorized()
+    {
+        var home = new Transaction { Payee = "Home", Splits = [new Split { Category = "Home:Utilities" }] };
+        var uncategorized = new Transaction { Payee = "Uncategorized", Splits = [new Split { Category = "" }] };
+        var incomePrefix = new Transaction { Payee = "IncomeTax", Splits = [new Split { Category = "IncomeTax:Refund" }] };
+        var income = new Transaction { Payee = "Income", Splits = [new Split { Category = "Income:Salary" }] };
+        var taxes = new Transaction { Payee = "Taxes", Splits = [new Split { Category = "Taxes" }] };
+        var savings = new Transaction { Payee = "Savings", Splits = [new Split { Category = "Savings:Emergency" }] };
+        var transfer = new Transaction { Payee = "Transfer", Splits = [new Split { Category = "transfer:Internal" }] };
+
+        var result = ApplyCategory(
+            new[] { home, uncategorized, incomePrefix, income, taxes, savings, transfer },
+            " expenses ");
+
+        Assert.That(result, Is.EquivalentTo(new[] { home, uncategorized, incomePrefix }));
+    }
+
+    [Test]
+    public void Apply_HierarchicalExpensesTreatsExpensesAsLiteralCategory()
+    {
+        var direct = new Transaction { Payee = "Direct", Splits = [new Split { Category = "Expenses" }] };
+        var descendant = new Transaction { Payee = "Descendant", Splits = [new Split { Category = "Expenses:Fees" }] };
+        var home = new Transaction { Payee = "Home", Splits = [new Split { Category = "Home" }] };
+
+        var result = ApplyCategory(new[] { direct, descendant, home }, "^Expenses");
+
+        Assert.That(result, Is.EquivalentTo(new[] { direct, descendant }));
+    }
+
+    [TestCase("^")]
+    [TestCase(" ^ : ")]
+    public void Apply_EmptyHierarchyCategoryThrowsFieldKeyedValidationException(string category)
+    {
+        var exception = Assert.Throws<ValidationException>(() => ApplyCategory([], category));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(exception!.ParameterName, Is.EqualTo("category"));
+            Assert.That(exception.Message, Is.EqualTo("A category hierarchy filter requires a category."));
+        }
+    }
+
+    [Test]
+    public void Apply_UncategorizedAndCategoryFiltersAreCombined()
+    {
+        var uncategorizedHome = new Transaction
+        {
+            Payee = "Uncategorized home",
+            Splits = [new Split { Category = "" }, new Split { Category = "Home" }]
+        };
+        var categorizedHome = new Transaction
+        {
+            Payee = "Categorized home",
+            Splits = [new Split { Category = "Home" }]
+        };
+
+        var result = TransactionFilterHelper.Apply(
+                new[] { uncategorizedHome, categorizedHome }.AsQueryable(),
+                fromDate: null,
+                toDate: null,
+                payee: null,
+                category: "^Home",
+                memo: null,
+                amount: null,
+                uncategorizedOnly: true)
+            .ToArray();
+
+        Assert.That(result, Is.EqualTo(new[] { uncategorizedHome }));
+    }
+
+    [Test]
     public void Apply_UsesSharedAmountParserAndKeepsZeroActive()
     {
         var zero = new Transaction { Payee = "Zero", Amount = 0m };
@@ -104,6 +206,18 @@ public class TransactionFilterHelperTests
         Assert.That(inclusiveRange, Is.EqualTo(new[] { first, second }));
         Assert.That(exception!.ParameterName, Is.EqualTo("fromDate"));
     }
+
+    private static Transaction[] ApplyCategory(IEnumerable<Transaction> transactions, string? category)
+        => TransactionFilterHelper.Apply(
+                transactions.AsQueryable(),
+                fromDate: null,
+                toDate: null,
+                payee: null,
+                category,
+                memo: null,
+                amount: null,
+                uncategorizedOnly: false)
+            .ToArray();
 
     [Test]
     public void ApplyQuickSearch_SanitizesOnlyCategoryPredicateAndOmitsEmptyCategoryPredicate()
