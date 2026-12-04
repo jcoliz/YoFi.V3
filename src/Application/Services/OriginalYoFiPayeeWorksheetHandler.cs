@@ -132,39 +132,15 @@ public sealed class OriginalYoFiPayeeWorksheetHandler(
         var nameCell = worksheet.Row(rowNumber).Cell(headers.NameColumn!.Value);
         var categoryCell = worksheet.Row(rowNumber).Cell(headers.CategoryColumn!.Value);
 
-        if (nameCell.HasFormula)
+        if (!TryReadRuleValues(
+            rowNumber,
+            nameCell,
+            categoryCell,
+            errors,
+            skippedRows,
+            out var name,
+            out var category))
         {
-            errors.Add(new DataImportIssueDto(rowNumber, "Name", "formula_not_allowed",
-                "Formula cells are not supported for Name."));
-            return null;
-        }
-        if (categoryCell.HasFormula)
-        {
-            errors.Add(new DataImportIssueDto(rowNumber, "Category", "formula_not_allowed",
-                "Formula cells are not supported for Category."));
-            return null;
-        }
-        if (!TryReadText(nameCell, out var name))
-        {
-            errors.Add(new DataImportIssueDto(rowNumber, "Name", "invalid_cell_type",
-                "Name must be a text cell."));
-            return null;
-        }
-        if (!TryReadText(categoryCell, out var category))
-        {
-            errors.Add(new DataImportIssueDto(rowNumber, "Category", "invalid_cell_type",
-                "Category must be a text cell."));
-            return null;
-        }
-        if (string.IsNullOrWhiteSpace(category))
-        {
-            skippedRows.Add(new DataImportIssueDto(rowNumber, "Category", "blank_category",
-                "The row was skipped because Category is blank."));
-            return null;
-        }
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            errors.Add(new DataImportIssueDto(rowNumber, "Name", "required", "Name is required."));
             return null;
         }
 
@@ -173,19 +149,76 @@ public sealed class OriginalYoFiPayeeWorksheetHandler(
         var pattern = isRegex ? trimmedName[1..^1] : trimmedName;
         var dto = new PayeeMatchingRuleEditDto(pattern, isRegex, CategoryHelper.SanitizeCategory(category));
         var validation = validator.Validate(dto);
-        if (!validation.IsValid)
+        if (validation.IsValid)
         {
-            foreach (var failure in validation.Errors)
-            {
-                var field = failure.PropertyName == nameof(PayeeMatchingRuleEditDto.PayeePattern)
-                    ? "Name"
-                    : "Category";
-                errors.Add(new DataImportIssueDto(rowNumber, field, "invalid_value", failure.ErrorMessage));
-            }
-            return null;
+            return dto;
         }
 
-        return dto;
+        foreach (var failure in validation.Errors)
+        {
+            var field = failure.PropertyName == nameof(PayeeMatchingRuleEditDto.PayeePattern)
+                ? "Name"
+                : "Category";
+            errors.Add(new DataImportIssueDto(rowNumber, field, "invalid_value", failure.ErrorMessage));
+        }
+
+        return null;
+    }
+
+    private static bool TryReadRuleValues(
+        int rowNumber,
+        IXLCell nameCell,
+        IXLCell categoryCell,
+        ImmutableArray<DataImportIssueDto>.Builder errors,
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows,
+        out string name,
+        out string category)
+    {
+        name = string.Empty;
+        category = string.Empty;
+
+        if (nameCell.HasFormula)
+        {
+            errors.Add(new DataImportIssueDto(rowNumber, "Name", "formula_not_allowed",
+                "Formula cells are not supported for Name."));
+            return false;
+        }
+
+        if (categoryCell.HasFormula)
+        {
+            errors.Add(new DataImportIssueDto(rowNumber, "Category", "formula_not_allowed",
+                "Formula cells are not supported for Category."));
+            return false;
+        }
+
+        if (!TryReadText(nameCell, out name))
+        {
+            errors.Add(new DataImportIssueDto(rowNumber, "Name", "invalid_cell_type",
+                "Name must be a text cell."));
+            return false;
+        }
+
+        if (!TryReadText(categoryCell, out category))
+        {
+            errors.Add(new DataImportIssueDto(rowNumber, "Category", "invalid_cell_type",
+                "Category must be a text cell."));
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(category))
+        {
+            skippedRows.Add(new DataImportIssueDto(rowNumber, "Category", "blank_category",
+                "The row was skipped because Category is blank."));
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            errors.Add(new DataImportIssueDto(rowNumber, "Name", "required", "Name is required."));
+            return false;
+        }
+
+        return true;
     }
 
     private static HeaderColumns ReadHeaders(IXLWorksheet worksheet)
