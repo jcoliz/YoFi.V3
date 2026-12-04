@@ -185,21 +185,7 @@ public sealed class DataImportService(
         var splitValidator = new SplitEditDtoValidator();
         foreach (var input in transactions)
         {
-            var dto = new TransactionEditDto(input.Date, input.Amount, input.Payee, input.Memo, null,
-                input.BankReference, input.Splits.Count == 1 ? input.Splits.Single().Category : null);
-            var result = transactionValidator.Validate(dto);
-            if (!result.IsValid)
-                throw new ValidationException(nameof(transactions), result.ToString());
-            decimal total = 0;
-            foreach (var split in input.Splits)
-            {
-                var splitResult = splitValidator.Validate(new SplitEditDto(split.Amount, split.Category, split.Memo));
-                if (!splitResult.IsValid)
-                    throw new ValidationException(nameof(transactions), splitResult.ToString());
-                total += split.Amount;
-            }
-            if (total != input.Amount)
-                throw new ValidationException(nameof(transactions), "Split amounts must equal the transaction amount.");
+            ValidateOriginalTransaction(input, transactionValidator, splitValidator);
         }
 
         var tenantId = tenantProvider.CurrentTenant.Id;
@@ -218,29 +204,60 @@ public sealed class DataImportService(
 
         var created = transactions.Where(input =>
                 input.BankReference is null || !existingIds.Contains(input.BankReference)).ToArray();
-        var records = created.Select(input =>
-        {
-            var transaction = ImportModelFactory.Transaction(new TransactionEditDto(
-                input.Date, input.Amount, input.Payee, input.Memo, null, input.BankReference,
-                input.Splits.Count == 1 ? input.Splits.Single().Category : null), tenantId);
-            transaction.Splits.Clear();
-            foreach (var split in input.Splits)
-            {
-                transaction.Splits.Add(new Split
-                {
-                    Amount = split.Amount,
-                    Category = CategoryHelper.SanitizeCategory(split.Category),
-                    Memo = split.Memo,
-                    Order = transaction.Splits.Count
-                });
-            }
-            return (IModel)transaction;
-        }).ToArray();
+        var records = created
+            .Select(input => CreateOriginalTransactionRecord(input, tenantId))
+            .ToArray();
 
         if (records.Length == 0) return 0;
         dataProvider.AddRange(records);
         await dataProvider.SaveChangesAsync(cancellationToken);
         return records.Length;
+    }
+
+    private void ValidateOriginalTransaction(
+        OriginalTransactionImportDto input,
+        TransactionEditDtoValidator transactionValidator,
+        SplitEditDtoValidator splitValidator)
+    {
+        var dto = new TransactionEditDto(input.Date, input.Amount, input.Payee, input.Memo, null,
+            input.BankReference, input.Splits.Count == 1 ? input.Splits.Single().Category : null);
+        var result = transactionValidator.Validate(dto);
+        if (!result.IsValid)
+            throw new ValidationException(nameof(input), result.ToString());
+
+        decimal total = 0;
+        foreach (var split in input.Splits)
+        {
+            var splitResult = splitValidator.Validate(new SplitEditDto(split.Amount, split.Category, split.Memo));
+            if (!splitResult.IsValid)
+                throw new ValidationException(nameof(input), splitResult.ToString());
+            total += split.Amount;
+        }
+
+        if (total != input.Amount)
+            throw new ValidationException(nameof(input), "Split amounts must equal the transaction amount.");
+    }
+
+    private static IModel CreateOriginalTransactionRecord(
+        OriginalTransactionImportDto input,
+        long tenantId)
+    {
+        var transaction = ImportModelFactory.Transaction(new TransactionEditDto(
+            input.Date, input.Amount, input.Payee, input.Memo, null, input.BankReference,
+            input.Splits.Count == 1 ? input.Splits.Single().Category : null), tenantId);
+        transaction.Splits.Clear();
+        foreach (var split in input.Splits)
+        {
+            transaction.Splits.Add(new Split
+            {
+                Amount = split.Amount,
+                Category = CategoryHelper.SanitizeCategory(split.Category),
+                Memo = split.Memo,
+                Order = transaction.Splits.Count
+            });
+        }
+
+        return transaction;
     }
 
     /// <summary>Upserts native transaction and split graphs in the authorized tenant.</summary>
