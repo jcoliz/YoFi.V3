@@ -152,7 +152,7 @@ Following are the standard income/expense reports
 - [ ] No accessibility requirements for charts
 - [ ] Choice of whether to view with a chart or not is persisted per-report, per-tenant in browser localStorage
 
-### Story 2344: User - Views a report summarizing their financial situation
+### Story 2344: User - Views a report summarizing their financial situation (report-summary)
 
 **As a** user
 **I want** to view a top-level summary of my entire income/expense picture
@@ -160,9 +160,14 @@ Following are the standard income/expense reports
 
 This is an "income statement" made easier to use for lay users. The sections are as follows. Unless otherwise noted these are the reports described in Story 1
 
+**Left column**:
+
 - Income
 - Taxes
 - Calculated Section: "Net Income". Rows: "Income", "Taxes" (both taken from grand total of above), "Total". Columns: Category, "$ Total", "% of Income"
+
+**Right column**:
+
 - Expenses
 - Savings
 - Calculated Section: "Net Savings". Rows: "Net Income" (taken from previous calculated section), "Expenses", "Total". Columns: "Category", "$ Total", "% of Net Income"
@@ -172,6 +177,15 @@ This is an "income statement" made easier to use for lay users. The sections are
 
 - [ ] Summary report includes a collection of high-level report sections
 - [ ] From each section which is backed by an underlying report, there is an affordance for me to drill into that and directly view a dedicated report at a lower level of detail.
+
+**Technical Approach**:
+
+- Each section should use existing ReportsTable control
+- Each section has a category column, a $ total column, and a % total column, just like current annual only report
+- Currently on reports table, the column header for the category column shows the category root for the report, EXCEPT for "Expenses". We should change that so "Expenses" report also shows "Expenses" there.
+- Two columns on "large" breakpoint and above
+- This may need some new data-test-id mechanism, because we will need a way to locate each individual table
+- Links from summary report go to the corresponding "Detail" report, e.g. "Income" report is shown in the summary, and then the "Details" button should bring up the "Income Detail" report.
 
 ### Story 5: User - Views budget reports
 
