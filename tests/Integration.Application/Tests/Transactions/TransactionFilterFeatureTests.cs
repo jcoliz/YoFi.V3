@@ -65,6 +65,141 @@ public class TransactionFilterFeatureTests : FeatureTestBase
 
 
     [Test]
+    public async Task GetTransactionsAsync_HierarchicalCategoryMatchesExactPathAndDescendantsAtSegmentBoundary()
+    {
+        // Given: exact, descendant, similar-name, and embedded category paths
+        AddTransaction("Exact", 10m, splits:
+        [
+            new Split { Amount = 10m, Category = "Some:Thing", Order = 0 }
+        ]);
+        AddTransaction("Descendant", 20m, splits:
+        [
+            new Split { Amount = 20m, Category = "some:thing:Else", Order = 0 }
+        ]);
+        AddTransaction("Similar name", 30m, splits:
+        [
+            new Split { Amount = 30m, Category = "Some:Things", Order = 0 }
+        ]);
+        AddTransaction("Embedded", 40m, splits:
+        [
+            new Split { Amount = 40m, Category = "Many:Some:Things", Order = 0 }
+        ]);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: filtering with a hierarchical category prefix
+        var result = await GetFiltered(category: "^Some:Thing");
+
+        // Then: exact and descendant paths match without substring false positives
+        Assert.That(result.Metadata.TotalCount, Is.EqualTo(2));
+        Assert.That(result.Items.Select(item => item.Payee),
+            Is.EquivalentTo(new[] { "Exact", "Descendant" }));
+    }
+
+    [Test]
+    public async Task GetTransactionsAsync_ExpensesFilterIncludesOnlyNonReservedRootsAndUncategorized()
+    {
+        // Given: expense, reserved-root, empty-category, and tenant-scoped transactions
+        AddTransaction("Home", 10m, splits:
+        [
+            new Split { Amount = 10m, Category = "Home:Utilities", Order = 0 }
+        ]);
+        AddTransaction("Uncategorized", 20m, splits:
+        [
+            new Split { Amount = 20m, Category = "", Order = 0 }
+        ]);
+        AddTransaction("IncomeTax", 30m, splits:
+        [
+            new Split { Amount = 30m, Category = "IncomeTax:Refund", Order = 0 }
+        ]);
+        AddTransaction("Income", 40m, splits:
+        [
+            new Split { Amount = 40m, Category = "Income:Salary", Order = 0 }
+        ]);
+        AddTransaction("Taxes", 50m, splits:
+        [
+            new Split { Amount = 50m, Category = "Taxes", Order = 0 }
+        ]);
+        AddTransaction("Savings", 60m, splits:
+        [
+            new Split { Amount = 60m, Category = "Savings:Emergency", Order = 0 }
+        ]);
+        AddTransaction("Transfer", 70m, splits:
+        [
+            new Split { Amount = 70m, Category = "Transfer:Internal", Order = 0 }
+        ]);
+
+        var otherTenant = new Tenant { Name = "Expenses Other Tenant", Description = "Other tenant" };
+        _context.Tenants.Add(otherTenant);
+        await _context.SaveChangesAsync();
+        _context.Transactions.Add(new Transaction
+        {
+            Date = new DateOnly(2024, 6, 15),
+            Payee = "Other tenant expense",
+            Amount = 80m,
+            TenantId = otherTenant.Id,
+            Splits =
+            [
+                new Split { Amount = 80m, Category = "Home:Other", Order = 0 }
+            ]
+        });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: applying the reserved report Expenses moniker
+        var result = await GetFiltered(category: "Expenses");
+
+        // Then: non-reserved roots and uncategorized splits match in the current tenant only
+        Assert.That(result.Metadata.TotalCount, Is.EqualTo(3));
+        Assert.That(result.Items.Select(item => item.Payee),
+            Is.EquivalentTo(new[] { "Home", "Uncategorized", "IncomeTax" }));
+    }
+
+    [Test]
+    public async Task GetTransactionsAsync_ReportDrilldownFiltersDateAndCategoryBeforePagination()
+    {
+        // Given: matching and nonmatching transactions on both inclusive date boundaries and outside the range
+        AddTransaction("March exact", 10m, date: new DateOnly(2024, 3, 1), splits:
+        [
+            new Split { Amount = 10m, Category = "Home:Utilities", Order = 0 }
+        ]);
+        AddTransaction("March descendant", 20m, date: new DateOnly(2024, 3, 31), splits:
+        [
+            new Split { Amount = 20m, Category = "Home:Utilities:Electric", Order = 0 }
+        ]);
+        AddTransaction("April exact", 30m, date: new DateOnly(2024, 4, 1), splits:
+        [
+            new Split { Amount = 30m, Category = "Home:Utilities", Order = 0 }
+        ]);
+        AddTransaction("February exact", 40m, date: new DateOnly(2024, 2, 29), splits:
+        [
+            new Split { Amount = 40m, Category = "Home:Utilities", Order = 0 }
+        ]);
+        for (var index = 0; index < 52; index++)
+        {
+            AddTransaction($"March excluded {index:D2}", 1m, date: new DateOnly(2024, 3, 15), splits:
+            [
+                new Split { Amount = 1m, Category = "Home:Repairs", Order = 0 }
+            ]);
+        }
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: filtering inclusive March dates and a Home:Utilities hierarchy
+        var result = await GetFiltered(
+            pageNumber: 1,
+            fromDate: new DateOnly(2024, 3, 1),
+            toDate: new DateOnly(2024, 3, 31),
+            category: "^Home:Utilities");
+
+        // Then: count and items are scoped after provider translation and before pagination
+        Assert.That(result.Metadata.TotalCount, Is.EqualTo(2));
+        Assert.That(result.Items, Has.Count.EqualTo(2));
+        Assert.That(result.Items.Select(item => item.Payee),
+            Is.EquivalentTo(new[] { "March exact", "March descendant" }));
+    }
+
+    [Test]
     public async Task GetTransactionsAsync_AdvancedFilterCountsBeforePagingAndRemainsTenantScoped()
     {
         for (var index = 0; index < 52; index++)
@@ -103,19 +238,30 @@ public class TransactionFilterFeatureTests : FeatureTestBase
         string? category = null,
         string? memo = null,
         string? amount = null,
-        bool uncategorizedOnly = false)
-        => _feature.GetTransactionsAsync(pageNumber, search: search, payee: payee, category: category,
-            memo: memo, amount: amount, uncategorizedOnly: uncategorizedOnly);
+        bool uncategorizedOnly = false,
+        DateOnly? fromDate = null,
+        DateOnly? toDate = null)
+        => _feature.GetTransactionsAsync(
+            pageNumber,
+            fromDate,
+            toDate,
+            search,
+            payee,
+            category,
+            memo,
+            amount,
+            uncategorizedOnly);
 
     private Transaction AddTransaction(
         string payee,
         decimal amount,
         string? memo = null,
-        IReadOnlyCollection<Split>? splits = null)
+        IReadOnlyCollection<Split>? splits = null,
+        DateOnly? date = null)
     {
         var transaction = new Transaction
         {
-            Date = DateOnly.FromDateTime(DateTime.UtcNow),
+            Date = date ?? DateOnly.FromDateTime(DateTime.UtcNow),
             Payee = payee,
             Amount = amount,
             Memo = memo,

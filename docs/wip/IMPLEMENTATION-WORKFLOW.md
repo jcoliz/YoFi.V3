@@ -248,7 +248,7 @@ should normally be covered through unit tests, not additional database tests.
 - [ ] Run: `.\scripts\Run-Tests.ps1 -Application -Filter "FullyQualifiedName~<Fixture>"`
 - [ ] Iterate until all pass, then run the whole project once: `.\scripts\Run-Tests.ps1 -Application`
 
-**Commit:** `tests(integration): add [feature] application tests`
+**Commit:** `tests(application): add tests for [feature-slug]`
 
 **Checkpoint:** core business logic is verified against the database before any HTTP or UI work.
 
