@@ -194,7 +194,7 @@ Skip this phase if the design states no data changes.
       not require a database. Update existing unit tests affected by signature changes.
 - [ ] Run: `.\scripts\Run-Tests.ps1 -Unit`; iterate until all pass.
 - [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve any reported coverage gaps.
-- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve risk hotspots in the new code. This is done after code coverage meets the standard. Risk hotspots indicate methods with too high cyclomatic complexity. Re-run the check until no new risk hotspot warnings remain. (Note that in the current state there are some pre-existing risk hotspots.)
+- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve risk hotspot gaps. Do this **after** code coverage meets the standard.
 
 **Commits:** `feat([feature-slug]): implement application layer`. If unit tests are written separately, they can be committed with
 `test(unit): add [feature] validation and logic tests`. If they're all together, include them with the `feat` commit.
@@ -539,8 +539,7 @@ CI should not run this check in the general pipeline, as the workflow currently 
 
 #### 3. Make `Check-CodeCoverage.ps1` fail on unacceptable metrics
 
-It reports coverage and risk hotspots and returns a nonzero exit code for coverage gaps.
-Risk hotspots remain warnings.
+It reports coverage gaps and risk hotspots and returns a nonzero exit code for either.
 
 Potential follow-up enhancements:
 

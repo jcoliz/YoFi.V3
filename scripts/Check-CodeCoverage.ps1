@@ -1,11 +1,10 @@
 <#
 .SYNOPSIS
-Checks unit test code coverage and fails on coverage gaps.
+Checks unit test code coverage and fails on coverage gaps or risk hotspots.
 
 .DESCRIPTION
 Runs unit tests with coverage, generates an HTML report, and prints coverage and risk
-gaps. Successful checks produce no output. Coverage gaps fail the script; risk hotspots
-are reported as warnings.
+gaps. Successful checks produce no output. Coverage gaps and risk hotspots fail the script.
 #>
 
 [CmdletBinding()]
@@ -125,23 +124,24 @@ try {
     $lowCoverageClasses = @(Get-LowCoverageClasses -ReportPath "$outputDir/index.html")
     $riskHotspots = @(Get-RiskHotspots -ReportPath "$outputDir/index.html")
 
-    $hasCoverageGaps = $false
+    $hasFailures = $false
     if ($lowCoverageClasses.Count -gt 0) {
-        $hasCoverageGaps = $true
-        Write-Host "Coverage gaps (>10 uncovered lines and <90% line coverage):" -ForegroundColor Red
+        $hasFailures = $true
+        Write-Host "Coverage gaps (>=10 uncovered lines and <90% line coverage):" -ForegroundColor Red
         foreach ($class in $lowCoverageClasses) {
             Write-Host "  $($class.Name): $($class.Uncovered) uncovered lines, $($class.Percentage)% line coverage"
         }
     }
 
     if ($riskHotspots.Count -gt 0) {
-        Write-Host "Risk hotspots (warnings):" -ForegroundColor Yellow
+        $hasFailures = $true
+        Write-Host "Risk hotspots:" -ForegroundColor Red
         foreach ($hotspot in $riskHotspots) {
             Write-Host "  $($hotspot.Assembly) $($hotspot.Class)::$($hotspot.Method) - CRAP $($hotspot.CrapScore), complexity $($hotspot.CyclomaticComplexity)"
         }
     }
 
-    if ($hasCoverageGaps) {
+    if ($hasFailures) {
         exit 1
     }
 
