@@ -150,21 +150,23 @@ internal static partial class TransactionSearchHelper
             return false;
         }
 
-        var hasDecimal = decimalIndex >= 0;
-        var integerPart = hasDecimal ? number[..decimalIndex] : number;
-        var fractionalPart = hasDecimal ? number[(decimalIndex + 1)..] : string.Empty;
+        return decimalIndex < 0
+            ? IsValidGroupedInteger(number)
+            : IsValidDecimalParts(number, decimalIndex);
+    }
 
-        if (hasDecimal && !IsValidDigits(fractionalPart))
+    private static bool IsValidDecimalParts(string number, int decimalIndex)
+    {
+        var integerPart = number[..decimalIndex];
+        var fractionalPart = number[(decimalIndex + 1)..];
+        if (!IsValidDigits(fractionalPart))
         {
             return false;
         }
 
-        if (integerPart.Length == 0)
-        {
-            return hasDecimal && fractionalPart.Length > 0;
-        }
-
-        return IsValidGroupedInteger(integerPart);
+        return integerPart.Length == 0
+            ? fractionalPart.Length > 0
+            : IsValidGroupedInteger(integerPart);
     }
 
     /// <summary>
