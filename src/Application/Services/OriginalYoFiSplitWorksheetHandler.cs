@@ -48,33 +48,96 @@ public sealed class OriginalYoFiSplitWorksheetHandler : IImportWorksheetHandler,
     {
         var errors = ImmutableArray.CreateBuilder<DataImportIssueDto>();
         var headers = ReadHeaders(worksheet);
-        foreach (var name in new[] { "Amount", "Category", "TransactionID" })
-            if (!headers.Columns.ContainsKey(name)) errors.Add(new DataImportIssueDto(1, name, "missing_header", $"The required {name} column is missing."));
-        var ignored = headers.Names.Where(name => !new[] { "ID", "Amount", "Category", "Memo", "TransactionID" }.Contains(name, StringComparer.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        AddMissingHeaderErrors(headers, errors);
+        var ignored = GetIgnoredColumns(headers);
         var validator = new SplitEditDtoValidator();
-        var count = 0;
-        if (errors.Count == 0)
+        var count = errors.Count == 0 ? AnalyzeRows(worksheet, headers, validator, errors) : 0;
+        return new Analysis(count, ignored, errors.ToImmutable(), []);
+    }
+
+    private static void AddMissingHeaderErrors(HeaderMap headers, ImmutableArray<DataImportIssueDto>.Builder errors)
+    {
+        foreach (var name in new[] { "Amount", "Category", "TransactionID" })
         {
-            var lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
-            for (var row = 2; row <= lastRow; row++)
+            if (!headers.Columns.ContainsKey(name))
             {
-                if (worksheet.Row(row).IsEmpty()) continue;
-                var amountColumn = headers.Columns["Amount"];
-                var categoryColumn = headers.Columns["Category"];
-                if (!worksheet.Cell(row, amountColumn).TryGetValue(out decimal amount))
-                { errors.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal.")); continue; }
-                var category = CategoryHelper.SanitizeCategory(worksheet.Cell(row, categoryColumn).GetString());
-                var memo = headers.Columns.TryGetValue("Memo", out var memoColumn)
-                    ? worksheet.Cell(row, memoColumn).GetString().Trim() : string.Empty;
-                var result = validator.Validate(new SplitEditDto(amount, category, string.IsNullOrWhiteSpace(memo) ? null : memo));
-                if (!result.IsValid)
-                { foreach (var failure in result.Errors) errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage)); continue; }
-                if (!headers.Columns.TryGetValue("TransactionID", out var linkColumn) || !long.TryParse(worksheet.Cell(row, linkColumn).GetString().Trim(), out _))
-                { errors.Add(new DataImportIssueDto(row, "TransactionID", "invalid_value", "TransactionID must match a legacy transaction ID.")); continue; }
+                errors.Add(new DataImportIssueDto(1, name, "missing_header", $"The required {name} column is missing."));
+            }
+        }
+    }
+
+    private static string[] GetIgnoredColumns(HeaderMap headers)
+    {
+        return headers.Names
+            .Where(name => !new[] { "ID", "Amount", "Category", "Memo", "TransactionID" }.Contains(name, StringComparer.OrdinalIgnoreCase))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+    }
+
+    private static int AnalyzeRows(
+        IXLWorksheet worksheet,
+        HeaderMap headers,
+        SplitEditDtoValidator validator,
+        ImmutableArray<DataImportIssueDto>.Builder errors)
+    {
+        var count = 0;
+        var lastRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
+
+        for (var row = 2; row <= lastRow; row++)
+        {
+            if (worksheet.Row(row).IsEmpty())
+            {
+                continue;
+            }
+
+            if (AnalyzeRow(worksheet, headers, validator, row, errors))
+            {
                 count++;
             }
         }
-        return new Analysis(count, ignored, errors.ToImmutable(), []);
+
+        return count;
+    }
+
+    private static bool AnalyzeRow(
+        IXLWorksheet worksheet,
+        HeaderMap headers,
+        SplitEditDtoValidator validator,
+        int row,
+        ImmutableArray<DataImportIssueDto>.Builder errors)
+    {
+        var amountColumn = headers.Columns["Amount"];
+        var categoryColumn = headers.Columns["Category"];
+
+        if (!worksheet.Cell(row, amountColumn).TryGetValue(out decimal amount))
+        {
+            errors.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal."));
+            return false;
+        }
+
+        var category = CategoryHelper.SanitizeCategory(worksheet.Cell(row, categoryColumn).GetString());
+        var memo = headers.Columns.TryGetValue("Memo", out var memoColumn)
+            ? worksheet.Cell(row, memoColumn).GetString().Trim()
+            : string.Empty;
+        var result = validator.Validate(new SplitEditDto(amount, category, string.IsNullOrWhiteSpace(memo) ? null : memo));
+
+        if (!result.IsValid)
+        {
+            foreach (var failure in result.Errors)
+            {
+                errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage));
+            }
+            return false;
+        }
+
+        if (!headers.Columns.TryGetValue("TransactionID", out var linkColumn) ||
+            !long.TryParse(worksheet.Cell(row, linkColumn).GetString().Trim(), out _))
+        {
+            errors.Add(new DataImportIssueDto(row, "TransactionID", "invalid_value", "TransactionID must match a legacy transaction ID."));
+            return false;
+        }
+
+        return true;
     }
     private static HeaderMap ReadHeaders(IXLWorksheet worksheet)
     { var dict = new Dictionary<string,int>(StringComparer.OrdinalIgnoreCase); var names = new List<string>(); foreach (var cell in worksheet.Row(1).CellsUsed()) { var name = cell.GetString().Trim(); if (name.Length > 0) { dict.TryAdd(name, cell.Address.ColumnNumber); names.Add(name); } } return new HeaderMap(dict,names); }
