@@ -193,8 +193,8 @@ Skip this phase if the design states no data changes.
 - [ ] Write unit tests in `tests/Unit/` covering normal, boundary, and error paths for logic that does
       not require a database. Update existing unit tests affected by signature changes.
 - [ ] Run: `.\scripts\Run-Tests.ps1 -Unit`; iterate until all pass.
-- [ ] Run: `.\scripts\Collect-CodeCoverage.ps1`; ensure the output does not contain any warnings of insufficient code coverage. Code Coverage standards are >=90% line coverage or <=10 uncovered lines, for each method. If such warnings are shown in the output, add tests to meet the coverage standard. Re-run the coverage script, and continue until no coverage warnings remain.
-- [ ] Run: `.\scripts\Collect-CodeCoverage.ps1`; ensure the output does not contain any warnings of risk hotspots in the new code. Do this **after** code coverage meets the standard. At this stage, risk hotspots show methods with too high cyclomatic complexity. If such warnings are shown, refactor the indicated methods to reduce the complexity. Re-run the coverage script, and continue until no risk hotspot warnings remain.
+- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve coverage gaps. Code Coverage standards are >=90% line coverage or <=10 uncovered lines, for each method. Re-run the check until it exits successfully.
+- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve risk hotspots in the new code. This is done after code coverage meets the standard. Risk hotspots indicate methods with too high cyclomatic complexity. Re-run the check until no risk hotspot warnings remain.
 
 **Commits:** `feat([feature-slug]): implement application layer`. If unit tests are written separately, they can be committed with
 `test(unit): add [feature] validation and logic tests`. If they're all together, include them with the `feat` commit.
@@ -537,21 +537,20 @@ Expected unchanged: backend source and unrelated frontend files
 
 CI should not run this check in the general pipeline, as the workflow currently permits backend changes before frontend regeneration. It can remain a developer-phase gate.
 
-#### 3. Make `Collect-CodeCoverage.ps1` fail on unacceptable metrics
+#### 3. Make `Check-CodeCoverage.ps1` fail on unacceptable metrics
 
-Currently it reports coverage and hotspots but does not establish a hard gate.
+It reports coverage and risk hotspots and returns a nonzero exit code for coverage gaps.
+Risk hotspots remain warnings.
 
-Change it to:
+Potential follow-up enhancements:
 
-- Return a nonzero exit code when thresholds fail.
-- Emit a concise machine-readable summary.
 - Add switches for coverage and complexity thresholds or centralize them in configuration.
-- Distinguish coverage below threshold from risk hotspots.
+- Emit a more structured machine-readable summary.
 
 Example:
 
 ```powershell
-.\scripts\Collect-CodeCoverage.ps1 -FailOnWarning
+.\scripts\Check-CodeCoverage.ps1
 ```
 
 Script-owned messages would be preferable to:

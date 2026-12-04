@@ -23,6 +23,7 @@ This folder contains scripts of many different kinds. Often these would be scatt
 | [`Run-Tests.ps1`](Run-Tests.ps1) | Run selected test types with optional filtering (unit and frontend tests by default) |
 | [`Run-FunctionalTestsVsContainer.ps1`](Run-FunctionalTestsVsContainer.ps1) | Runs functional tests against the CI Docker containers |
 | [`Collect-CodeCoverage.ps1`](Collect-CodeCoverage.ps1) | Runs unit tests and collects Application and Entities code coverage metrics with HTML report generation |
+| [`Check-CodeCoverage.ps1`](Check-CodeCoverage.ps1) | Runs coverage checks for agents, prints gaps and warnings, and fails on coverage gaps |
 | [`Analyze-StepPatterns.ps1`](Analyze-StepPatterns.ps1) | Analyzes functional test step definition patterns for duplicates |
 
 ### Database Management
@@ -109,6 +110,9 @@ This folder contains scripts of many different kinds. Often these would be scatt
 
 # Collect code coverage
 .\Collect-CodeCoverage.ps1
+
+# Check code coverage gaps with minimal successful output
+.\Check-CodeCoverage.ps1
 ```
 
 Test type switches can be combined, including `-Unit -Integration -Functional -FrontEnd`.

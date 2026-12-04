@@ -47,6 +47,9 @@
 .PARAMETER Coverage
     Collect XPlat Code Coverage for every selected .NET test project.
 
+.PARAMETER Quiet
+    Minimize successful output. Test failures still print their output.
+
 .PARAMETER FrontEnd
     Run frontend component tests. Requires Node and installed frontend dependencies.
 
@@ -91,6 +94,7 @@ param(
     [switch]$Functional,
     [switch]$FrontEnd,
     [switch]$Coverage,
+    [switch]$Quiet,
     [string]$Filter
 )
 
@@ -145,10 +149,13 @@ try {
             [string]$TestProjectPath,
             [string]$TestName,
             [string]$SettingsPath,
-            [string]$Filter
+            [string]$Filter,
+            [switch]$Quiet
         )
 
-        Write-Host "Running $TestName with code coverage..." -ForegroundColor Cyan
+        if (-not $Quiet) {
+            Write-Host "Running $TestName with code coverage..." -ForegroundColor Cyan
+        }
         Push-Location $TestProjectPath
         try {
             Remove-Item TestResults -Recurse -Force -ErrorAction SilentlyContinue
@@ -163,9 +170,17 @@ try {
                 $testArgs += @('--filter', $Filter)
             }
 
-            & dotnet @testArgs 2>&1 | Tee-Object -Variable capturedOutput | ForEach-Object { Write-Host $_ }
+            if ($Quiet) {
+                $capturedOutput = & dotnet @testArgs 2>&1
+            }
+            else {
+                & dotnet @testArgs 2>&1 | Tee-Object -Variable capturedOutput | ForEach-Object { Write-Host $_ }
+            }
             $exitCode = $LASTEXITCODE
             if ($exitCode -ne 0) {
+                if ($Quiet -and $capturedOutput) {
+                    $capturedOutput | ForEach-Object { Write-Host $_ }
+                }
                 throw "$TestName execution failed with exit code $exitCode"
             }
             return $capturedOutput
@@ -220,7 +235,9 @@ try {
         return @{ Count = 0; Duration = "N/A" }
     }
 
-    Write-Host "Running selected tests..." -ForegroundColor Cyan
+    if (-not $Quiet) {
+        Write-Host "Running selected tests..." -ForegroundColor Cyan
+    }
     if ($Integration -or $Application -or $Data -or $Controller -or $Functional) {
         Write-Host "`nChecking Docker availability..." -ForegroundColor Cyan
         if (-not (Test-DockerRunning)) {
@@ -237,7 +254,9 @@ try {
             throw "Coverlet settings file not found: $coverletSettingsPath"
         }
 
-        Write-Host "`nCleaning coverage output..." -ForegroundColor Cyan
+        if (-not $Quiet) {
+            Write-Host "`nCleaning coverage output..." -ForegroundColor Cyan
+        }
         Remove-Item $outputDir -Recurse -Force -ErrorAction SilentlyContinue
 
         foreach ($suite in $selectedSuites) {
@@ -245,8 +264,10 @@ try {
                 continue
             }
 
-            Write-Host "`nCleaning $($suite.Name) test project and dependencies..." -ForegroundColor Cyan
-            & dotnet clean $suite.Path --nologo --verbosity quiet
+            if (-not $Quiet) {
+                Write-Host "`nCleaning $($suite.Name) test project and dependencies..." -ForegroundColor Cyan
+            }
+            & dotnet clean $suite.Path --nologo --verbosity quiet 2>&1 | Out-Null
             if ($LASTEXITCODE -ne 0) {
                 throw "Cleaning $($suite.Name) test project failed with exit code $LASTEXITCODE"
             }
@@ -254,7 +275,9 @@ try {
     }
 
     foreach ($suite in $selectedSuites) {
-        Write-Host "`nRunning $($suite.Name) tests..." -ForegroundColor Cyan
+        if (-not $Quiet) {
+            Write-Host "`nRunning $($suite.Name) tests..." -ForegroundColor Cyan
+        }
         if ($suite.Name -eq "FrontEnd") {
             Push-Location $suite.Path
             try {
@@ -273,11 +296,14 @@ try {
                     -TestProjectPath $suite.Path `
                     -TestName "$($suite.Name) tests" `
                     -SettingsPath $coverletSettingsPath `
-                    -Filter $Filter
+                    -Filter $Filter `
+                    -Quiet:$Quiet
                 $suite.ExitCode = 0
             }
             catch {
-                Write-Host "ERROR $_" -ForegroundColor Red
+                if (-not $Quiet) {
+                    Write-Host "ERROR $_" -ForegroundColor Red
+                }
                 $suite.ExitCode = 1
                 $capturedOutput = @()
             }
@@ -296,26 +322,36 @@ try {
     }
 
     # Summary
-    Write-Host "`n==================== TEST SUMMARY ====================" -ForegroundColor Cyan
+    if (-not $Quiet) {
+        Write-Host "`n==================== TEST SUMMARY ====================" -ForegroundColor Cyan
+    }
     $totalTests = 0
     $hasFailures = $false
     foreach ($suite in $selectedSuites) {
         $totalTests += $suite.Stats.Count
-        Write-Host "$($suite.Name.PadRight(24)) $($suite.Stats.Count.ToString().PadLeft(4)) tests in $($suite.Stats.Duration)" -ForegroundColor White
+        if (-not $Quiet) {
+            Write-Host "$($suite.Name.PadRight(24)) $($suite.Stats.Count.ToString().PadLeft(4)) tests in $($suite.Stats.Duration)" -ForegroundColor White
+        }
         if ($suite.ExitCode -ne 0) {
-            Write-Host "WARNING $($suite.Name) tests failed" -ForegroundColor Yellow
+            if (-not $Quiet) {
+                Write-Host "WARNING $($suite.Name) tests failed" -ForegroundColor Yellow
+            }
             $hasFailures = $true
         }
     }
-    Write-Host "======================================================" -ForegroundColor Cyan
-    Write-Host "TOTAL:                    $($totalTests.ToString().PadLeft(4)) tests" -ForegroundColor Cyan
-    Write-Host "======================================================`n" -ForegroundColor Cyan
+    if (-not $Quiet) {
+        Write-Host "======================================================" -ForegroundColor Cyan
+        Write-Host "TOTAL:                    $($totalTests.ToString().PadLeft(4)) tests" -ForegroundColor Cyan
+        Write-Host "======================================================`n" -ForegroundColor Cyan
+    }
 
     if ($hasFailures) {
         exit 1
     }
 
-    Write-Host "OK All selected tests passed" -ForegroundColor Green
+    if (-not $Quiet) {
+        Write-Host "OK All selected tests passed" -ForegroundColor Green
+    }
     exit 0
 
 } finally {
