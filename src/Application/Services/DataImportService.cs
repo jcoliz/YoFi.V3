@@ -554,16 +554,27 @@ public sealed class DataImportService(
     {
         foreach (var split in splits)
         {
-            if (split == null
-                || split.Category == null
-                || split.Category.Length > 200
-                || split.Memo is { Length: > 500 }
-                || (!string.IsNullOrWhiteSpace(split.Category)
-                    && CategoryHelper.SanitizeCategory(split.Category).Length == 0)
-                || Math.Abs(split.Amount) > decimal.MaxValue / SampleDataGenerator.MaxTransactions)
+            if (!IsValidSplitConstraint(split))
                 throw new ValidationException(nameof(SampleDataSet.TransactionSplits),
                     "Sample split categories and amounts must satisfy transaction constraints.");
         }
+    }
+
+    private static bool IsValidSplitConstraint(SampleSplitDto? split)
+    {
+        if (split == null)
+            return false;
+
+        if (split.Category == null
+            || split.Category.Length > 200
+            || split.Memo is { Length: > 500 })
+            return false;
+
+        if (!string.IsNullOrWhiteSpace(split.Category)
+            && CategoryHelper.SanitizeCategory(split.Category).Length == 0)
+            return false;
+
+        return Math.Abs(split.Amount) <= decimal.MaxValue / SampleDataGenerator.MaxTransactions;
     }
 
     private static void ValidateSplitTotal(
