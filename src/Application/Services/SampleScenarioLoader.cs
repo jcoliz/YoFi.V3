@@ -134,29 +134,52 @@ public sealed partial class SampleScenarioLoader
         string category,
         Dictionary<string, string> merchants)
     {
-        if (!pattern.TryGetValue("payees", out var rawPayees)
-            || rawPayees is not TomlArray payees
-            || payees.Count == 0)
-            throw Invalid(location, "payees", "Expected a nonempty merchant array.");
-
+        var payees = ReadPayeeArray(pattern, location);
         var typedPayees = ImmutableArray.CreateBuilder<string>();
         var sanitizedCategory = CategoryHelper.SanitizeCategory(category);
         foreach (var value in payees)
         {
-            if (value is not string payee
-                || string.IsNullOrWhiteSpace(payee)
-                || payee.Length > 200
-                || payee.Any(char.IsControl))
-                throw Invalid(location, "payees", "Merchants must be nonempty strings of at most 200 characters without control characters.");
-
-            if (merchants.TryGetValue(payee, out var existing) && existing != sanitizedCategory)
-                throw Invalid(location, "payees", $"Merchant '{payee}' has conflicting categories.");
-
-            merchants[payee] = sanitizedCategory;
-            typedPayees.Add(payee);
+            AddPayee(value, location, sanitizedCategory, merchants, typedPayees);
         }
 
         return typedPayees.ToImmutable();
+    }
+
+    private static TomlArray ReadPayeeArray(TomlTable pattern, string location)
+    {
+        if (pattern.TryGetValue("payees", out var rawPayees)
+            && rawPayees is TomlArray payees
+            && payees.Count > 0)
+        {
+            return payees;
+        }
+
+        throw Invalid(location, "payees", "Expected a nonempty merchant array.");
+    }
+
+    private static void AddPayee(
+        object? value,
+        string location,
+        string sanitizedCategory,
+        Dictionary<string, string> merchants,
+        ImmutableArray<string>.Builder payees)
+    {
+        if (value is not string payee
+            || string.IsNullOrWhiteSpace(payee)
+            || payee.Length > 200
+            || payee.Any(char.IsControl))
+        {
+            throw Invalid(location, "payees",
+                "Merchants must be nonempty strings of at most 200 characters without control characters.");
+        }
+
+        if (merchants.TryGetValue(payee, out var existing) && existing != sanitizedCategory)
+        {
+            throw Invalid(location, "payees", $"Merchant '{payee}' has conflicting categories.");
+        }
+
+        merchants[payee] = sanitizedCategory;
+        payees.Add(payee);
     }
 
     private static void ValidateMinimumAmount(decimal annual, SamplePattern definition, string location)
