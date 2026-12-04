@@ -24,13 +24,17 @@ const props = defineProps<Props>()
         :drilldown-enabled="!props.section.isCalculated"
       />
     </div>
-    <NuxtLink
+    <div
       v-if="props.section.detailReportId"
-      :to="`/reports/${props.section.detailReportId}?year=${props.year}`"
-      class="btn btn-outline-primary mb-4"
-      data-test-id="details"
+      class="text-end mb-4"
     >
-      Details
-    </NuxtLink>
+      <NuxtLink
+        :to="`/reports/${props.section.detailReportId}?year=${props.year}`"
+        class="btn btn-outline-primary"
+        data-test-id="details"
+      >
+        Details
+      </NuxtLink>
+    </div>
   </section>
 </template>
