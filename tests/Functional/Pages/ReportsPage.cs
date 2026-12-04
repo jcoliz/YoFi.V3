@@ -165,6 +165,27 @@ public class ReportsPage(IPage page) : BasePage(page)
     }
 
     /// <summary>
+    /// Verifies that a calculated financial summary percentage is unavailable.
+    /// </summary>
+    public async Task ExpectSummarySectionPercentageUnavailableAsync(string sectionName)
+    {
+        var sectionId = sectionName switch
+        {
+            "Net Income" => "net-income",
+            "Net Savings" => "net-savings",
+            _ => throw new ArgumentException(
+                $"Unsupported calculated financial summary section '{sectionName}'.",
+                nameof(sectionName))
+        };
+
+        var percentage = SummaryCollection
+            .GetByTestId(sectionId)
+            .GetByTestId("report-table")
+            .GetByTestId("report-grand-percentage");
+        await Assertions.Expect(percentage).ToHaveTextAsync("\u2014");
+    }
+
+    /// <summary>
     /// Opens the detailed report behind a report-backed financial summary section.
     /// </summary>
     public async Task OpenSummaryDetailsAsync(string sectionName)

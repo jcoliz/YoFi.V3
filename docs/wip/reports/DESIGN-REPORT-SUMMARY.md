@@ -621,7 +621,6 @@ Scenario: Open the detailed report behind a summary section
   And the report should include the category Salary
 
 @id:3
-@category:story-2344
 Scenario: Calculated percentages use signed summary totals
   Given I have a workspace with the following transactions:
     | Date       | Payee       | Amount  | Category       |
@@ -636,7 +635,6 @@ Scenario: Calculated percentages use signed summary totals
   And the Net Savings summary percentage should be 20.00% # NEW
 
 @id:4
-@category:story-2344
 Scenario: Summary calculations show undefined percentages when the denominator is zero
   Given I have a workspace with a transaction:
     | Date       | Payee    | Amount  | Category       |

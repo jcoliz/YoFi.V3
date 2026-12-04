@@ -221,6 +221,12 @@ public class ReportSteps(ITestContext _context)
     [Then("the {Section} summary percentage should be {Percentage}")]
     public async Task TheSummarySectionPercentageShouldBe(string Section, string Percentage)
     {
+        if (string.Equals(Percentage, "unavailable", StringComparison.OrdinalIgnoreCase))
+        {
+            await TheSummarySectionPercentageShouldBeUnavailable(Section);
+            return;
+        }
+
         var page = _context.GetOrCreatePage<ReportsPage>();
         var actual = await page.GetSummarySectionPercentageAsync(Section);
         var expected = decimal.Parse(
@@ -229,6 +235,16 @@ public class ReportSteps(ITestContext _context)
             CultureInfo.GetCultureInfo("en-US"));
         Assert.That(actual, Is.EqualTo(expected),
             "The financial summary section percentage should match the signed calculation.");
+    }
+
+    /// <summary>
+    /// Verifies that a calculated financial summary percentage is unavailable.
+    /// </summary>
+    [Then("the {Section} summary percentage should be unavailable")]
+    public async Task TheSummarySectionPercentageShouldBeUnavailable(string Section)
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.ExpectSummarySectionPercentageUnavailableAsync(Section);
     }
 
 

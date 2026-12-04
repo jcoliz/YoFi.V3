@@ -313,7 +313,6 @@ Feature: Reports
 
     @pri:2
     @id:3
-    @category:story-2344
     Scenario: Calculated percentages use signed summary totals
       Given I have a workspace with the following transactions:
         | Date       | Payee       | Amount  | Category       |
@@ -326,3 +325,17 @@ Feature: Reports
       And the "Net Income" summary percentage should be "75.00%"
       And the "Net Savings" summary total should be "150.00"
       And the "Net Savings" summary percentage should be "20.00%"
+
+    @pri:2
+    @id:4
+    Scenario: Summary calculations show undefined percentages when the denominator is zero
+      Given I have a workspace with the following transactions:
+        | Date       | Payee       | Amount   | Category          |
+        | 2025-06-15 | Employer    | 1000.00  | Income:Salary     |
+        | 2025-06-16 | Refund      | -1000.00 | Income:Refund     |
+        | 2025-06-17 | Tax paid    | -100.00  | Taxes:Federal     |
+        | 2025-06-18 | Tax refund  | 100.00   | Taxes:Federal     |
+      When user visits the "Financial Summary" page
+      And I select report year 2025
+      Then the "Net Income" summary percentage should be unavailable
+      And the "Net Savings" summary percentage should be unavailable
