@@ -71,7 +71,67 @@ public class ReportsFeatureTests : FeatureTestBase
         }
     }
 
+    [Test]
+    public async Task GetSummaryAsync_UsesOneTenantAndCalendarYearAndBuildsSignedSections()
+    {
+        // Given: all report families exist on both calendar boundaries, with outside-year and other-tenant data
+        var currentTenant = await CreateTenantAsync("Report summary tenant");
+        var otherTenant = await CreateTenantAsync("Other summary tenant");
+        var feature = new ReportsFeature(
+            new FixedTenantProvider(currentTenant),
+            _dataProvider,
+            TimeProvider.System);
 
+        _context.Transactions.AddRange(
+            CreateTransaction(currentTenant.Id, new DateOnly(2034, 1, 1),
+                ("Income:Salary", 1000m),
+                ("Taxes:Federal", -100m),
+                ("Food:Groceries", -400m),
+                ("Savings:Emergency", -200m)),
+            CreateTransaction(currentTenant.Id, new DateOnly(2034, 12, 31),
+                ("Income:Bonus", 200m),
+                ("Taxes:State", -50m),
+                ("Home:Supplies", -300m),
+                ("Savings:Retirement", -100m)),
+            CreateTransaction(currentTenant.Id, new DateOnly(2033, 12, 31),
+                ("Income:OutsideYear", 10000m),
+                ("Taxes:OutsideYear", -10000m),
+                ("Home:OutsideYear", -10000m),
+                ("Savings:OutsideYear", -10000m)),
+            CreateTransaction(currentTenant.Id, new DateOnly(2035, 1, 1),
+                ("Income:OutsideYear", 10000m),
+                ("Taxes:OutsideYear", -10000m),
+                ("Home:OutsideYear", -10000m),
+                ("Savings:OutsideYear", -10000m)),
+            CreateTransaction(otherTenant.Id, new DateOnly(2034, 6, 15),
+                ("Income:OtherTenant", 10000m),
+                ("Taxes:OtherTenant", -10000m),
+                ("Home:OtherTenant", -10000m),
+                ("Savings:OtherTenant", -10000m)));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: the tenant's 2034 summary is requested
+        var result = await feature.GetSummaryAsync(2034);
+
+        // Then: only tenant-scoped 2034 splits build the signed summary sections
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Year, Is.EqualTo(2034));
+            Assert.That(result.LeftSections.Select(section => section.Id),
+                Is.EqualTo(new[] { "income", "taxes", "net-income" }));
+            Assert.That(result.RightSections.Select(section => section.Id),
+                Is.EqualTo(new[] { "expenses", "savings", "net-savings" }));
+            Assert.That(result.LeftSections.Select(section => section.DetailReportId),
+                Is.EqualTo(new[] { "income-detail", "taxes-detail", null }));
+            Assert.That(result.RightSections.Select(section => section.DetailReportId),
+                Is.EqualTo(new[] { "expenses-detail", "savings-detail", null }));
+            Assert.That(result.LeftSections.Select(section => section.Report.Totals.AnnualTotal),
+                Is.EqualTo(new[] { 1200m, -150m, 1050m }));
+            Assert.That(result.RightSections.Select(section => section.Report.Totals.AnnualTotal),
+                Is.EqualTo(new[] { -700m, -300m, 350m }));
+        }
+    }
 
     private async Task<Tenant> CreateTenantAsync(string name)
     {
