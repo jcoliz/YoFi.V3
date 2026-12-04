@@ -465,35 +465,58 @@ public sealed class DataImportService(
         var updated = 0;
         foreach (var transaction in transactions)
         {
-            var current = existingSplits.Where(split => split.TransactionId == transaction.Id).ToList();
-            var rows = splits.Where(split => split.TransactionKey == transaction.Key)
-                .OrderBy(split => split.Order).ToArray();
-            var representedKeys = rows.Where(row => row.Key.HasValue).Select(row => row.Key!.Value).ToHashSet();
-            foreach (var omitted in current.Where(split => !representedKeys.Contains(split.Key)).ToArray())
-            {
-                transaction.Splits.Remove(omitted);
-                dataProvider.Remove(omitted);
-            }
-            foreach (var row in rows)
-            {
-                var split = row.Key.HasValue
-                    ? current.FirstOrDefault(item => item.Key == row.Key.Value)
-                    : null;
-                if (split is null)
-                {
-                    split = new Split { Key = row.Key ?? Guid.NewGuid(), TransactionId = transaction.Id };
-                    dataProvider.Add(split);
-                    created++;
-                }
-                else updated++;
-                split.Amount = row.Amount;
-                split.Category = CategoryHelper.SanitizeCategory(row.Category);
-                split.Memo = row.Memo;
-                split.Order = row.Order;
-            }
+            var counts = ReconcileTransactionSplits(transaction, splits, existingSplits);
+            created += counts.Created;
+            updated += counts.Updated;
         }
         await dataProvider.SaveChangesAsync(cancellationToken);
         return new NativeTransactionImportResultDto(0, 0, created, updated, 0);
+    }
+
+    private (int Created, int Updated) ReconcileTransactionSplits(
+        Transaction transaction,
+        IReadOnlyCollection<NativeSplitImportDto> splits,
+        IReadOnlyCollection<Split> existingSplits)
+    {
+        var created = 0;
+        var updated = 0;
+        var current = existingSplits.Where(split => split.TransactionId == transaction.Id).ToList();
+        var rows = splits.Where(split => split.TransactionKey == transaction.Key)
+            .OrderBy(split => split.Order).ToArray();
+        var representedKeys = rows
+            .Where(row => row.Key.HasValue)
+            .Select(row => row.Key!.Value)
+            .ToHashSet();
+
+        foreach (var omitted in current.Where(split => !representedKeys.Contains(split.Key)).ToArray())
+        {
+            transaction.Splits.Remove(omitted);
+            dataProvider.Remove(omitted);
+        }
+
+        foreach (var row in rows)
+        {
+            var split = row.Key.HasValue
+                ? current.FirstOrDefault(item => item.Key == row.Key.Value)
+                : null;
+            if (split is null)
+            {
+                split = new Split { Key = row.Key ?? Guid.NewGuid(), TransactionId = transaction.Id };
+                dataProvider.Add(split);
+                created++;
+            }
+            else
+            {
+                updated++;
+            }
+
+            split.Amount = row.Amount;
+            split.Category = CategoryHelper.SanitizeCategory(row.Category);
+            split.Memo = row.Memo;
+            split.Order = row.Order;
+        }
+
+        return (created, updated);
     }
 
     /// <summary>Generates the original YoFi duplicate signature for append-only transaction imports.</summary>
