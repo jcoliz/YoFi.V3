@@ -245,19 +245,33 @@ ado: [Link to ADO Item]
 
 ### Test IDs
 
-> List every `data-test-id` the feature adds or relies on, in a table:
+> List every locator contract the feature adds or relies on, in a table. Organize entries as a
+> parentage hierarchy, with children indented beneath their parent. Show both `data-test-id` values and
+> stable HTML element/ID selectors where those selectors are sufficient. For example:
 >
-> | data-test-id | Element | Purpose |
-> | ------------ | ------- | ------- |
+> | Locator hierarchy | Element | Purpose |
+> | ----------------- | ------- | ------- |
+> | `admin-lists-page` | Page root `<section>` | Scope page locators. |
+> | ├─ `create-button` | Create `<button>` | Open the create dialog. |
+> | ├─ `<table>` | List table | Scope list rows. |
+> | │&nbsp;&nbsp;└─ `<tr>` | Each list row | Scope values and actions for one list. |
+> | │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ `name` | Name cell/value | Verify the displayed name. |
+> | │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ `edit-button` | Edit `<button>` | Open the row editor. |
+>
+> Use a `data-test-id` only when an HTML element selector, semantic selector, or stable HTML `id`
+> cannot identify the intended element clearly enough through the documented parent chain. Do not
+> repeat a parent's name in a child's `data-test-id`: scoped child IDs such as `name` and `edit-button`
+> are preferable to page-prefixed IDs such as `admin-list-name` and `admin-list-edit-button`.
 >
 > Include every element a user interacts with and every element whose content changes materially as a
-> result of user action. Functional tests will be written against these names; the implementer must
-> use them exactly.
+> result of user action. Functional tests will be written against these locator names; the implementer
+> must use them exactly.
 >
 > ![IMPORTANT]
-> data-test-ids are not required to be unique on a page. They are only required to be unique amongst their
-> siblings. When constructing Playwright locators in the functional tests, we will use a chain of
-> data-test-id's (or IDs or element tags, as appropriate.)
+> `data-test-id` values are not required to be unique on a page. They are only required to be unique
+> amongst their siblings. When constructing Playwright locators, functional tests use a chain from
+> the documented parent hierarchy, combining `data-test-id` values, stable IDs, and element tags as
+> appropriate.
 
 ## Component Tests
 
