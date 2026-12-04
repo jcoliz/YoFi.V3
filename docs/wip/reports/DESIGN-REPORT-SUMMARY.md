@@ -1,5 +1,5 @@
 ---
-status: Draft
+status: In Review
 target_release: Beta 2
 ado: https://dev.azure.com/jcoliz/YoFiV3/_workitems/edit/2344
 parent: Feature 2207 Reports
@@ -52,12 +52,12 @@ and month, not full transactions.
 
 | Decision | Alternatives considered | Rationale |
 | --- | --- | --- |
-| Add a dedicated `/reports/summary` page rather than adding Summary to the existing report catalog | Insert a synthetic Summary item into `ReportDefinitionDto`; replace the current Reports page with a summary landing page | A new page can be deployed after the backend without teaching an old frontend about a catalog item whose response shape it cannot request. It also preserves Expenses as the existing default report. |
+| Use a persistent Nuxt parent at `/reports`, with `/reports` as the summary index and `/reports/[key]` for one report | Add `/reports/summary`; put all controls only on the detail page | The outer route preserves the report and year selectors for the entire Reports workflow, while nested pages own either the summary or one detailed report. A summary is presentation, not a catalog item. |
 | Return one composite BFF response from `GET /api/tenant/{tenantKey:guid}/reports/summary` | Make four report requests from Vue and calculate totals client-side; issue four report requests from a Vue composable | One endpoint gives one tenant/year snapshot, avoids four database executions, and keeps filtering and financial arithmetic authoritative in Application code. |
 | Preserve signed split amounts throughout the summary | Display outflow magnitudes and use subtraction; invert Expenses and Taxes in the frontend | Existing report aggregation preserves signs, and the PRD states that unexpected signs remain visible. Net Income is therefore `Income + Taxes`; Net Savings is `Net Income + Expenses`. This was confirmed for this design. |
 | Use calculated report-table responses with explicit total percentages | Add special calculation rows to the six tables; calculate percentages in Vue; create a separate calculation-only table component | Reusing `ReportResultDto` lets `ReportsTable` render every section consistently. Explicit `Totals.Percentage` preserves the BFF ownership of arithmetic and supports percentages whose denominator is not the section total. |
 | Keep calculated-section drill-down disabled | Produce deep links from calculated rows; point every calculation to the All report | Calculated values span multiple report families and therefore have no single category filter contract. Report-backed sections retain the existing report drill-down behavior. |
-| Open Details in the same Reports page in a new view state | Open a modal; duplicate report rendering on the summary page | A normal `NuxtLink` to `/reports?report=...&year=...` gives a stable, shareable affordance and reuses the existing detailed report page. |
+| Open Details as `/reports/{reportId}?year={year}` | Keep detail selection local to the summary page; open a modal; use `/reports?report=...` | The route parameter is the canonical report identity, while the year remains query state shared by all report views. Browser history, refresh, copied links, and dynamic-route validation are straightforward. |
 | Add a display-only `CategoryHeader` separate from `CategoryRoot` | Set the Expenses report's `CategoryRoot` to `Expenses`; change the label from the summary caller only | `CategoryRoot` currently controls filter-root removal while constructing the category tree. Reusing it as a label would hide the real first-level expense categories. A separate BFF field changes presentation without changing aggregation or the existing route contract. |
 
 ## Entities
@@ -70,21 +70,8 @@ No entity changes are required. The summary reads existing tenant-scoped
 No `DbContext`, entity configuration, migration, index, constraint, value
 conversion, or `IDataProvider` capability is added.
 
-Refactor the existing split aggregation in
-[`ReportsFeature.cs`](../../../src/Application/Features/ReportsFeature.cs) into a
-private `GetSplitAmountsAsync(int year)` helper. It must retain all existing
-behavior:
-
-1. Validate the requested year between 1 and 9999.
-2. Filter parent transactions by `ITenantProvider.CurrentTenant.Id` and by the
-   inclusive calendar-year boundaries.
-3. Select all transaction splits with category, transaction month, and amount.
-4. Group by exact category and month in EF Core.
-5. Execute once with `ToListNoTrackingAsync`.
-
-`GetReportAsync` continues to call this helper for one report. `GetSummaryAsync`
-calls it once and passes the resulting collection to each of four report builders.
-This prevents both client-side database evaluation and four repeated queries.
+The summary uses the existing `IDataProvider` LINQ and execution contracts. It
+requires no PostgreSQL Data project or provider implementation change.
 
 ## Data Integration Tests
 
@@ -93,6 +80,26 @@ introduced. The tenant-scoped aggregation contract is tested at the Application
 integration layer.
 
 ## Application Features
+
+### Split aggregation helper
+
+Refactor the existing split aggregation entirely within the Application layer,
+in [`ReportsFeature.cs`](../../../src/Application/Features/ReportsFeature.cs),
+into a private `GetSplitAmountsAsync(int year)` helper. This is an internal
+feature-level extraction that composes the existing `IDataProvider` query and
+calls the existing provider execution methods. It must retain all existing
+behavior:
+
+1. Validate the requested year between 1 and 9999.
+2. Filter parent transactions by `ITenantProvider.CurrentTenant.Id` and by the
+   inclusive calendar-year boundaries.
+3. Select all transaction splits with category, transaction month, and amount.
+4. Group by exact category and month for provider translation.
+5. Execute once with `ToListNoTrackingAsync`.
+
+`GetReportAsync` continues to call this helper for one report. `GetSummaryAsync`
+calls it once and passes the resulting collection to each of four report builders.
+This prevents both client-side evaluation and four repeated provider executions.
 
 ### Summary response DTOs
 
@@ -301,28 +308,118 @@ Extend
 
 ## Front End
 
-Add [`app/pages/reports/summary.vue`](../../../src/FrontEnd.Nuxt/app/pages/reports/summary.vue)
+Refactor the existing
+[`app/pages/reports.vue`](../../../src/FrontEnd.Nuxt/app/pages/reports.vue)
+into the persistent Reports route shell. Keep its page metadata, authentication
+guard, workspace selection, catalog discovery, year discovery, Report selector,
+Year selector, `ErrorDisplay`, and loading state for discovery.
+
+The shell renders
+[`app/pages/reports/index.vue`](../../../src/FrontEnd.Nuxt/app/pages/reports/index.vue)
+or
+[`app/pages/reports/[key].vue`](../../../src/FrontEnd.Nuxt/app/pages/reports/[key].vue)
+through `<NuxtPage>`. The Report selector remains visible on both routes. Add a
+leading `Summary` option with the empty string as its selection value; it is
+frontend navigation state and must not be added to `ReportDefinitionDto` or the
+built-in catalog.
+Actual report options follow catalog order. The selector displays `Summary` on
+the index route and the route's report ID on a detail route. Selecting Summary
+navigates to `/reports?year={year}`; selecting a report navigates to
+`/reports/{reportId}?year={year}`.
+
+Keep the Year selector visible in the shell. It continues to use the
+workspace-wide `userPreferences` key and remains shared by summary and every
+detail route. Year changes replace the current child route's `year` query so
+refresh and copied links preserve the selected year.
+
+Add
+[`app/pages/reports/index.vue`](../../../src/FrontEnd.Nuxt/app/pages/reports/index.vue)
 with JSDoc summary: "Displays the selected workspace's annual financial
-summary." Set page metadata title `Financial Summary`, authenticated workspace
-behavior, and a menu order immediately before the existing Reports page.
+summary." It inherits page metadata and authentication behavior from the parent
+and has no `order` metadata. Render `Financial Summary` as the child heading.
+Its `/reports` index route remains the Reports menu destination through the
+parent shell.
 
 The page:
 
-1. Requires an authenticated user and active workspace using the same guards and
-   empty-workspace state as [`reports.vue`](../../../src/FrontEnd.Nuxt/app/pages/reports.vue).
-2. Loads `ReportsClient.getAvailableYears(tenantKey)` on workspace changes.
-3. Resolves and persists the selected year through the existing workspace-wide
-   `userPreferences:tenant:{tenantKey}:reports:settings` key. Summary and regular
-   reports therefore share a year.
-4. Renders a labeled Year select, loading state, `ErrorDisplay`, and Retry. A
-   valid year with no matching data still returns and displays six zero-value
-   sections.
-5. Calls `ReportsClient.getSummary(year, tenantKey)`. Clear stale summary
-   content while loading.
-6. Uses the existing latest-request-wins version guard so year, workspace, and
-   unmount changes ignore stale successes and failures.
-7. On year or preference failure, use `Load Failed` or `Persistence Failed` with
-   the existing report-page messages and retry behavior.
+1. Injects the shell's ready state, current tenant key, selected year, and year
+   availability rather than rediscovering metadata.
+2. Calls `ReportsClient.getSummary(year, tenantKey)` whenever the ready tenant or
+   year changes. A valid year with no matching data still displays all six
+   zero-value sections.
+3. Clears stale content while loading and uses the existing latest-request-wins
+   guard for tenant, year, route, and unmount changes.
+4. Renders a child loading state, `ErrorDisplay`, and Retry for the summary
+   request. Catalog and year failures remain owned by the shell.
+
+### Shared route-shell context
+
+> [!IMPORTANT]
+> This part I need to review and understand more deeply.
+> Everything else I'm happy with.
+
+Add
+[`app/composables/useReportWorkspace.ts`](../../../src/FrontEnd.Nuxt/app/composables/useReportWorkspace.ts).
+JSDoc summary: "Provides report catalog, workspace-year, and route state to
+nested Reports pages."
+
+Export two functions:
+
+```ts
+export function provideReportWorkspace(): ReportWorkspaceContext
+export function useReportWorkspace(): ReportWorkspaceContext
+```
+
+The context exposes:
+
+| Member | Type | Meaning |
+| --- | --- | --- |
+| `tenantKey` | `ComputedRef<string>` | Active workspace key. |
+| `definitions` | `Ref<ReportDefinitionDto[]>` | Ordered built-in catalog. |
+| `years` | `Ref<number[]>` | Available calendar years. |
+| `selectedYear` | `Ref<number | undefined>` | Effective workspace year. |
+| `ready` | `Ref<boolean>` | Metadata load completed successfully. |
+| `selectReport` | `(reportId: string \| null) => Promise<void>` | Navigate to Summary for `null`, otherwise a detail route. |
+| `selectYear` | `(year: number) => Promise<void>` | Persist and replace the current route's year query. |
+
+The parent calls `provideReportWorkspace` once and renders the selectors after
+authentication. Nested pages call `useReportWorkspace`. Do not create a second
+Pinia store or duplicate catalog/year API calls.
+
+### Report selection controls
+
+Add
+[`app/components/reports/SelectionControls.vue`](../../../src/FrontEnd.Nuxt/app/components/reports/SelectionControls.vue),
+auto-imported as `ReportsSelectionControls`. JSDoc summary: "Selects Summary or
+a built-in report and the shared workspace year."
+
+Props:
+
+| Prop | Type | Meaning |
+| --- | --- | --- |
+| `definitions` | `ReportDefinitionDto[]` | Ordered report options. |
+| `years` | `number[]` | Available calendar years. |
+| `selectedReportId` | `string` | Current report ID, or the empty string for Summary. |
+| `selectedYear` | `number | undefined` | Effective shared year. |
+| `disabled` | `boolean` (default `false`) | Disables both selectors during a metadata refresh. |
+
+Emits:
+
+| Event | Payload | Meaning |
+| --- | --- | --- |
+| `update:selectedReportId` | `string` | Empty for Summary, otherwise a catalog report ID. |
+| `update:selectedYear` | `number` | Newly selected workspace year. |
+
+The component renders the stable HTML IDs `report-selection` and
+`report-year-selection`. The parent shell handles emitted values by calling the
+context navigation methods.
+
+Update
+[`DisplayControls.vue`](../../../src/FrontEnd.Nuxt/app/components/reports/DisplayControls.vue)
+to own only Depth, Display, and Reset. Remove its catalog, year, report
+selection, and navigation events. Its `ReportsDisplayControls` auto-import name
+is unchanged. This separates persistent route controls from report-specific
+presentation controls and keeps the latter off the summary index.
 
 Add
 [`app/components/reports/Summary.vue`](../../../src/FrontEnd.Nuxt/app/components/reports/Summary.vue),
@@ -340,7 +437,7 @@ heading, its table, and a Details link only when `DetailReportId` is present.
 Details links point to:
 
 ```text
-/reports?report={detailReportId}&year={summary.Year}
+/reports/{detailReportId}?year={summary.Year}
 ```
 
 Add
@@ -354,6 +451,12 @@ Props:
 | --- | --- | --- |
 | `section` | `ReportSummarySectionDto` | Table data, calculation status, percentage label, and optional detail report ID. |
 | `year` | `number` | Calendar year included in the Details link. |
+
+The section component uses the backend section ID as its
+`data-test-id`. For example, the Income section is
+`<section data-test-id="income">` and contains a plain `<h2>Income</h2>`.
+These values are unique among each column's section siblings. The heading is
+identified semantically within that parent and needs no independent locator.
 
 The component renders
 [`ReportsTable`](../../../src/FrontEnd.Nuxt/app/components/reports/Table.vue)
@@ -379,29 +482,71 @@ heading uses `report.categoryHeader`, falling back to
 `report.categoryRoot ?? 'Category'` only for responses produced before that
 field existed.
 
-Update [`reports.vue`](../../../src/FrontEnd.Nuxt/app/pages/reports.vue) to
-consume optional `report` and `year` query parameters before saved preferences.
-A requested report must exist in the current catalog; otherwise use the existing
-saved/default selection. A requested year must exist in the availability list;
-otherwise use the saved/default year. Once a valid detail view starts loading,
-remove these query parameters with `replace` navigation so later selector
-changes are not overwritten on reload. The normal `/reports` behavior is
-otherwise unchanged.
+The new
+[`app/pages/reports/[key].vue`](../../../src/FrontEnd.Nuxt/app/pages/reports/[key].vue)
+page has JSDoc summary: "Displays one built-in report selected by its route
+parameter." It keeps authenticated-workspace behavior but has no `order`
+metadata, so the dynamic route is not a separate top-level navigation item.
+Read `[key]` as the selected report ID. Use the shell-provided catalog to validate
+the value: an unknown ID shows a not-found `Load Failed` state and does not
+request a report. `/reports/expenses` is the canonical default detail route when
+a caller needs to open a report rather than the summary.
+
+The parent shell resolves `year` from the query string before the saved workspace
+preference. A requested year must be present in year availability; an absent or
+invalid query value uses the saved/default year. The shell keeps the valid
+effective year in the query string so either child route remains shareable.
+
+The shell's Report select calls `selectReport`; it therefore changes child route
+without remounting the Reports shell or rediscovering metadata. The dynamic page
+retains the existing Depth, Display, and Reset controls because those settings
+are specific to one report. The latest-request-wins guard covers report, year,
+workspace, and route changes. A valid `[key]` always takes precedence over the
+previously saved report ID; a successful selection updates that saved ID.
+
+Navigation links and onboarding copy that intend to open detailed reports must
+target a specific report route. Links that conceptually open the report overview
+continue to target `/reports`. Existing functional report scenarios can first
+visit `/reports`, then select the desired report through the always-visible
+shell selector without changing their `I select the ... report` step.
 
 ### Test IDs
 
-| data-test-id | Element | Purpose |
+| Locator hierarchy | Element | Purpose |
 | --- | --- | --- |
-| `report-summary` | Summary collection | Locates the complete loaded summary. |
-| `report-summary-year-selector` | Year select | Selects and restores the summary year. |
-| `report-summary-left-column` | Left layout column | Scopes Income, Taxes, and Net Income sections. |
-| `report-summary-right-column` | Right layout column | Scopes Expenses, Savings, and Net Savings sections. |
-| `report-summary-section` | One section container | Scopes one named table. Repeated siblings may share the value. |
-| `report-summary-section-heading` | Section heading | Locates the visible section name. |
-| `report-summary-details` | Details link | Opens the section's corresponding detail report. |
-| `report-summary-loading` | Loading status | Verifies summary loading state. |
-| `report-table` | Existing report table | Reuses the table contract within each section. |
-| `report-grand-total` | Existing footer total amount | Locates the section's total; scoped through its section. |
+| `reports-page` | Reports shell root `<section>` | Scope all Reports page locators and the persistent shell. |
+| ├─ `report-selection-controls` | Selection controls container | Scope the shared route and year controls. |
+| │&nbsp;&nbsp;├─ `#report-selection` | Report `<select>` | Select Summary or a catalog report. |
+| │&nbsp;&nbsp;└─ `#report-year-selection` | Year `<select>` | Select the shared workspace year. |
+| ├─ `loading` | Shell or child loading status | Verify catalog, year, summary, or detail loading. |
+| ├─ `report-result` | Loaded child content | Scope the active Summary or detail result. |
+| │&nbsp;&nbsp;└─ `report-summary` | Summary collection | Scope the complete six-section summary. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ `left-column` | Left layout column | Scope Income, Taxes, and Net Income sections. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;└─ `{section.id}` (`income`, `taxes`, `net-income`, etc.) | One summary `<section>` | Scope one named section heading, table, and Details link. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ `<h2>` | Section heading | Identify Income, Taxes, Net Income, Expenses, Savings, or Net Savings. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ `details` | Details `<a>` | Open the corresponding detail report when present. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ `report-table` | Existing report `<table>` | Scope that section's rows and totals. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ `report-row` | One category/calculation `<tr>` | Verify category rows and calculated source rows. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ `report-grand-total` | Footer total `<td>` | Verify the section's total. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ `right-column` | Right layout column | Scope Expenses, Savings, and Net Savings sections. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ `section` | One summary section | Repeat the same scoped `section` contract for the right column. |
+| │&nbsp;&nbsp;└─ `report-display-controls` | Detail-only controls container | Scope report-specific depth, period, and reset controls. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ `report-depth-selector` | Depth `<select>` | Select category depth. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├─ `report-period-selector` | Display `<select>` | Select annual or monthly display. |
+| │&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└─ `report-reset` | Reset `<button>` | Restore that report's definition defaults. |
+
+The scoped section-ID, `details`, `left-column`, and `right-column` names replace
+the longer page-prefixed test IDs originally proposed. Stable HTML `id` values
+identify the two global selectors; new `data-test-id` values are used only for
+containers or repeated elements that semantic selection cannot scope reliably.
+Each known section uses its section ID as a scoped `data-test-id`: `income`,
+`taxes`, `net-income`, `expenses`, `savings`, or `net-savings`. These values are
+unique among section siblings in their parent column and do not need to be
+globally unique. Tests select the known `data-test-id` and separately verify the
+scoped `<h2>` text when validating its visible label. The `right-column`
+sections contain the same child hierarchy as
+the `left-column` sections; the abbreviated final row avoids duplicating the
+entire subtree.
 
 ## Component Tests
 
@@ -413,7 +558,10 @@ Extend
 | `renders report footer percentages from response metadata` | A calculated footer percentage is shown exactly from `ReportTotalsDto.Percentage`; zero denominator renders an em dash. |
 | `renders calculated tables without transaction drill-down links` | `drilldownEnabled=false` preserves all values, custom labels, and removes every drill-down anchor. |
 | `uses the Expenses category heading` | Existing and summary Expenses reports show `Expenses` as the first column header. |
-| `handles detail query parameters before saved report preferences` | Valid `report` and `year` values select the requested detail view, then query parameters are cleared with replace navigation. |
+| `uses the detail route parameter before saved report preferences` | A valid `key` selects that report regardless of the saved selection. Changing the selector navigates to the new key route and retains the year. |
+| `uses a valid detail year query before saved preferences` | A valid `year` query selects that year and is retained by year/report navigation; invalid or unavailable years recover to saved/default behavior. |
+| `keeps global selectors in the Reports shell` | Summary and detail routes expose the same Report and Year selectors; changing Report updates the child route without rediscovering catalog or year metadata. |
+| `limits display controls to detail reports` | Summary renders no Depth, Display, or Reset controls; a detail report retains them. |
 
 Add focused tests in a new
 `report-summary.test.ts` beside the existing report tests:
@@ -430,11 +578,19 @@ Add focused tests in a new
 Do not add assertions for Bootstrap layout classes, exact HTML nesting, or
 currency formatting.
 
+Update the existing report functional scenarios so workflows requiring a table
+first open `/reports/expenses` (or another specific report route) rather than
+assuming that `/reports` is the detail page. Keep the existing report selector
+contract in the detail page. The summary scenarios below enter through
+`/reports`.
+
 ## Functional Tests
 
 Add the following scenarios to
 [`Reports.feature`](../../../tests/Functional/Features/Reports.feature), in
 priority order. New step phrases are marked `# NEW`.
+The Summary and detail routes share the shell's existing `I select report year
+2025` step; do not add a summary-specific year step.
 
 ```gherkin
 @pri:1
@@ -447,7 +603,7 @@ Scenario: View the annual financial summary
     | 2025-02-10 | Supermarket | -400.00  | Food:Groceries    |
     | 2025-02-15 | Bank        | -200.00  | Savings:Emergency |
   When user visits the "Financial Summary" page # NEW
-  And I select summary report year 2025 # NEW
+  And I select report year 2025
   Then the Income summary total should be 1000.00 # NEW
   And the Taxes summary total should be -100.00 # NEW
   And the Net Income summary total should be 900.00 # NEW
@@ -462,7 +618,7 @@ Scenario: Open the detailed report behind a summary section
     | Date       | Payee    | Amount  | Category      |
     | 2025-03-15 | Employer | 1000.00 | Income:Salary |
   When user visits the "Financial Summary" page # NEW
-  And I select summary report year 2025 # NEW
+  And I select report year 2025
   And I open the Income summary details # NEW
   Then the displayed report should be "Income Detail"
   And the report year should be 2025
@@ -477,7 +633,7 @@ Scenario: Calculated percentages use signed summary totals
     | 2025-04-20 | Tax payment | -250.00 | Taxes:Federal  |
     | 2025-05-01 | Store       | -600.00 | Home:Supplies  |
   When user visits the "Financial Summary" page # NEW
-  And I select summary report year 2025 # NEW
+  And I select report year 2025
   Then the Net Income summary total should be 750.00 # NEW
   And the Net Income summary percentage should be 75.00% # NEW
   And the Net Savings summary total should be 150.00 # NEW
@@ -490,15 +646,18 @@ Scenario: Summary calculations show undefined percentages when the denominator i
     | Date       | Payee    | Amount  | Category       |
     | 2025-06-15 | Tax paid | -100.00 | Taxes:Federal  |
   When user visits the "Financial Summary" page # NEW
-  And I select summary report year 2025 # NEW
+  And I select report year 2025
   Then the Net Income summary percentage should be unavailable # NEW
   And the Net Savings summary percentage should be unavailable # NEW
 ```
 
-Implement step scoping through `report-summary-section-heading` followed by the
-section's `report-table`; do not rely on table position or duplicate Details
-button order. The Details scenario must verify the generated detail link by
-navigating through the browser. Follow
+Implement step scoping from `reports-page` through `report-result`,
+`report-summary`, its `left-column` or `right-column`, and
+`{sectionId}`. Within that section, scope `report-table` or `details`;
+do not rely on table position or duplicate Details link order. When a step is
+also intended to validate the visible name, assert the section's `<h2>` text.
+The Details scenario must verify the generated detail link by navigating
+through the browser. Follow
 [`tests/Functional/README.md`](../../../tests/Functional/README.md); do not run
 against Aspire and do not stop containers.
 
