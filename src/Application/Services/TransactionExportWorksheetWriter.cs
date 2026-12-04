@@ -30,8 +30,38 @@ public sealed class TransactionExportWorksheetWriter(IDataProvider dataProvider)
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        var transactions = await ReadTransactionsAsync(
+            tenantId,
+            startDate,
+            endDate,
+            cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var transactionKeysById = transactions.ToDictionary(transaction => transaction.Id, transaction => transaction.Key);
+        var splitsByTransactionId = await ReadSplitsAsync(
+            transactionKeysById.Keys,
+            cancellationToken);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        WriteTransactionWorksheet(workbook, transactions, splitsByTransactionId);
+        var exportedSplits = WriteSplitsWorksheet(workbook, transactionKeysById, splitsByTransactionId);
+
+        return
+        [
+            new TenantDataExportCountDto(DataType, transactions.Count),
+            new TenantDataExportCountDto("Splits", exportedSplits.Length)
+        ];
+    }
+
+    private async Task<IReadOnlyCollection<TransactionExportRow>> ReadTransactionsAsync(
+        long tenantId,
+        DateOnly? startDate,
+        DateOnly? endDate,
+        CancellationToken cancellationToken)
+    {
         var transactionQuery = dataProvider.Get<Transaction>()
             .Where(transaction => transaction.TenantId == tenantId);
+
         if (startDate is { } from)
         {
             transactionQuery = transactionQuery.Where(transaction => transaction.Date >= from);
@@ -42,7 +72,8 @@ public sealed class TransactionExportWorksheetWriter(IDataProvider dataProvider)
             transactionQuery = transactionQuery.Where(transaction => transaction.Date <= to);
         }
 
-        var transactions = await dataProvider.ToListNoTrackingAsync(transactionQuery
+        cancellationToken.ThrowIfCancellationRequested();
+        return await dataProvider.ToListNoTrackingAsync(transactionQuery
             .OrderBy(transaction => transaction.Date)
             .ThenBy(transaction => transaction.Key)
             .Select(transaction => new TransactionExportRow(
@@ -54,77 +85,100 @@ public sealed class TransactionExportWorksheetWriter(IDataProvider dataProvider)
                 transaction.Source,
                 transaction.ExternalId,
                 transaction.Memo)));
-        cancellationToken.ThrowIfCancellationRequested();
+    }
 
-        var transactionKeysById = transactions.ToDictionary(transaction => transaction.Id, transaction => transaction.Key);
-        var splitsByTransactionId = new Dictionary<int, IReadOnlyCollection<SplitExportRow>>();
-        if (transactionKeysById.Count > 0)
+    private async Task<IReadOnlyDictionary<int, IReadOnlyCollection<SplitExportRow>>> ReadSplitsAsync(
+        IEnumerable<int> transactionIds,
+        CancellationToken cancellationToken)
+    {
+        var ids = transactionIds.ToArray();
+        if (ids.Length == 0)
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var transactionIds = transactionKeysById.Keys.ToArray();
-            var splits = await dataProvider.ToListNoTrackingAsync(dataProvider.Get<Split>()
-                .Where(split => transactionIds.Contains(split.TransactionId))
-                .OrderBy(split => split.TransactionId)
-                .ThenBy(split => split.Order)
-                .ThenBy(split => split.Key)
-                .Select(split => new SplitExportRow(
-                    split.Key,
-                    split.TransactionId,
-                    split.Amount,
-                    split.Category,
-                    split.Memo,
-                    split.Order)));
-            splitsByTransactionId = splits
-                .GroupBy(split => split.TransactionId)
-                .ToDictionary(group => group.Key, group => (IReadOnlyCollection<SplitExportRow>)group.ToArray());
+            return new Dictionary<int, IReadOnlyCollection<SplitExportRow>>();
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        var transactionWorksheet = workbook.Worksheets.Add(WorksheetName);
-        SetHeaders(transactionWorksheet, "Key", "Date", "Payee", "Amount", "Source", "ExternalId", "Memo", "Category");
+        var splits = await dataProvider.ToListNoTrackingAsync(dataProvider.Get<Split>()
+            .Where(split => ids.Contains(split.TransactionId))
+            .OrderBy(split => split.TransactionId)
+            .ThenBy(split => split.Order)
+            .ThenBy(split => split.Key)
+            .Select(split => new SplitExportRow(
+                split.Key,
+                split.TransactionId,
+                split.Amount,
+                split.Category,
+                split.Memo,
+                split.Order)));
+
+        return splits
+            .GroupBy(split => split.TransactionId)
+            .ToDictionary(
+                group => group.Key,
+                group => (IReadOnlyCollection<SplitExportRow>)group.ToArray());
+    }
+
+    private void WriteTransactionWorksheet(
+        XLWorkbook workbook,
+        IReadOnlyCollection<TransactionExportRow> transactions,
+        IReadOnlyDictionary<int, IReadOnlyCollection<SplitExportRow>> splitsByTransactionId)
+    {
+        var worksheet = workbook.Worksheets.Add(WorksheetName);
+        SetHeaders(worksheet, "Key", "Date", "Payee", "Amount", "Source", "ExternalId", "Memo", "Category");
         for (var index = 0; index < transactions.Count; index++)
         {
-            var row = index + 2;
-            var transaction = transactions[index];
-            var transactionSplits = splitsByTransactionId.GetValueOrDefault(transaction.Id, []);
-            transactionWorksheet.Cell(row, 1).Value = transaction.Key.ToString("D");
-            transactionWorksheet.Cell(row, 2).Value = transaction.Date.ToDateTime(TimeOnly.MinValue);
-            transactionWorksheet.Cell(row, 3).Value = transaction.Payee;
-            transactionWorksheet.Cell(row, 4).Value = transaction.Amount;
-            transactionWorksheet.Cell(row, 5).Value = transaction.Source ?? string.Empty;
-            transactionWorksheet.Cell(row, 6).Value = transaction.ExternalId ?? string.Empty;
-            transactionWorksheet.Cell(row, 7).Value = transaction.Memo ?? string.Empty;
-            transactionWorksheet.Cell(row, 8).Value = transactionSplits.Count switch
-            {
-                0 => string.Empty,
-                1 => transactionSplits.Single().Category,
-                _ => "SPLIT"
-            };
+            var transaction = transactions.ElementAt(index);
+            var splits = splitsByTransactionId.GetValueOrDefault(transaction.Id, []);
+            WriteTransactionRow(worksheet, index + 2, transaction, splits);
         }
+    }
 
-        var splitsWorksheet = workbook.Worksheets.Add("Splits");
-        SetHeaders(splitsWorksheet, "Key", "TransactionKey", "Amount", "Category", "Memo", "Order");
+    private static void WriteTransactionRow(
+        IXLWorksheet worksheet,
+        int row,
+        TransactionExportRow transaction,
+        IReadOnlyCollection<SplitExportRow> splits)
+    {
+        worksheet.Cell(row, 1).Value = transaction.Key.ToString("D");
+        worksheet.Cell(row, 2).Value = transaction.Date.ToDateTime(TimeOnly.MinValue);
+        worksheet.Cell(row, 3).Value = transaction.Payee;
+        worksheet.Cell(row, 4).Value = transaction.Amount;
+        worksheet.Cell(row, 5).Value = transaction.Source ?? string.Empty;
+        worksheet.Cell(row, 6).Value = transaction.ExternalId ?? string.Empty;
+        worksheet.Cell(row, 7).Value = transaction.Memo ?? string.Empty;
+        worksheet.Cell(row, 8).Value = splits.Count switch
+        {
+            0 => string.Empty,
+            1 => splits.Single().Category,
+            _ => "SPLIT"
+        };
+    }
+
+    private static SplitExportRow[] WriteSplitsWorksheet(
+        XLWorkbook workbook,
+        IReadOnlyDictionary<int, Guid> transactionKeysById,
+        IReadOnlyDictionary<int, IReadOnlyCollection<SplitExportRow>> splitsByTransactionId)
+    {
+        var worksheet = workbook.Worksheets.Add("Splits");
+        SetHeaders(worksheet, "Key", "TransactionKey", "Amount", "Category", "Memo", "Order");
         var exportedSplits = splitsByTransactionId.Values
-            .Where(transactionSplits => transactionSplits.Count > 1)
-            .SelectMany(transactionSplits => transactionSplits)
+            .Where(splits => splits.Count > 1)
+            .SelectMany(splits => splits)
             .ToArray();
+
         for (var index = 0; index < exportedSplits.Length; index++)
         {
             var row = index + 2;
             var split = exportedSplits[index];
-            splitsWorksheet.Cell(row, 1).Value = split.Key.ToString("D");
-            splitsWorksheet.Cell(row, 2).Value = transactionKeysById[split.TransactionId].ToString("D");
-            splitsWorksheet.Cell(row, 3).Value = split.Amount;
-            splitsWorksheet.Cell(row, 4).Value = split.Category;
-            splitsWorksheet.Cell(row, 5).Value = split.Memo ?? string.Empty;
-            splitsWorksheet.Cell(row, 6).Value = split.Order;
+            worksheet.Cell(row, 1).Value = split.Key.ToString("D");
+            worksheet.Cell(row, 2).Value = transactionKeysById[split.TransactionId].ToString("D");
+            worksheet.Cell(row, 3).Value = split.Amount;
+            worksheet.Cell(row, 4).Value = split.Category;
+            worksheet.Cell(row, 5).Value = split.Memo ?? string.Empty;
+            worksheet.Cell(row, 6).Value = split.Order;
         }
 
-        return
-        [
-            new TenantDataExportCountDto(DataType, transactions.Count),
-            new TenantDataExportCountDto("Splits", exportedSplits.Length)
-        ];
+        return exportedSplits;
     }
 
     private static void SetHeaders(IXLWorksheet worksheet, params string[] headers)
