@@ -64,8 +64,27 @@ public sealed class TenantDataExportFeature(
         using var workbook = new XLWorkbook();
         WriteMetadata(workbook);
 
+        var counts = await WriteSelectedWritersAsync(
+            workbook,
+            selectedWriters,
+            startDate,
+            endDate,
+            cancellationToken);
+        return new TenantDataExportResultDto(
+            SerializeWorkbook(workbook, cancellationToken),
+            CreateFileName(selectedWriters, isCompleteExport, startDate, endDate),
+            counts);
+    }
+
+    private async Task<IReadOnlyCollection<TenantDataExportCountDto>> WriteSelectedWritersAsync(
+        XLWorkbook workbook,
+        IReadOnlyCollection<IExportWorksheetWriter> writers,
+        DateOnly? startDate,
+        DateOnly? endDate,
+        CancellationToken cancellationToken)
+    {
         var counts = new List<TenantDataExportCountDto>();
-        foreach (var writer in selectedWriters)
+        foreach (var writer in writers)
         {
             cancellationToken.ThrowIfCancellationRequested();
             counts.AddRange(await writer.WriteAsync(
@@ -76,13 +95,15 @@ public sealed class TenantDataExportFeature(
                 cancellationToken));
         }
 
+        return counts;
+    }
+
+    private static byte[] SerializeWorkbook(XLWorkbook workbook, CancellationToken cancellationToken)
+    {
         cancellationToken.ThrowIfCancellationRequested();
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
-        return new TenantDataExportResultDto(
-            stream.ToArray(),
-            CreateFileName(selectedWriters, isCompleteExport, startDate, endDate),
-            counts);
+        return stream.ToArray();
     }
 
     private IExportWorksheetWriter[] GetWriters()
