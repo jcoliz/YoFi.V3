@@ -42,7 +42,11 @@ public partial class TransactionsController(
     /// <param name="toDate">The ending date for the date range filter (inclusive). If null, no upper bound is applied.</param>
     /// <param name="search">Optional search term to filter transactions by text or amount.</param>
     /// <param name="payee">Optional literal substring filter for transaction payees.</param>
-    /// <param name="category">Optional sanitized substring filter for any split category.</param>
+    /// <param name="category">
+    /// Optional split-category filter. Plain values use sanitized substring matching;
+    /// <c>^Some:Thing</c> matches that hierarchy and descendants; <c>Expenses</c> selects
+    /// report expense categories and uncategorized splits.
+    /// </param>
     /// <param name="memo">Optional literal substring filter for transaction and split memos.</param>
     /// <param name="amount">Optional exact transaction amount filter, preserving explicit sign semantics.</param>
     /// <param name="uncategorizedOnly">Whether to include only transactions with an uncategorized split.</param>
