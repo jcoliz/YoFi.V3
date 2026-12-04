@@ -22,11 +22,11 @@ run the relevant tests after changes. Never claim a step was done without direct
    before starting the next phase. Do not commit directly.
 3. **Read before writing.** Each phase names the documents to read first. Read them. Do not design or
    implement from memory of what the code "probably" looks like; open the neighboring implementation.
-4. **Implement only what the current phase and scenario require.** Over-implementation (extra steps, page
-   objects, endpoints, DTO fields) causes rework. If something seems missing from the design, raise it;
-   do not invent it.
-5. **Never stop or tear down the application containers.** Refreshing them is fine; stopping is not.
-   See [`AGENTS.md`](../../AGENTS.md).
+4. **Implement only what the current phase and scenario require.** Diff only the files needed for this
+   phase's exit criterion. If implementation reveals a gap, raise it or update and re-approve the design;
+   do not invent scope or pre-build for later scenarios.
+5. **Use the application containers safely.** Never stop or tear down containers. Follow
+   [`AGENTS.md`](../../AGENTS.md) and refresh containers only through the project's scripts.
 
 ---
 
@@ -48,45 +48,18 @@ this is the order. A phase is not complete until its exit criterion is met and t
 | 9 | Functional Tests | Each scenario from the design passes individually against the containers |
 | 10 | Merge & Confirm | Branch merged to `main`, CI passes, documents and work item updated |
 
-Commit scope conventions: use the PRD feature slug (for example `payee-rules`) as the scope for
-non-test commits. Test commits use layer scopes: `test(unit)`, `test(integration)`, `test(functional)`,
-`test(frontend)`.
+Commit scope and message format follow [`docs/COMMIT-CONVENTIONS.md`](../COMMIT-CONVENTIONS.md).
 
 ---
 
-## Testing Strategy Summary
+## Testing Gate
 
-See [`docs/TESTING-STRATEGY.md`](../TESTING-STRATEGY.md) for the full decision framework.
+Use [`docs/TESTING-STRATEGY.md`](../TESTING-STRATEGY.md) for test selection and ownership, and use
+[`scripts/Run-Tests.ps1`](../../scripts/Run-Tests.ps1) for execution. The design identifies which test
+layers are required for a feature; run the phase-specific gate before advancing.
 
-**Primary layer: Application Integration tests.** Most of the application's work is the interaction
-between Application Features and the database, so that boundary is tested directly in
-`tests/Integration.Application/`.
-
-| Layer | Use when | Location |
-| --- | --- | --- |
-| Unit | Primary functionality tests, required to cover 90%+ of production code | `tests/Unit/` |
-| Application Integration | Data contracts between application and data layer. | `tests/Integration.Application/` |
-| Data Integration | As required: new schema, indexes, constraints, conversions, or data-provider capabilities | `tests/Integration.Data/` |
-| Controller Integration | As required: new routes, authorization policies, status-code mapping, HTTP-specific behavior | `tests/Integration.Controller/` |
-| Frontend Component | Component contracts (props in, events out, API calls), timezone-sensitive logic | `src/FrontEnd.Nuxt/tests/` |
-| Functional | Critical user workflows where browser behavior must be verified | `tests/Functional/` |
-
-The design document lists the Data Integration, Application Integration, Controller Integration,
-Component, and Functional tests to write. Unit tests are usually self-explanatory from the code and are
-not listed in the design.
-
-**Run tests with the project scripts**, never `dotnet test` at the solution root:
-
-```powershell
-.\scripts\Run-Tests.ps1                                  # unit + frontend component (default)
-.\scripts\Run-Tests.ps1 -Unit -Integration               # unit + all three integration projects
-.\scripts\Run-Tests.ps1 -Integration -Filter "FullyQualifiedName~MyFeature"
-.\scripts\Run-Tests.ps1 -FrontEnd
-.\scripts\Run-Tests.ps1 -Functional -Filter "FullyQualifiedName~ScenarioName"
-```
-
-Integration and functional tests require Docker. Integration tests manage their own PostgreSQL
-Testcontainers. Functional tests require the application containers to be running.
+Never run `dotnet test` at the solution root. Integration and functional test requirements are owned by
+their project READMEs and scripts, not repeated in this workflow.
 
 ---
 
@@ -166,13 +139,11 @@ Use these as the pattern for new code. Open and read them; do not rely on memory
 
 ## Phase 2: Entities
 
-**Read first:** the Entities section of the design; [`BaseTenantModel.cs`](../../src/Entities/Models/BaseTenantModel.cs)
-or [`BaseModel.cs`](../../src/Entities/Models/BaseModel.cs); the XML Documentation pattern in
-[`.roorules`](../../.roorules).
+**Read first:** the Entities section of the design and the neighboring entity patterns in
+[`src/Entities/`](../../src/Entities/).
 
-- [ ] Implement entity classes in `src/Entities` exactly as specified in the design (names, types,
-      nullability, length limits, validation attributes, navigation properties).
-- [ ] Add XML documentation to every class and public member.
+- [ ] Implement entity changes in `src/Entities` exactly as specified in the design.
+- [ ] Follow the repository rules for public documentation and validation.
 - [ ] Build: `dotnet build src/Entities`
 - [ ] Run unit tests: `.\scripts\Run-Tests.ps1 -Unit`
 
@@ -212,16 +183,12 @@ Skip this phase if the design states no data changes.
 
 ## Phase 4: Application Features & Unit Tests
 
-**Read first:** the Application Features section of the design;
-[`TransactionsFeature.cs`](../../src/Application/Features/TransactionsFeature.cs);
-[`docs/VALIDATION-POLICY.md`](../VALIDATION-POLICY.md); the Application Layer Change pattern in
-[`.roorules`](../../.roorules).
+**Read first:** the Application Features section of the design, the reference implementation in
+[`TransactionsFeature.cs`](../../src/Application/Features/TransactionsFeature.cs), and
+[`docs/VALIDATION-POLICY.md`](../VALIDATION-POLICY.md).
 
-- [ ] Add DTOs, validators, and exceptions in `src/Application` with the exact names and signatures
-      from the design.
-- [ ] Implement Feature methods. Use `IReadOnlyCollection<T>` for collections. Apply tenant scoping to
-      every query. No logging in this layer.
-- [ ] Add XML documentation to every class and public member.
+- [ ] Implement the DTOs, validators, exceptions, and Feature methods specified by the design.
+- [ ] Apply [`AGENTS.md`](../../AGENTS.md) and the applicable `.roorules` policies for this layer.
 - [ ] Build: `dotnet build src/Backend`
 - [ ] Write unit tests in `tests/Unit/` covering normal, boundary, and error paths for logic that does
       not require a database. Update existing unit tests affected by signature changes.
@@ -238,10 +205,6 @@ Skip this phase if the design states no data changes.
 
 **Read first:** the Application Integration Tests section of the design;
 [`tests/Integration.Application/README.md`](../../tests/Integration.Application/README.md).
-
-Generally we implement one representative happy-path test for each data contract and, only where meaningful, one
-focused failure or rollback test. Different Application branches that use the same provider contract
-should normally be covered through unit tests, not additional database tests.
 
 - [ ] Implement every test listed in the design, in `tests/Integration.Application/`, extending the
       fixture the design names. Use `FeatureTestBase` and Given/When/Then comments.
@@ -269,10 +232,10 @@ the unchanged frontend.
 
 - [ ] Implement each endpoint with the route, tenant role, request/response types, and
       `[ProducesResponseType]` attributes from the design. Keep controllers thin: delegate to the Feature.
-- [ ] Add `[LoggerMessage]` methods with explicit sequential event IDs and `[CallerMemberName]`.
+- [ ] Implement API logging according to [`docs/LOGGING-POLICY.md`](../LOGGING-POLICY.md).
 - [ ] Add middleware, filters, authorization policies, or exception-to-status mappings if the design
       lists them.
-- [ ] Add XML documentation to the controller and every action.
+- [ ] Follow the repository documentation rules for public controller and action members.
 - [ ] Preserve backward compatibility with the currently deployed frontend. Any breaking change must
       already be itemized in the design.
 - [ ] Build: `dotnet build src/Backend`
@@ -415,18 +378,9 @@ commit, and wait for the user before starting the next one.
       every scenario.
 - [ ] Present the commit message and wait for the user.
 
-**Commit per scenario:**
-
-```text
-test(functional): implement [feature] - [scenario name]
-
-Implements: "[Full scenario name from feature file]"
-- Pages: [changes]
-- Steps: [new methods]
-- Test Control: [additions, if any]
-
-Status: [X of Y scenarios complete]
-```
+**Commit per scenario:** present a drafted commit message following
+[`docs/COMMIT-CONVENTIONS.md`](../COMMIT-CONVENTIONS.md), including the scenario name and progress, then
+wait for the user.
 
 ### 9.3 Full suite
 
@@ -441,7 +395,7 @@ After the last scenario:
 
 ### 10.1 Documentation
 
-- [ ] Verify XML docs exist on every new public class and member (build with 0 documentation warnings).
+- [ ] Confirm the build reports no documentation-policy violations.
 - [ ] Update README files if a new pattern was introduced (frontend, test projects, scripts).
 - [ ] Add an ADR in [`docs/adr`](../adr/README.md) if the design introduced a significant architectural
       decision.
@@ -512,8 +466,6 @@ Fix the backend to keep the deployed frontend working; do not change the tests.
 
 Things to pore over and think about how to improve
 
-* **Watch for instruction bloat & cross-file duplication:** The workflow is ~270 lines and repeatedly points to `.roorules`, `AGENTS.md`, `TESTING-STRATEGY.md`, and per-project `README.md` files. Every rule repeated in both `IMPLEMENTATION-WORKFLOW.md` and a child doc/rule file spends context tokens on every turn and risks drift when one is updated. Keep `IMPLEMENTATION-WORKFLOW.md` focused on *sequencing, gates, and handoffs*, and let child docs/scripts own detailed rules.
-
 * **Push repetitive checks from prose into scripts/linters:** Items like checking XML doc warnings, verifying `git diff` only touches `apiclient.ts` during client regeneration, or checking scenario counts are prime candidates for small script assertions or checklists rather than relying on model diligence every time.
 
 * **Tighten "do not pre-build" guardrails in Phases 4, 8, and 9:** Agents love anticipating future scenarios, adding helper methods "just in case," or touching unrelated files when fixing a test. Reinforcing scope discipline at the *end* of a phase ("diff only what this phase's exit criterion requires; revert accidental edits") often prevents sneaky scope creep.
@@ -521,31 +473,3 @@ Things to pore over and think about how to improve
 * **Clarify "never stop containers" vs. rebuild/refresh behavior:** Ground Rule 5 says never to stop or tear down containers (refreshing is fine), while Phase 7/8/9 rely on `.\scripts\Refresh-Container.ps1`. Explicitly noting what `Refresh-Container.ps1` does (e.g., whether it recreates/restarts cleanly without `down -v` or touching unrelated containers) avoids hesitation or bad shell commands.
 
 * **Phase 10 merge & status sequencing:** Because agents typically cannot push to `main` or flip ADO states directly, keeping a crisp handoff block at the end of Phase 10—exact git commands to run, exact ADO state transitions (`Active` -> `Resolved` -> `Closed`), and which doc edits happen before vs. after CI—reduces end-of-story friction.
-
-### Instruction bloat & cross-file duplication
-
-> - Good feedback, thanks. Regarding this "**Watch for instruction bloat & cross-file duplication:** The workflow is ~270 lines and repeatedly points to `.roorules`, `AGENTS.md`, `TESTING-STRATEGY.md`, and per-project `README.md` files. Every rule repeated in both `IMPLEMENTATION-WORKFLOW.md` and a child doc/rule file spends context tokens on every turn and risks drift when one is updated. Keep `IMPLEMENTATION-WORKFLOW.md` focused on *sequencing, gates, and handoffs*, and let child docs/scripts own detailed rules."
->
-> Help me understand the kinds of changes that would address this. Are you saying DON'T repeat these lines?
-
-Yes—specifically, don't repeat **the rule itself** across multiple files. Pointing to another file is fine when the agent actually needs that file *for that phase*; repeating the operational detail in two places is what creates bloat and drift.
-
-Think of `IMPLEMENTATION-WORKFLOW.md` as a **router and gatekeeper**, not a second copy of your policies.
-
-#### Concrete Examples of What to Trim vs. Keep
-
-* **Trim duplicated policies into single-source rules:**
-* **Logging, validation, and testing standards:** Right now `IMPLEMENTATION-WORKFLOW.md` mentions "No logging in this layer," `[LoggerMessage]` with explicit sequential event IDs and `[CallerMemberName]`, `IReadOnlyCollection<T>`, tenant scoping, and ">=90% line coverage or <=10 uncovered lines" alongside pointers to `LOGGING-POLICY.md`, `VALIDATION-POLICY.md`, `TESTING-STRATEGY.md`, and `.roorules`. If those specs already define the rules, keep `IMPLEMENTATION-WORKFLOW.md` focused on *when* to run the gate/check and *where* the canonical rule lives, rather than restating the exact thresholds or attribute names.
-* **Container & test command nuances:** You already have `Run-Tests.ps1`, `Refresh-Container.ps1`, and project `README.md` files. Instead of repeating container behavior and per-project test caveats in multiple sections, state the single operational rule once (e.g., Ground Rule 5 / Phase 9.1) and keep command examples minimal.
-* **Commit format details:** `IMPLEMENTATION-WORKFLOW.md` links to `COMMIT-CONVENTIONS.md` (under 100 words) and also spells out scope rules and a multi-line Phase 9 template. Keep the phase-level commit *timing* ("present commit message and wait for user") in the workflow, and let `COMMIT-CONVENTIONS.md` own formatting/scope conventions.
-* **Keep what belongs uniquely in `IMPLEMENTATION-WORKFLOW.md`:**
-* **Phase order and skip/entry conditions:** Which phases exist, which can be skipped, and what must be true before moving on.
-* **Handoff & human-in-the-loop rules:** User-controlled commits per phase, "do what you can / report what you cannot," and waiting for approval/commits.
-* **Phase-specific "read first" triggers:** Only naming the specific doc needed *right before* a phase where that doc's rules govern the work—not front-loading every doc at once.
-
-### A Practical Way to Audit a Phase
-
-When editing a phase, ask two questions about every bullet:
-
-1. *"If this exact rule changes in a policy doc or script, will this line become stale or contradictory?"* If yes, delete the restatement and keep only the pointer/gate.
-2. *"Does the agent need this right now to decide whether the phase is done or what happens next?"* If no, move it closer to the point of execution or into the owning doc.
