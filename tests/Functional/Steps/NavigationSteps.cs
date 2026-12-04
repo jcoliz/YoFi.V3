@@ -83,6 +83,12 @@ public class NavigationSteps(ITestContext _context)
     [Given("user visited the {option} page")]
     public async Task UserVisitsPage(string option)
     {
+        if (string.Equals(option, "Financial Summary", StringComparison.Ordinal))
+        {
+            await _context.GetOrCreatePage<ReportsPage>().NavigateSummaryAsync();
+            return;
+        }
+
         var pageModel = _context.GetOrCreatePage<BasePage>();
         await pageModel.SiteHeader.Nav.SelectOptionAsync(option);
     }

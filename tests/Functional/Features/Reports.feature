@@ -275,3 +275,25 @@ Feature: Reports
       And the following transactions should be shown:
         | Payee             |
         | Uncategorized buy |
+
+  @category:story-2344
+  @category:report-summary
+  Rule: Financial Summary Report
+
+    @pri:1
+    @id:1
+    Scenario: View the annual financial summary
+      Given I have a workspace with the following transactions:
+        | Date       | Payee       | Amount   | Category          |
+        | 2025-01-15 | Employer    | 1000.00  | Income:Salary     |
+        | 2025-01-20 | Revenue     | -100.00  | Taxes:Income      |
+        | 2025-02-10 | Supermarket | -400.00  | Food:Groceries    |
+        | 2025-02-15 | Bank        | -200.00  | Savings:Emergency |
+      When user visits the "Financial Summary" page
+      And I select report year 2025
+      Then the Income summary total should be 1000.00
+      And the Taxes summary total should be -100.00
+      And the Net Income summary total should be 900.00
+      And the Expenses summary total should be -400.00
+      And the Savings summary total should be -200.00
+      And the Net Savings summary total should be 500.00

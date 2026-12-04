@@ -192,6 +192,32 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
+    /// Verifies an annual total from one financial summary section.
+    /// </summary>
+    [Then("the {Section} summary total should be {Total}")]
+    public async Task TheSummarySectionTotalShouldBe(string Section, string Total)
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        var actual = await page.GetSummarySectionTotalAsync(Section);
+        Assert.That(actual, Is.EqualTo(decimal.Parse(Total, CultureInfo.InvariantCulture)),
+            "The financial summary section total should match the seeded transactions.");
+    }
+
+    /// <summary>
+    /// Verifies the Net Income annual total.
+    /// </summary>
+    [Then("the Net Income summary total should be {Total}")]
+    public Task TheNetIncomeSummaryTotalShouldBe(string Total) =>
+        TheSummarySectionTotalShouldBe("Net Income", Total);
+
+    /// <summary>
+    /// Verifies the Net Savings annual total.
+    /// </summary>
+    [Then("the Net Savings summary total should be {Total}")]
+    public Task TheNetSavingsSummaryTotalShouldBe(string Total) =>
+        TheSummarySectionTotalShouldBe("Net Savings", Total);
+
+    /// <summary>
     /// Then the report should show {Periods} amounts
     /// </summary>
     [Then("the report should show {Periods} amounts")]

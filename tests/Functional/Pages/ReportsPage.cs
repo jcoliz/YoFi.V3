@@ -13,6 +13,7 @@ public class ReportsPage(IPage page) : BasePage(page)
     private ILocator YearSelector => Page.GetByTestId("report-year-selector");
     private ILocator ReportResult => Page.GetByTestId("report-result");
     private ILocator ReportTable => ReportResult.GetByTestId("report-table");
+    private ILocator SummaryCollection => Page.GetByTestId("report-summary");
     private ILocator SelectedReport => ReportSelector.Locator("option:checked");
     private ILocator ReportHeading => ReportResult.GetByRole(AriaRole.Heading);
     private ILocator CategoryLabels => ReportTable.GetByTestId("report-row").GetByRole(AriaRole.Rowheader);
@@ -27,6 +28,20 @@ public class ReportsPage(IPage page) : BasePage(page)
     private string CategoryMonthDrilldownSelector => "[data-test-id='report-month-drilldown']";
     private ILocator MonthHeadingDrilldowns => ReportTable.GetByTestId("report-month-heading-drilldown");
     private ILocator AnnualGrandTotalDrilldown => ReportTable.GetByTestId("report-grand-total-drilldown");
+
+    /// <summary>
+    /// Navigates directly to the annual financial summary route and waits for it to load.
+    /// </summary>
+    public async Task NavigateSummaryAsync()
+    {
+        await Page.GotoAsync("/reports");
+        await Page.GetByTestId("reports-page").WaitForAsync(new()
+            { State = WaitForSelectorState.Visible });
+        await ReportSelector.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        await YearSelector.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        await ReportResult.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        await SummaryCollection.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+    }
 
     /// <summary>
     /// Reloads the page and waits for the restored report to finish loading.
@@ -52,7 +67,16 @@ public class ReportsPage(IPage page) : BasePage(page)
     /// </summary>
     public async Task SelectYearAsync(int year)
     {
-        await ReportTable.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        var isSummary = new Uri(Page.Url).AbsolutePath == "/reports";
+        if (isSummary)
+        {
+            await YearSelector.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        }
+        else
+        {
+            await ReportTable.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        }
+
         await YearSelector.SelectOptionAsync(year.ToString(CultureInfo.InvariantCulture));
         await ExpectYearAsync(year);
     }
@@ -83,8 +107,39 @@ public class ReportsPage(IPage page) : BasePage(page)
     public async Task ExpectYearAsync(int year)
     {
         await Assertions.Expect(YearSelector).ToHaveValueAsync(year.ToString(CultureInfo.InvariantCulture));
+        if (new Uri(Page.Url).AbsolutePath == "/reports")
+        {
+            await ReportResult.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+            await SummaryCollection.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+            return;
+        }
+
         await Assertions.Expect(ReportHeading).ToHaveTextAsync(new Regex($@"\u2014\s+{year}$"));
         await Assertions.Expect(ReportTable).ToBeVisibleAsync();
+    }
+
+    /// <summary>
+    /// Reads an exact annual total from one financial summary section.
+    /// </summary>
+    public async Task<decimal> GetSummarySectionTotalAsync(string sectionName)
+    {
+        var sectionId = sectionName switch
+        {
+            "Income" => "income",
+            "Taxes" => "taxes",
+            "Net Income" => "net-income",
+            "Expenses" => "expenses",
+            "Savings" => "savings",
+            "Net Savings" => "net-savings",
+            _ => throw new ArgumentException($"Unsupported financial summary section '{sectionName}'.", nameof(sectionName))
+        };
+
+        var section = SummaryCollection.GetByTestId(sectionId);
+        await Assertions.Expect(section).ToBeVisibleAsync();
+        var total = section.GetByTestId("report-grand-total");
+        await Assertions.Expect(total).ToBeVisibleAsync();
+        var text = await total.InnerTextAsync();
+        return decimal.Parse(text, NumberStyles.Currency, CultureInfo.GetCultureInfo("en-US"));
     }
 
     /// <summary>

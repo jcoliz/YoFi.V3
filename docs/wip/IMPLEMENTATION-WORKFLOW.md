@@ -313,6 +313,7 @@ Work through the design's scenarios in the order listed in the design. For each 
 commit, and wait for the user before starting the next one.
 
 - [ ] Copy the scenario's Gherkin from the design into the appropriate file in `tests/Functional/Features/`.
+      Remove the `# NEW` annotation which is sometimes present on steps in the design, but is not intended for running code.
 - [ ] Build the test project: `dotnet build tests/Functional`. Watch the output for warnings about
       unbound steps; those are the step definitions you need.
 - [ ] Implement **only** the step definitions, page/component object members, and Test Control
