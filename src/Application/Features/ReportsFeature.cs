@@ -166,54 +166,8 @@ public class ReportsFeature(
         }
 
         var grandTotal = grandTotals.Sum();
-        var roots = new List<CategoryNode>();
-        foreach (var (category, amounts) in exactCategoryAmounts)
-        {
-            if (category.Length == 0)
-            {
-                var uncategorized = new CategoryNode("Uncategorized", "Uncategorized");
-                AddAmounts(uncategorized.DirectAmounts, amounts);
-                roots.Add(uncategorized);
-                continue;
-            }
-
-            var segments = category.Split(':');
-            var firstDisplayedSegment = definition.CategoryRoot is null ? 0 : 1;
-            if (firstDisplayedSegment == segments.Length)
-            {
-                continue;
-            }
-
-            var nodes = roots;
-            CategoryNode? node = null;
-            for (var index = firstDisplayedSegment; index < segments.Length; index++)
-            {
-                var segment = segments[index];
-                var path = string.Join(":", segments.Take(index + 1));
-                node = nodes.FirstOrDefault(candidate =>
-                    string.Equals(candidate.Name, segment, StringComparison.Ordinal));
-                if (node is null)
-                {
-                    node = new CategoryNode(segment, path);
-                    nodes.Add(node);
-                }
-
-                nodes = node.Children;
-            }
-
-            AddAmounts(node!.DirectAmounts, amounts);
-        }
-
-        foreach (var root in roots)
-        {
-            CalculateTotals(root);
-        }
-
-        var rows = new List<ReportRowDto>();
-        foreach (var root in OrderSiblings(roots, definition))
-        {
-            AppendRows(root, 1, definition, displayDepth, showMonths, grandTotal, rows);
-        }
+        var roots = BuildCategoryTree(definition, exactCategoryAmounts);
+        var rows = BuildRows(definition, displayDepth, showMonths, grandTotal, roots);
 
         return new ReportResultDto(
             definition.Id,
@@ -276,6 +230,91 @@ public class ReportsFeature(
         }
 
         return amounts;
+    }
+
+    private static List<CategoryNode> BuildCategoryTree(
+        ReportDefinition definition,
+        IReadOnlyDictionary<string, decimal[]> exactCategoryAmounts)
+    {
+        var roots = new List<CategoryNode>();
+        foreach (var (category, amounts) in exactCategoryAmounts)
+        {
+            AddCategoryAmounts(definition, roots, category, amounts);
+        }
+
+        foreach (var root in roots)
+        {
+            CalculateTotals(root);
+        }
+
+        return roots;
+    }
+
+    private static void AddCategoryAmounts(
+        ReportDefinition definition,
+        ICollection<CategoryNode> roots,
+        string category,
+        decimal[] amounts)
+    {
+        if (category.Length == 0)
+        {
+            var uncategorized = new CategoryNode("Uncategorized", "Uncategorized");
+            AddAmounts(uncategorized.DirectAmounts, amounts);
+            roots.Add(uncategorized);
+            return;
+        }
+
+        var segments = category.Split(':');
+        var firstDisplayedSegment = definition.CategoryRoot is null ? 0 : 1;
+        if (firstDisplayedSegment == segments.Length)
+        {
+            return;
+        }
+
+        var nodes = (ICollection<CategoryNode>)roots;
+        CategoryNode? node = null;
+        for (var index = firstDisplayedSegment; index < segments.Length; index++)
+        {
+            var segment = segments[index];
+            var path = string.Join(":", segments.Take(index + 1));
+            node = FindOrCreateNode(nodes, segment, path);
+            nodes = node.Children;
+        }
+
+        AddAmounts(node!.DirectAmounts, amounts);
+    }
+
+    private static CategoryNode FindOrCreateNode(
+        ICollection<CategoryNode> nodes,
+        string name,
+        string path)
+    {
+        var node = nodes.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, name, StringComparison.Ordinal));
+        if (node is not null)
+        {
+            return node;
+        }
+
+        node = new CategoryNode(name, path);
+        nodes.Add(node);
+        return node;
+    }
+
+    private static List<ReportRowDto> BuildRows(
+        ReportDefinition definition,
+        int displayDepth,
+        bool showMonths,
+        decimal grandTotal,
+        IReadOnlyCollection<CategoryNode> roots)
+    {
+        var rows = new List<ReportRowDto>();
+        foreach (var root in OrderSiblings(roots, definition))
+        {
+            AppendRows(root, 1, definition, displayDepth, showMonths, grandTotal, rows);
+        }
+
+        return rows;
     }
 
     /// <summary>
