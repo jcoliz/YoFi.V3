@@ -172,3 +172,106 @@ Feature: Reports
       Then the selected report should be "Expenses Detail"
       And the report configuration should match what I set earlier
       And the report should include the category Power
+
+  @category:story-2346
+  @category:report-drilldown
+  Rule: Users can investigate the transactions behind report values
+
+    Scenario: Investigating a subtotal row opens its annual transactions
+      Given I have a workspace with the following transactions:
+        | Date       | Payee              | Amount | Category       |
+        | 2025-02-10 | Home rent          | -900.00 | Home           |
+        | 2025-06-15 | Home utility       | -100.00 | Home:Utilities |
+        | 2025-03-01 | Restaurant visit   | -40.00  | Food:Dining    |
+      When user visits the "Reports" page
+      And I select report year 2025
+      And I select the "Expenses Detail" report
+      And I open the Home row drilldown in a new Transactions tab
+      Then the transaction filters should be:
+        | Filter    | Value      |
+        | From Date | 2025-01-01 |
+        | To Date   | 2025-12-31 |
+        | Category  | ^Home      |
+      And the following transactions should be shown:
+        | Payee        |
+        | Home rent    |
+        | Home utility |
+
+    Scenario: Investigating a monthly cell includes the category and month
+      Given I have a workspace with the following transactions:
+        | Date       | Payee           | Amount | Category       |
+        | 2025-03-10 | March utility   | -75.00 | Home:Utilities |
+        | 2025-04-10 | April utility   | -80.00 | Home:Utilities |
+        | 2025-03-20 | March groceries | -60.00 | Food:Groceries |
+      When user visits the "Reports" page
+      And I select report year 2025
+      And I select the "Expenses Detail" report
+      And I open the March amount for Utilities in a new Transactions tab
+      Then the transaction filters should be:
+        | Filter    | Value           |
+        | From Date | 2025-03-01      |
+        | To Date   | 2025-03-31      |
+        | Category  | ^Home:Utilities |
+      And the following transactions should be shown:
+        | Payee         |
+        | March utility |
+
+    Scenario: Investigating a month column uses the report category scope
+      Given I have a workspace with the following transactions:
+        | Date       | Payee             | Amount  | Category      |
+        | 2025-05-15 | May salary        | 1200.00 | Income:Salary |
+        | 2025-05-20 | May utility       | -100.00 | Home:Utilities|
+        | 2025-04-15 | April salary      | 1100.00 | Income:Salary |
+      When user visits the "Reports" page
+      And I select report year 2025
+      And I select the "Income Detail" report
+      And I open the May column total in a new Transactions tab
+      Then the transaction filters should be:
+        | Filter    | Value      |
+        | From Date | 2025-05-01 |
+        | To Date   | 2025-05-31 |
+        | Category  | ^Income    |
+      And the following transactions should be shown:
+        | Payee      |
+        | May salary |
+
+    Scenario: Expenses moniker and hierarchy filters remain visible and editable
+      Given I have a workspace with the following transactions:
+        | Date       | Payee             | Amount | Category       |
+        | 2025-01-15 | Salary            | 1000.00 | Income:Salary  |
+        | 2025-02-15 | Home payment      | -900.00 | Home           |
+        | 2025-03-15 | Home utility      | -100.00 | Home:Utilities |
+        | 2025-04-15 | Income tax prep   | -50.00  | IncomeTax      |
+      When user visits the "Reports" page
+      And I select report year 2025
+      And I select the "Expenses" report
+      And I open the annual report total in a new Transactions tab
+      And I change the Category filter from Expenses to ^Home
+      Then the transaction filters should be:
+        | Filter    | Value      |
+        | From Date | 2025-01-01 |
+        | To Date   | 2025-12-31 |
+        | Category  | ^Home      |
+      And the following transactions should be shown:
+        | Payee        |
+        | Home payment |
+        | Home utility |
+
+    Scenario: Investigating an uncategorized report row uses the uncategorized filter
+      Given I have a workspace with the following transactions:
+        | Date       | Payee             | Amount | Category       |
+        | 2025-07-15 | Uncategorized buy | -25.00 |                |
+        | 2025-07-16 | Categorized buy   | -30.00 | Home:Utilities |
+      When user visits the "Reports" page
+      And I select report year 2025
+      And I select the "Expenses" report
+      And I open the Uncategorized row drilldown in a new Transactions tab
+      Then the transaction filters should be:
+        | Filter             | Value      |
+        | From Date          | 2025-01-01 |
+        | To Date            | 2025-12-31 |
+        | Category           |            |
+        | Uncategorized Only | true       |
+      And the following transactions should be shown:
+        | Payee             |
+        | Uncategorized buy |

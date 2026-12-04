@@ -443,74 +443,124 @@ frontend test guide.
 
 ## Functional Tests
 
-The generated Step Catalog is not checked into this working tree at design time.
-Use the existing report-selection, transaction-filter, and result-count phrases
-when available; mark new interactions and assertions below with `# NEW` so the
-implementation phase can confirm exact phrasing against a freshly generated
-catalog.
+The drilldown workflows reuse the existing transaction seeding, report selection,
+filter editing, and transaction-list assertion steps. The report-specific steps
+cover opening each supported drilldown position in a new tab and transferring the
+opened Transactions page to the primary test page for subsequent assertions.
 
 ```gherkin
 Scenario: Investigating a subtotal row opens its annual transactions
-  Given I have transactions in Home and Home:Utilities during 2025 # NEW
-  And I am viewing the Expenses Detail report for 2025 # NEW
-  When I open the Home row drilldown # NEW
-  Then a new Transactions tab should be open # NEW
-  And the From Date filter should be "2025-01-01" # NEW
-  And the To Date filter should be "2025-12-31" # NEW
-  And the Category filter should be "^Home" # NEW
-  And only the matching Home and descendant transactions should be listed # NEW
+  Given I have a workspace with the following transactions:
+    | Date       | Payee            | Amount  | Category       |
+    | 2025-02-10 | Home rent        | -900.00 | Home           |
+    | 2025-06-15 | Home utility     | -100.00 | Home:Utilities |
+    | 2025-03-01 | Restaurant visit | -40.00  | Food:Dining    |
+  When user visits the "Reports" page
+  And I select report year 2025
+  And I select the "Expenses Detail" report
+  And I open the Home row drilldown in a new Transactions tab
+  Then the transaction filters should be:
+    | Filter    | Value      |
+    | From Date | 2025-01-01 |
+    | To Date   | 2025-12-31 |
+    | Category  | ^Home      |
+  And the following transactions should be shown:
+    | Payee        |
+    | Home rent    |
+    | Home utility |
 ```
 
 ```gherkin
 Scenario: Investigating a monthly cell includes the category and month
-  Given I have Home:Utilities transactions in March and April 2025 # NEW
-  And I am viewing the monthly Expenses Detail report for 2025 # NEW
-  When I open the March amount for Home:Utilities # NEW
-  Then a new Transactions tab should be open # NEW
-  And the From Date filter should be "2025-03-01" # NEW
-  And the To Date filter should be "2025-03-31" # NEW
-  And the Category filter should be "^Home:Utilities" # NEW
-  And only the March Home:Utilities transactions should be listed # NEW
+  Given I have a workspace with the following transactions:
+    | Date       | Payee           | Amount | Category       |
+    | 2025-03-10 | March utility   | -75.00 | Home:Utilities |
+    | 2025-04-10 | April utility   | -80.00 | Home:Utilities |
+    | 2025-03-20 | March groceries | -60.00 | Food:Groceries |
+  When user visits the "Reports" page
+  And I select report year 2025
+  And I select the "Expenses Detail" report
+  And I open the March amount for Utilities in a new Transactions tab
+  Then the transaction filters should be:
+    | Filter    | Value           |
+    | From Date | 2025-03-01      |
+    | To Date   | 2025-03-31      |
+    | Category  | ^Home:Utilities |
+  And the following transactions should be shown:
+    | Payee         |
+    | March utility |
 ```
 
 ```gherkin
 Scenario: Investigating a month column uses the report category scope
-  Given I have Income and expense transactions in May 2025 # NEW
-  And I am viewing the Income Detail report for 2025 # NEW
-  When I open the May column total # NEW
-  Then a new Transactions tab should be open # NEW
-  And the Category filter should be "^Income" # NEW
-  And the From Date filter should be "2025-05-01" # NEW
-  And the To Date filter should be "2025-05-31" # NEW
-  And only Income transactions should be listed # NEW
+  Given I have a workspace with the following transactions:
+    | Date       | Payee        | Amount  | Category       |
+    | 2025-05-15 | May salary   | 1200.00 | Income:Salary  |
+    | 2025-05-20 | May utility  | -100.00 | Home:Utilities |
+    | 2025-04-15 | April salary | 1100.00 | Income:Salary  |
+  When user visits the "Reports" page
+  And I select report year 2025
+  And I select the "Income Detail" report
+  And I open the May column total in a new Transactions tab
+  Then the transaction filters should be:
+    | Filter    | Value      |
+    | From Date | 2025-05-01 |
+    | To Date   | 2025-05-31 |
+    | Category  | ^Income    |
+  And the following transactions should be shown:
+    | Payee      |
+    | May salary |
 ```
 
 ```gherkin
 Scenario: Expenses moniker and hierarchy filters remain visible and editable
-  Given I have Income, Home, Home:Utilities, and IncomeTax transactions in 2025 # NEW
-  And I opened the annual total for the Expenses report # NEW
-  When I change the Category filter to "^Home" # NEW
-  And I submit the transaction filters # NEW
-  Then the Category filter should be "^Home" # NEW
-  And only Home and Home:Utilities transactions should be listed # NEW
-  And IncomeTax transactions should not be listed # NEW
+  Given I have a workspace with the following transactions:
+    | Date       | Payee           | Amount  | Category       |
+    | 2025-01-15 | Salary          | 1000.00 | Income:Salary  |
+    | 2025-02-15 | Home payment    | -900.00 | Home           |
+    | 2025-03-15 | Home utility    | -100.00 | Home:Utilities |
+    | 2025-04-15 | Income tax prep | -50.00  | IncomeTax      |
+  When user visits the "Reports" page
+  And I select report year 2025
+  And I select the "Expenses" report
+  And I open the annual report total in a new Transactions tab
+  And I change the Category filter from Expenses to ^Home
+  Then the transaction filters should be:
+    | Filter    | Value      |
+    | From Date | 2025-01-01 |
+    | To Date   | 2025-12-31 |
+    | Category  | ^Home      |
+  And the following transactions should be shown:
+    | Payee        |
+    | Home payment |
+    | Home utility |
 ```
 
 ```gherkin
 Scenario: Investigating an uncategorized report row uses the uncategorized filter
-  Given I have categorized and uncategorized transactions in 2025 # NEW
-  And I am viewing the Expenses report for 2025 # NEW
-  When I open the Uncategorized row drilldown # NEW
-  Then a new Transactions tab should be open # NEW
-  And the Uncategorized only filter should be selected # NEW
-  And the Category filter should be empty # NEW
-  And only transactions with an uncategorized split should be listed # NEW
+  Given I have a workspace with the following transactions:
+    | Date       | Payee             | Amount | Category       |
+    | 2025-07-15 | Uncategorized buy | -25.00 |                |
+    | 2025-07-16 | Categorized buy   | -30.00 | Home:Utilities |
+  When user visits the "Reports" page
+  And I select report year 2025
+  And I select the "Expenses" report
+  And I open the Uncategorized row drilldown in a new Transactions tab
+  Then the transaction filters should be:
+    | Filter             | Value      |
+    | From Date          | 2025-01-01 |
+    | To Date            | 2025-12-31 |
+    | Category           |            |
+    | Uncategorized Only | true       |
+  And the following transactions should be shown:
+    | Payee             |
+    | Uncategorized buy |
 ```
 
-All five workflows verify the URL scope through the existing visible controls;
-none inspect implementation-only state. Functional tests will seed precise
-transactions through the Test Control APIs and wait for the new tab to load and
-for report/list hydration to finish.
+All five workflows verify the URL scope through the visible filter controls and
+transaction list; none inspect implementation-only state. Functional tests seed
+precise transactions through the Test Control APIs and wait for the new tab and
+list hydration to finish.
 
 ## Open Questions
 

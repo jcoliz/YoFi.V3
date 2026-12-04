@@ -38,7 +38,7 @@ public class TransactionFilterSteps(ITestContext context) : TransactionStepsBase
         foreach (var row in table.Rows)
         {
             var filter = row.GetRequired("Filter");
-            var value = row.GetRequired("Value");
+            var value = row.GetOptional("Value") ?? string.Empty;
 
             switch (filter)
             {
@@ -104,6 +104,16 @@ public class TransactionFilterSteps(ITestContext context) : TransactionStepsBase
         await page.ClearAllAsync();
     }
 
+    /// <summary>
+    /// Changes an existing drilldown category filter after verifying its visible value.
+    /// </summary>
+    [When("I change the Category filter from {expectedValue} to {newValue}")]
+    public async Task IChangeTheCategoryFilter(string expectedValue, string newValue)
+    {
+        var page = _context.GetOrCreatePage<TransactionsPage>();
+        await page.ReplaceCategoryFilterAsync(expectedValue, newValue);
+    }
+
     #endregion
 
     #region Steps: THEN
@@ -145,6 +155,34 @@ public class TransactionFilterSteps(ITestContext context) : TransactionStepsBase
         }
 
         await page.ExpectSearchAndFiltersAsync(expectedFilters);
+    }
+
+    /// <summary>
+    /// Verifies the visible transaction filters, including the uncategorized-only checkbox.
+    /// </summary>
+    [Then("the transaction filters should be:")]
+    public async Task TheTransactionFiltersShouldBe(DataTable table)
+    {
+        var page = _context.GetOrCreatePage<TransactionsPage>();
+        await page.ExpandFiltersAsync();
+
+        var expectedFilters = new Dictionary<string, string>();
+        var uncategorizedOnly = false;
+        foreach (var row in table.Rows)
+        {
+            var filter = row.GetRequired("Filter");
+            var value = row.GetOptional("Value") ?? string.Empty;
+            if (filter == "Uncategorized Only")
+            {
+                uncategorizedOnly = bool.Parse(value);
+            }
+            else
+            {
+                expectedFilters[filter] = value;
+            }
+        }
+
+        await page.ExpectSearchAndFiltersAsync(expectedFilters, uncategorizedOnly);
     }
 
     #endregion

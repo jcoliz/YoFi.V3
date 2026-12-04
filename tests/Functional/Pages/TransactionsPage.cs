@@ -463,6 +463,16 @@ public partial class TransactionsPage(IPage page) : BasePage(page)
         ApplyTextFilterAsync(CategoryFilterInput, value);
 
     /// <summary>
+    /// Replaces the category filter after verifying its current visible value.
+    /// </summary>
+    public async Task ReplaceCategoryFilterAsync(string expectedValue, string newValue)
+    {
+        await ExpandFiltersAsync();
+        await Assertions.Expect(CategoryFilterInput).ToHaveValueAsync(expectedValue);
+        await SetCategoryFilterAsync(newValue);
+    }
+
+    /// <summary>
     /// Sets and applies the memo filter.
     /// </summary>
     public Task SetMemoFilterAsync(string value) =>
@@ -564,7 +574,9 @@ public partial class TransactionsPage(IPage page) : BasePage(page)
     /// <summary>
     /// Verifies all filter fields, expecting unspecified values to be empty.
     /// </summary>
-    public async Task ExpectSearchAndFiltersAsync(IReadOnlyDictionary<string, string> expectedFilters)
+    public async Task ExpectSearchAndFiltersAsync(
+        IReadOnlyDictionary<string, string> expectedFilters,
+        bool expectedUncategorizedOnly = false)
     {
         var inputs = new Dictionary<string, ILocator>
         {
@@ -591,7 +603,14 @@ public partial class TransactionsPage(IPage page) : BasePage(page)
             await Assertions.Expect(input).ToHaveValueAsync(value);
         }
 
-        await Assertions.Expect(UncategorizedOnlyCheckbox).Not.ToBeCheckedAsync();
+        if (expectedUncategorizedOnly)
+        {
+            await Assertions.Expect(UncategorizedOnlyCheckbox).ToBeCheckedAsync();
+        }
+        else
+        {
+            await Assertions.Expect(UncategorizedOnlyCheckbox).Not.ToBeCheckedAsync();
+        }
     }
 
     /// <summary>

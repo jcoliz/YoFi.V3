@@ -154,4 +154,68 @@ public class ReportsPage(IPage page) : BasePage(page)
     {
         await Assertions.Expect(ReportDepthSelector).ToHaveValueAsync(expectedReportDepth.ToString(CultureInfo.InvariantCulture));
     }
+
+    /// <summary>
+    /// Opens the annual drilldown for a report category in a new browser tab.
+    /// </summary>
+    public Task OpenCategoryDrilldownAsync(string category) =>
+        OpenDrilldownAsync(GetCategoryDrilldown(category));
+
+    /// <summary>
+    /// Opens the monthly drilldown for a report category in a new browser tab.
+    /// </summary>
+    public async Task OpenCategoryMonthDrilldownAsync(string category, string month)
+    {
+        var monthIndex = GetMonthIndex(month);
+        var row = GetCategoryDrilldown(category).Locator("xpath=ancestor::tr");
+        await OpenDrilldownAsync(row.GetByTestId("report-month-drilldown").Nth(monthIndex));
+    }
+
+    /// <summary>
+    /// Opens a report-wide monthly drilldown from a column heading.
+    /// </summary>
+    public Task OpenMonthDrilldownAsync(string month) =>
+        OpenDrilldownAsync(ReportTable.GetByTestId("report-month-heading-drilldown")
+            .Filter(new() { HasTextRegex = new Regex($@"^\s*{Regex.Escape(month)}\s*$") }));
+
+    /// <summary>
+    /// Opens the report-wide annual drilldown from the grand-total amount.
+    /// </summary>
+    public Task OpenAnnualTotalDrilldownAsync() =>
+        OpenDrilldownAsync(ReportTable.GetByTestId("report-grand-total-drilldown"));
+
+    private ILocator GetCategoryDrilldown(string category) =>
+        ReportTable.GetByTestId("report-row-drilldown")
+            .Filter(new() { HasTextRegex = new Regex($@"^\s*{Regex.Escape(category)}\s*$") });
+
+    private static int GetMonthIndex(string month)
+    {
+        if (!DateTime.TryParseExact(month, "MMMM", CultureInfo.InvariantCulture, DateTimeStyles.None, out var date))
+        {
+            throw new ArgumentException($"Unsupported report month '{month}'.", nameof(month));
+        }
+
+        return date.Month - 1;
+    }
+
+    private async Task OpenDrilldownAsync(ILocator drilldown)
+    {
+        await Assertions.Expect(drilldown).ToHaveCountAsync(1);
+        var drilldownPage = await Page.RunAndWaitForPopupAsync(() => drilldown.ClickAsync());
+
+        Assert.That(drilldownPage, Is.Not.SameAs(Page), "The report drilldown should open a new tab.");
+
+        var transactionsPage = new TransactionsPage(drilldownPage);
+        await transactionsPage.WaitForPageReadyAsync();
+        await transactionsPage.WaitForLoadingCompleteAsync();
+        Assert.That(new Uri(drilldownPage.Url).AbsolutePath, Is.EqualTo("/transactions"));
+
+        var drilldownUrl = drilldownPage.Url;
+        await drilldownPage.CloseAsync();
+        await Page.GotoAsync(drilldownUrl);
+
+        transactionsPage = new TransactionsPage(Page);
+        await transactionsPage.WaitForPageReadyAsync();
+        await transactionsPage.WaitForLoadingCompleteAsync();
+    }
 }

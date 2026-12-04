@@ -242,9 +242,9 @@ ado: [Link to ADO Item]
 > Identify which generated API client methods are called, and any store or localStorage keys read or written.
 >
 > Follow [`src/FrontEnd.Nuxt/.roorules`](../../src/FrontEnd.Nuxt/.roorules).
->
-> ### Test IDs
->
+
+### Test IDs
+
 > List every `data-test-id` the feature adds or relies on, in a table:
 >
 > | data-test-id | Element | Purpose |

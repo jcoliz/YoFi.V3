@@ -84,6 +84,34 @@ public class ReportSteps(ITestContext _context)
         _context.ObjectStore.Add(ObjectStoreKeys.SelectedReportDepth, value1.ToString(CultureInfo.InvariantCulture));
     }
 
+    /// <summary>
+    /// Opens an annual category drilldown and verifies that it opens on the Transactions page in a new tab.
+    /// </summary>
+    [When("I open the {Category} row drilldown in a new Transactions tab")]
+    public async Task IOpenTheCategoryRowDrilldown(string Category) =>
+        await _context.GetOrCreatePage<ReportsPage>().OpenCategoryDrilldownAsync(Category);
+
+    /// <summary>
+    /// Opens a monthly category drilldown and verifies that it opens on the Transactions page in a new tab.
+    /// </summary>
+    [When("I open the {Month} amount for {Category} in a new Transactions tab")]
+    public async Task IOpenTheMonthAmountForCategory(string Month, string Category) =>
+        await _context.GetOrCreatePage<ReportsPage>().OpenCategoryMonthDrilldownAsync(Category, Month);
+
+    /// <summary>
+    /// Opens a report-wide monthly drilldown and verifies that it opens on the Transactions page in a new tab.
+    /// </summary>
+    [When("I open the {Month} column total in a new Transactions tab")]
+    public async Task IOpenTheMonthColumnTotal(string Month) =>
+        await _context.GetOrCreatePage<ReportsPage>().OpenMonthDrilldownAsync(Month);
+
+    /// <summary>
+    /// Opens the report-wide annual drilldown and verifies that it opens on the Transactions page in a new tab.
+    /// </summary>
+    [When("I open the annual report total in a new Transactions tab")]
+    public async Task IOpenTheAnnualReportTotal() =>
+        await _context.GetOrCreatePage<ReportsPage>().OpenAnnualTotalDrilldownAsync();
+
     #endregion
 
     #region THEN
@@ -216,4 +244,5 @@ public class ReportSteps(ITestContext _context)
         var selectedReportYear = int.Parse(_context.ObjectStore.Get<string>(ObjectStoreKeys.SelectedReportYear), CultureInfo.InvariantCulture);
         await page.ExpectYearAsync(selectedReportYear);
     }
+
 }

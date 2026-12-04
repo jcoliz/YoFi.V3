@@ -310,6 +310,7 @@ The requirements we will have on filtering:
 - Testing: NUnit with Gherkin comments (Given/When/Then)
 
 ### Depth Formatting
+
 The formatting applied to a row in a report relates to it's depth versus the depth of the report overall. Imagine a 3-level report. The lowest, 3rd, level uses normal formatting. The same that we would see for the top level in a 1-level report. The top level in this report shows a "Level 3" format. Only 4 levels of formatting are shown. In the case of a five-level report, the lowest two levels would both use normal formatting.
 
 This is currently implemented very roughly in `src\FrontEnd.Nuxt\app\components\reports\Table.vue` with the following:
