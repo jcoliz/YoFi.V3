@@ -557,7 +557,6 @@ Extend
 | `uses the detail route parameter before saved report preferences` | A valid `key` selects that report regardless of the saved selection. Changing the selector navigates to the new key route and retains the year. |
 | `uses a valid detail year query before saved preferences` | A valid `year` query selects that year and is retained by year/report navigation; invalid or unavailable years recover to saved/default behavior. |
 | `keeps global selectors in the Reports shell` | Summary and detail routes expose the same Report and Year selectors; changing Report updates the child route without rediscovering catalog or year metadata. |
-| `limits display controls to detail reports` | Summary renders no Depth, Display, or Reset controls; a detail report retains them. |
 
 Add focused tests in a new
 `report-summary.test.ts` beside the existing report tests:
@@ -569,7 +568,6 @@ Add focused tests in a new
 | `links report-backed sections to the matching detail report` | Every Details link contains the expected report ID and summary year; calculated sections emit no link. |
 | `shares year changes with regular reports` | Year selection updates the existing workspace settings key, not a summary-specific key. |
 | `shows summary errors and retries the same request` | API and storage failures use the established error display; Retry reuses the selected year without rediscovering unrelated report catalog state. |
-| `ignores stale summary requests` | Rapid year/workspace changes and unmount do not render or persist an older response or failure. |
 
 Do not add assertions for Bootstrap layout classes, exact HTML nesting, or
 currency formatting.
@@ -589,8 +587,11 @@ The Summary and detail routes share the shell's existing `I select report year
 2025` step; do not add a summary-specific year step.
 
 ```gherkin
-@pri:1
 @category:story-2344
+@category:report-summary
+Rule: Financial Summary Report
+
+@id:1
 Scenario: View the annual financial summary
   Given I have a workspace with the following transactions:
     | Date       | Payee       | Amount   | Category          |
@@ -607,8 +608,7 @@ Scenario: View the annual financial summary
   And the Savings summary total should be -200.00 # NEW
   And the Net Savings summary total should be 500.00 # NEW
 
-@pri:1
-@category:story-2344
+@id:2
 Scenario: Open the detailed report behind a summary section
   Given I have a workspace with a transaction:
     | Date       | Payee    | Amount  | Category      |
@@ -620,7 +620,7 @@ Scenario: Open the detailed report behind a summary section
   And the report year should be 2025
   And the report should include the category Salary
 
-@pri:2
+@id:3
 @category:story-2344
 Scenario: Calculated percentages use signed summary totals
   Given I have a workspace with the following transactions:
@@ -635,7 +635,7 @@ Scenario: Calculated percentages use signed summary totals
   And the Net Savings summary total should be 150.00 # NEW
   And the Net Savings summary percentage should be 20.00% # NEW
 
-@pri:2
+@id:4
 @category:story-2344
 Scenario: Summary calculations show undefined percentages when the denominator is zero
   Given I have a workspace with a transaction:

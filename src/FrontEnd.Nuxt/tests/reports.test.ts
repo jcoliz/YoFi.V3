@@ -43,6 +43,72 @@ function makeReport(id = 'income', detail = false, year = 2040) {
 }
 
 describe('Reports table', () => {
+  it('renders report footer percentages from response metadata', () => {
+    const calculated = makeReport('net-income', false)
+    calculated.categoryHeader = 'Net Income'
+    calculated.totals!.percentage = 0.7833
+
+    const wrapper = mount(ReportsTable, {
+      props: {
+        report: calculated,
+        percentageLabel: '% of Income',
+        totalLabel: 'Total',
+        drilldownEnabled: false,
+      },
+    })
+
+    expect(wrapper.find('[data-test-id="report-grand-percentage-drilldown"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test-id="report-table"] tfoot').text()).toContain('78.33%')
+
+    calculated.totals!.percentage = null as unknown as number
+    const zeroDenominator = mount(ReportsTable, {
+      props: {
+        report: calculated,
+        percentageLabel: '% of Income',
+        totalLabel: 'Total',
+        drilldownEnabled: false,
+      },
+    })
+    expect(zeroDenominator.find('[data-test-id="report-table"] tfoot').text()).toContain('\u2014')
+  })
+
+  it('renders calculated tables without transaction drill-down links', () => {
+    const calculated = makeReport('net-savings', false)
+    calculated.categoryHeader = 'Net Savings'
+    calculated.totals!.percentage = 0.4678
+
+    const wrapper = mount(ReportsTable, {
+      props: {
+        report: calculated,
+        percentageLabel: '% of Net Income',
+        totalLabel: 'Total',
+        drilldownEnabled: false,
+      },
+    })
+
+    expect(wrapper.findAll('[data-test-id="report-row-drilldown"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-test-id="report-month-heading-drilldown"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-test-id="report-grand-total-drilldown"]')).toHaveLength(0)
+    expect(wrapper.find('[data-test-id="report-table"] thead').text()).toContain('Net Savings')
+    expect(wrapper.find('[data-test-id="report-table"] thead').text()).toContain('% of Net Income')
+    expect(wrapper.find('[data-test-id="report-table"] tfoot').text()).toContain('Total')
+  })
+
+  it('uses the Expenses category heading', () => {
+    const expenseDetail = makeReport('expenses-detail', true)
+    expenseDetail.categoryRoot = null as unknown as string
+    expenseDetail.categoryHeader = 'Expenses'
+
+    const detailWrapper = mount(ReportsTable, { props: { report: expenseDetail } })
+    expect(detailWrapper.find('thead th').text()).toBe('Expenses')
+
+    const summaryExpense = makeReport('expenses', false)
+    summaryExpense.categoryRoot = null as unknown as string
+    summaryExpense.categoryHeader = 'Expenses'
+    const summaryWrapper = mount(ReportsTable, { props: { report: summaryExpense } })
+    expect(summaryWrapper.find('thead th').text()).toBe('Expenses')
+  })
+
   it.each([
     ['Taxes', 'Taxes'],
     ['Transfer', 'Transfer'],

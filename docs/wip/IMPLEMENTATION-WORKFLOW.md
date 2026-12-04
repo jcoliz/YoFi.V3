@@ -282,7 +282,7 @@ Generation pattern in [`.roorules`](../../.roorules).
 - [ ] Iterate until `pnpm test:components` passes cleanly. Do this before moving onto final checks
 - [ ] Verify phase completeness by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`
 
-**Commit:** `feat([feature-slug]): implement UI` then `tests(frontend): add [feature-slug] component tests`
+**Commit:** `tests(frontend): add [feature-slug] component tests`
 
 ---
 
@@ -313,8 +313,6 @@ Work through the design's scenarios in the order listed in the design. For each 
 commit, and wait for the user before starting the next one.
 
 - [ ] Copy the scenario's Gherkin from the design into the appropriate file in `tests/Functional/Features/`.
-      Keep all `When` steps before `Then` steps. Reuse step wording from the Step Catalog
-      (`tests/Functional/bin/Debug/net10.0/YoFi.V3.Tests.Functional.StepCatalog.md`).
 - [ ] Build the test project: `dotnet build tests/Functional`. Watch the output for warnings about
       unbound steps; those are the step definitions you need.
 - [ ] Implement **only** the step definitions, page/component object members, and Test Control
