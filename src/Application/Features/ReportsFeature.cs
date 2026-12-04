@@ -301,7 +301,7 @@ public class ReportsFeature(
             id,
             name,
             null,
-            "Category",
+            name,
             year,
             1,
             false,

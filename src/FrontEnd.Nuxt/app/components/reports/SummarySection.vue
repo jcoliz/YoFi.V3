@@ -16,7 +16,6 @@ const props = defineProps<Props>()
 
 <template>
   <section :data-test-id="props.section.id">
-    <h2 class="h4 mb-3">{{ props.section.name }}</h2>
     <div class="card mb-4">
       <ReportsTable
         :report="props.section.report!"

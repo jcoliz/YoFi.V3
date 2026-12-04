@@ -421,10 +421,10 @@ public class ReportsFeatureTests
                     }),
                 Is.True);
             Assert.That(result.LeftSections[2].Report.CategoryRoot, Is.Null);
-            Assert.That(result.LeftSections[2].Report.CategoryHeader, Is.EqualTo("Category"));
+            Assert.That(result.LeftSections[2].Report.CategoryHeader, Is.EqualTo("Net Income"));
             Assert.That(result.LeftSections[2].Report.TransactionCategoryFilter, Is.Null);
             Assert.That(result.RightSections[2].Report.CategoryRoot, Is.Null);
-            Assert.That(result.RightSections[2].Report.CategoryHeader, Is.EqualTo("Category"));
+            Assert.That(result.RightSections[2].Report.CategoryHeader, Is.EqualTo("Net Savings"));
             Assert.That(result.RightSections[2].Report.TransactionCategoryFilter, Is.Null);
         }
 
