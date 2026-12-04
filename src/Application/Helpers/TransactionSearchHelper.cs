@@ -79,18 +79,35 @@ internal static partial class TransactionSearchHelper
     {
         amountSearch = default;
 
-        var index = 0;
-        char? sign = null;
-        var hasCurrencyPrefix = false;
+        ParsePrefixes(term, out var index, out var sign);
+        var number = term[index..];
+        if (!IsValidNumber(number))
+        {
+            return false;
+        }
+
+        if (!TryParseDecimal(number, sign, out var amount))
+        {
+            return false;
+        }
+
+        amountSearch = new TransactionAmountSearch(amount, sign.HasValue);
+        return true;
+    }
+
+    private static void ParsePrefixes(string term, out int index, out char? sign)
+    {
+        index = 0;
+        sign = null;
 
         if (index < term.Length && IsSign(term[index]))
         {
             sign = term[index++];
         }
 
-        if (index < term.Length && term[index] == '$')
+        var hasCurrencyPrefix = index < term.Length && term[index] == '$';
+        if (hasCurrencyPrefix)
         {
-            hasCurrencyPrefix = true;
             index++;
         }
 
@@ -98,34 +115,21 @@ internal static partial class TransactionSearchHelper
         {
             sign = term[index++];
         }
+    }
 
-        var number = term[index..];
-        if (!IsValidNumber(number))
-        {
-            return false;
-        }
-
+    private static bool TryParseDecimal(string number, char? sign, out decimal amount)
+    {
         var normalizedNumber = number.Replace(",", string.Empty, StringComparison.Ordinal);
-        if (sign == '-')
+        if (sign is '-' or '+')
         {
-            normalizedNumber = string.Concat("-", normalizedNumber);
-        }
-        else if (sign == '+')
-        {
-            normalizedNumber = string.Concat("+", normalizedNumber);
+            normalizedNumber = string.Concat(sign.Value, normalizedNumber);
         }
 
-        if (!decimal.TryParse(
-                normalizedNumber,
-                NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-                CultureInfo.InvariantCulture,
-                out var amount))
-        {
-            return false;
-        }
-
-        amountSearch = new TransactionAmountSearch(amount, sign.HasValue);
-        return true;
+        return decimal.TryParse(
+            normalizedNumber,
+            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+            CultureInfo.InvariantCulture,
+            out amount);
     }
 
     /// <summary>
