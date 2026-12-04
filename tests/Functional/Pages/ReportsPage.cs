@@ -23,6 +23,10 @@ public class ReportsPage(IPage page) : BasePage(page)
     private ILocator ReportDisplayControls => Page.GetByTestId("report-display-controls");
     private ILocator ReportPeriodSelector => ReportDisplayControls.GetByTestId("report-period-selector");
     private ILocator ReportDepthSelector => ReportDisplayControls.GetByTestId("report-depth-selector");
+    private ILocator CategoryRowDrilldowns => ReportTable.GetByTestId("report-row-drilldown");
+    private string CategoryMonthDrilldownSelector => "[data-test-id='report-month-drilldown']";
+    private ILocator MonthHeadingDrilldowns => ReportTable.GetByTestId("report-month-heading-drilldown");
+    private ILocator AnnualGrandTotalDrilldown => ReportTable.GetByTestId("report-grand-total-drilldown");
 
     /// <summary>
     /// Reloads the page and waits for the restored report to finish loading.
@@ -168,24 +172,24 @@ public class ReportsPage(IPage page) : BasePage(page)
     {
         var monthIndex = GetMonthIndex(month);
         var row = GetCategoryDrilldown(category).Locator("xpath=ancestor::tr");
-        await OpenDrilldownAsync(row.GetByTestId("report-month-drilldown").Nth(monthIndex));
+        await OpenDrilldownAsync(row.Locator(CategoryMonthDrilldownSelector).Nth(monthIndex));
     }
 
     /// <summary>
-    /// Opens a report-wide monthly drilldown from a column heading.
+    /// Opens a report-wide monthly drilldown from a column heading, in a new tab
     /// </summary>
     public Task OpenMonthDrilldownAsync(string month) =>
-        OpenDrilldownAsync(ReportTable.GetByTestId("report-month-heading-drilldown")
+        OpenDrilldownAsync(MonthHeadingDrilldowns
             .Filter(new() { HasTextRegex = new Regex($@"^\s*{Regex.Escape(month)}\s*$") }));
 
     /// <summary>
-    /// Opens the report-wide annual drilldown from the grand-total amount.
+    /// Opens the report-wide annual drilldown from the grand-total amount, in a new tab
     /// </summary>
     public Task OpenAnnualTotalDrilldownAsync() =>
-        OpenDrilldownAsync(ReportTable.GetByTestId("report-grand-total-drilldown"));
+        OpenDrilldownAsync(AnnualGrandTotalDrilldown);
 
     private ILocator GetCategoryDrilldown(string category) =>
-        ReportTable.GetByTestId("report-row-drilldown")
+        CategoryRowDrilldowns
             .Filter(new() { HasTextRegex = new Regex($@"^\s*{Regex.Escape(category)}\s*$") });
 
     private static int GetMonthIndex(string month)
