@@ -2513,7 +2513,9 @@ export class TransactionsClient {
      * @param toDate (optional) The ending date for the date range filter (inclusive). If null, no upper bound is applied.
      * @param search (optional) Optional search term to filter transactions by text or amount.
      * @param payee (optional) Optional literal substring filter for transaction payees.
-     * @param category (optional) Optional sanitized substring filter for any split category.
+     * @param category (optional) Optional split-category filter. Plain values use sanitized substring matching;
+    ^Some:Thing matches that hierarchy and descendants; Expenses selects
+    report expense categories and uncategorized splits.
      * @param memo (optional) Optional literal substring filter for transaction and split memos.
      * @param amount (optional) Optional exact transaction amount filter, preserving explicit sign semantics.
      * @param uncategorizedOnly (optional) Whether to include only transactions with an uncategorized split.
@@ -7140,6 +7142,8 @@ export class ReportResultDto implements IReportResultDto {
     rows?: ReportRowDto[];
     /** Overall and category totals for the report. */
     totals?: ReportTotalsDto;
+    /** Category token for report-wide transaction drilldown, or null when all categories are included. */
+    transactionCategoryFilter?: string | undefined;
 
     constructor(data?: IReportResultDto) {
         if (data) {
@@ -7164,6 +7168,7 @@ export class ReportResultDto implements IReportResultDto {
                     this.rows!.push(ReportRowDto.fromJS(item));
             }
             this.totals = _data["totals"] ? ReportTotalsDto.fromJS(_data["totals"]) : undefined as any;
+            this.transactionCategoryFilter = _data["transactionCategoryFilter"];
         }
     }
 
@@ -7188,6 +7193,7 @@ export class ReportResultDto implements IReportResultDto {
                 data["rows"].push(item ? item.toJSON() : undefined as any);
         }
         data["totals"] = this.totals ? this.totals.toJSON() : undefined as any;
+        data["transactionCategoryFilter"] = this.transactionCategoryFilter;
         return data;
     }
 }
@@ -7210,6 +7216,8 @@ export interface IReportResultDto {
     rows?: ReportRowDto[];
     /** Overall and category totals for the report. */
     totals?: ReportTotalsDto;
+    /** Category token for report-wide transaction drilldown, or null when all categories are included. */
+    transactionCategoryFilter?: string | undefined;
 }
 
 /** One category's annual amount and optional January-to-December amounts. */
