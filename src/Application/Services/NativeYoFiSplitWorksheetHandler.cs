@@ -110,21 +110,22 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         SplitEditDtoValidator validator,
         ImmutableArray<DataImportIssueDto>.Builder errors)
     {
-        if (!TryReadKey(worksheet, headers, row, seenKeys, out var key, errors))
-            return null;
-        if (!TryReadTransactionKey(worksheet, headers, row, out var transactionKey, errors))
-            return null;
-        if (!TryReadAmount(worksheet, headers, row, out var amount, errors))
-            return null;
-        if (!TryReadOrder(worksheet, headers, row, out var order, errors))
-            return null;
-
-        var orders = seenOrders.GetOrAdd(transactionKey);
-        if (!orders.Add(order))
+        if (!TryReadSplitFields(
+            worksheet,
+            headers,
+            row,
+            seenKeys,
+            errors,
+            out var key,
+            out var transactionKey,
+            out var amount,
+            out var order))
         {
-            errors.Add(new DataImportIssueDto(row, "Order", "duplicate_order", "Order must be unique within a transaction."));
             return null;
         }
+
+        if (!TryAddUniqueOrder(seenOrders, transactionKey, order, row, errors))
+            return null;
 
         var category = ReadCategory(worksheet, headers, row);
         var memo = ReadMemo(worksheet, headers, row);
@@ -132,13 +133,65 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         var result = validator.Validate(split);
         if (!result.IsValid)
         {
-            foreach (var failure in result.Errors)
-                errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage));
+            AddValidationErrors(errors, row, result.Errors);
             return null;
         }
 
         return new NativeSplitImportDto(key, transactionKey, amount, category,
             string.IsNullOrWhiteSpace(memo) ? null : memo, order);
+    }
+
+    private static bool TryReadSplitFields(
+        IXLWorksheet worksheet,
+        HeaderMap headers,
+        int row,
+        HashSet<Guid> seenKeys,
+        ImmutableArray<DataImportIssueDto>.Builder errors,
+        out Guid? key,
+        out Guid transactionKey,
+        out decimal amount,
+        out int order)
+    {
+        key = null;
+        transactionKey = Guid.Empty;
+        amount = 0;
+        order = 0;
+
+        if (!TryReadKey(worksheet, headers, row, seenKeys, out key, errors))
+            return false;
+        if (!TryReadTransactionKey(worksheet, headers, row, out transactionKey, errors))
+            return false;
+        if (!TryReadAmount(worksheet, headers, row, out amount, errors))
+            return false;
+        return TryReadOrder(worksheet, headers, row, out order, errors);
+    }
+
+    private static bool TryAddUniqueOrder(
+        Dictionary<Guid, HashSet<int>> seenOrders,
+        Guid transactionKey,
+        int order,
+        int row,
+        ImmutableArray<DataImportIssueDto>.Builder errors)
+    {
+        var orders = seenOrders.GetOrAdd(transactionKey);
+        if (orders.Add(order))
+            return true;
+
+        errors.Add(new DataImportIssueDto(row, "Order", "duplicate_order",
+            "Order must be unique within a transaction."));
+        return false;
+    }
+
+    private static void AddValidationErrors(
+        ImmutableArray<DataImportIssueDto>.Builder errors,
+        int row,
+        IEnumerable<FluentValidation.Results.ValidationFailure> failures)
+    {
+        foreach (var failure in failures)
+        {
+            errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value",
+                failure.ErrorMessage));
+        }
     }
 
     private static bool TryReadKey(
