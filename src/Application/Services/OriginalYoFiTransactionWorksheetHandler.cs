@@ -125,23 +125,47 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
         var dto = new TransactionEditDto(date, amount, payee.Trim(), Blank(memo), null, externalId,
             string.IsNullOrEmpty(category) ? null : category);
 
-        var validation = validator.Validate(dto);
-        if (!validation.IsValid)
-        {
-            foreach (var failure in validation.Errors)
-                errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage));
+        if (!TryValidateTransaction(dto, validator, row, errors))
             return null;
-        }
 
         var splitRows = ReadSplitRows(worksheet, headers, row, amount, category);
-        if (splitRows.Sum(splitRow => splitRow.Amount) != amount)
+        if (!TryValidateSplitTotal(splitRows, amount, row, errors))
         {
-            errors.Add(new DataImportIssueDto(row, "Split", "split_sum_mismatch",
-                "Split amounts must sum to the transaction amount."));
             return null;
         }
 
         return new OriginalTransactionImportDto(date, amount, payee.Trim(), Blank(memo), externalId, splitRows);
+    }
+
+    private static bool TryValidateTransaction(
+        TransactionEditDto dto,
+        TransactionEditDtoValidator validator,
+        int row,
+        ImmutableArray<DataImportIssueDto>.Builder errors)
+    {
+        var validation = validator.Validate(dto);
+        if (validation.IsValid)
+            return true;
+
+        foreach (var failure in validation.Errors)
+        {
+            errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage));
+        }
+        return false;
+    }
+
+    private static bool TryValidateSplitTotal(
+        IReadOnlyCollection<OriginalSplitImportDto> splitRows,
+        decimal amount,
+        int row,
+        ImmutableArray<DataImportIssueDto>.Builder errors)
+    {
+        if (splitRows.Sum(splitRow => splitRow.Amount) == amount)
+            return true;
+
+        errors.Add(new DataImportIssueDto(row, "Split", "split_sum_mismatch",
+            "Split amounts must sum to the transaction amount."));
+        return false;
     }
 
     private IReadOnlyCollection<OriginalSplitImportDto> ReadSplitRows(
