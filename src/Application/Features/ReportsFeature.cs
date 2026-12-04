@@ -140,18 +140,31 @@ public class ReportsFeature(
             ],
             netIncomeTotal);
 
-        return new ReportSummaryResultDto(
-            reportYear,
-            [
-                BuildSummarySection("income", "Income", "income-detail", false, "% Total", income),
-                BuildSummarySection("taxes", "Taxes", "taxes-detail", false, "% Total", taxes),
-                BuildSummarySection("net-income", "Net Income", null, true, "% of Income", netIncome)
-            ],
-            [
-                BuildSummarySection("expenses", "Expenses", "expenses-detail", false, "% Total", expenses),
-                BuildSummarySection("savings", "Savings", "savings-detail", false, "% Total", savings),
-                BuildSummarySection("net-savings", "Net Savings", null, true, "% of Net Income", netSavings)
-            ]);
+        var leftSections = new List<ReportSummarySectionDto>
+        {
+            BuildSummarySection("income", "Income", "income-detail", false, "% Total", income)
+        };
+        if (taxes.Rows.Count > 0)
+        {
+            leftSections.Add(
+                BuildSummarySection("taxes", "Taxes", "taxes-detail", false, "% Total", taxes));
+            leftSections.Add(
+                BuildSummarySection("net-income", "Net Income", null, true, "% of Income", netIncome));
+        }
+
+        var rightSections = new List<ReportSummarySectionDto>
+        {
+            BuildSummarySection("expenses", "Expenses", "expenses-detail", false, "% Total", expenses)
+        };
+        if (savings.Rows.Count > 0)
+        {
+            rightSections.Add(
+                BuildSummarySection("savings", "Savings", "savings-detail", false, "% Total", savings));
+        }
+        rightSections.Add(
+            BuildSummarySection("net-savings", "Net Savings", null, true, "% of Net Income", netSavings));
+
+        return new ReportSummaryResultDto(reportYear, leftSections, rightSections);
     }
 
     private ReportDefinition FindDefinition(string reportId)

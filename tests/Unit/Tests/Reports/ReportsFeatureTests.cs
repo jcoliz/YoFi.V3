@@ -478,6 +478,23 @@ public class ReportsFeatureTests
     }
 
     [Test]
+    public async Task GetSummaryAsync_OmitsAbsentTaxesAndSavingsButKeepsZeroIncomeAndExpenses()
+    {
+        var result = await _feature.GetSummaryAsync(2024);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.LeftSections.Select(section => section.Id),
+                Is.EqualTo(new[] { "income" }));
+            Assert.That(result.RightSections.Select(section => section.Id),
+                Is.EqualTo(new[] { "expenses", "net-savings" }));
+            Assert.That(result.LeftSections[0].Report.Totals.AnnualTotal, Is.Zero);
+            Assert.That(result.RightSections[0].Report.Totals.AnnualTotal, Is.Zero);
+            Assert.That(result.RightSections[1].Report.Totals.AnnualTotal, Is.Zero);
+        }
+    }
+
+    [Test]
     public async Task GetSummaryAsync_YearOmittedUsesCurrentUtcYear()
     {
         AddTransaction(2040, 1, ("Income:Salary", 80m));
