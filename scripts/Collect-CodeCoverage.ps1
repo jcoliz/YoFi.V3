@@ -139,27 +139,6 @@ function Write-RiskHotspots {
     }
 }
 
-function Run-TestsWithCoverage {
-    param(
-        [string]$TestProjectPath,
-        [string]$TestName,
-        [string]$SettingsPath
-    )
-
-    Write-Host "Running $TestName with code coverage..." -ForegroundColor Cyan
-    Push-Location $TestProjectPath
-    try {
-        Remove-Item TestResults -Recurse -Force -ErrorAction SilentlyContinue
-        dotnet test --no-build --collect:"XPlat Code Coverage" --settings:$SettingsPath
-        if ($LASTEXITCODE -ne 0) {
-            throw "$TestName execution failed with exit code $LASTEXITCODE"
-        }
-    }
-    finally {
-        Pop-Location
-    }
-}
-
 try {
     $repoRoot = Split-Path $PSScriptRoot -Parent
     $testsDir = "$repoRoot/tests"
@@ -179,30 +158,10 @@ try {
     Write-Host "Collecting unit code coverage for Application and Entities" -ForegroundColor Cyan
     Write-Host ""
 
-    Write-Host "Cleaning up previous coverage results..." -ForegroundColor Cyan
-    Remove-Item $outputDir -Recurse -Force -ErrorAction SilentlyContinue
-
-    # Clean and build the unit test project
-    Write-Host "Cleaning solution..." -ForegroundColor Cyan
-    Push-Location $repoRoot
-    try {
-        dotnet clean --nologo --verbosity quiet
-        if ($LASTEXITCODE -ne 0) {
-            throw "Clean failed with exit code $LASTEXITCODE"
-        }
-
-        Write-Host "Building solution..." -ForegroundColor Cyan
-        dotnet build $unitTestPath --nologo
-        if ($LASTEXITCODE -ne 0) {
-            throw "Build failed with exit code $LASTEXITCODE"
-        }
+    & "$PSScriptRoot/Run-Tests.ps1" -Unit -Coverage
+    if ($LASTEXITCODE -ne 0) {
+        throw "Unit test execution failed with exit code $LASTEXITCODE"
     }
-    finally {
-        Pop-Location
-    }
-
-    # Run unit tests with coverage (without rebuilding)
-    Run-TestsWithCoverage -TestProjectPath $unitTestPath -TestName "unit tests" -SettingsPath $coverletSettingsPath
 
     # Generate a report only from unit-test coverage output
     Write-Host "`nGenerating unit code coverage report..." -ForegroundColor Cyan

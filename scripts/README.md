@@ -94,6 +94,9 @@ This folder contains scripts of many different kinds. Often these would be scatt
 # Apply a filter to every selected .NET test project
 .\Run-Tests.ps1 -Unit -Integration -Filter "FullyQualifiedName~Transaction"
 
+# Run unit tests with code coverage
+.\Run-Tests.ps1 -Unit -Coverage
+
 # Run functional tests against already running containers (checks Docker first)
 .\Run-Tests.ps1 -Functional
 

@@ -44,6 +44,9 @@
     Pass a dotnet test filter expression to every selected .NET test project.
     Frontend component tests always run in full.
 
+.PARAMETER Coverage
+    Collect XPlat Code Coverage for every selected .NET test project.
+
 .PARAMETER FrontEnd
     Run frontend component tests. Requires Node and installed frontend dependencies.
 
@@ -68,6 +71,11 @@
     Runs only the Integration.Application test suite.
 
 .EXAMPLE
+    .\Run-Tests.ps1 -Unit -Coverage
+
+    Cleans and runs the unit test project with code coverage.
+
+.EXAMPLE
     .\Run-Tests.ps1 -Functional
 
     Checks Docker and runs functional tests against running containers.
@@ -82,6 +90,7 @@ param(
     [switch]$Controller,
     [switch]$Functional,
     [switch]$FrontEnd,
+    [switch]$Coverage,
     [string]$Filter
 )
 
@@ -89,7 +98,9 @@ $ErrorActionPreference = "Stop"
 
 if (-not $Unit -and -not $Integration -and -not $Application -and -not $Data -and -not $Controller -and -not $Functional -and -not $FrontEnd) {
     $Unit = $true
-    $FrontEnd = $true
+    if (-not $Coverage) {
+        $FrontEnd = $true
+    }
 }
 
 if ($Integration -or $Application -or $Data -or $Controller -or $Functional) {
@@ -127,6 +138,41 @@ try {
     }
     if ($FrontEnd) {
         $selectedSuites += @{ Name = "FrontEnd"; Path = "src\FrontEnd.Nuxt" }
+    }
+
+    function Run-TestsWithCoverage {
+        param(
+            [string]$TestProjectPath,
+            [string]$TestName,
+            [string]$SettingsPath,
+            [string]$Filter
+        )
+
+        Write-Host "Running $TestName with code coverage..." -ForegroundColor Cyan
+        Push-Location $TestProjectPath
+        try {
+            Remove-Item TestResults -Recurse -Force -ErrorAction SilentlyContinue
+            $testArgs = @(
+                'test',
+                '--collect',
+                'XPlat Code Coverage',
+                '--settings',
+                $SettingsPath
+            )
+            if (-not [string]::IsNullOrWhiteSpace($Filter)) {
+                $testArgs += @('--filter', $Filter)
+            }
+
+            & dotnet @testArgs 2>&1 | Tee-Object -Variable capturedOutput | ForEach-Object { Write-Host $_ }
+            $exitCode = $LASTEXITCODE
+            if ($exitCode -ne 0) {
+                throw "$TestName execution failed with exit code $exitCode"
+            }
+            return $capturedOutput
+        }
+        finally {
+            Pop-Location
+        }
     }
 
     # Strip ANSI escape sequences from a string for reliable regex matching.
@@ -183,6 +229,30 @@ try {
         }
     }
 
+    if ($Coverage) {
+        $coverletSettingsPath = Join-Path $repoRoot "tests\coverlet.runsettings"
+        $outputDir = Join-Path $repoRoot "bin\coverage"
+
+        if (-not (Test-Path $coverletSettingsPath)) {
+            throw "Coverlet settings file not found: $coverletSettingsPath"
+        }
+
+        Write-Host "`nCleaning coverage output..." -ForegroundColor Cyan
+        Remove-Item $outputDir -Recurse -Force -ErrorAction SilentlyContinue
+
+        foreach ($suite in $selectedSuites) {
+            if ($suite.Name -eq "FrontEnd") {
+                continue
+            }
+
+            Write-Host "`nCleaning $($suite.Name) test project and dependencies..." -ForegroundColor Cyan
+            & dotnet clean $suite.Path --nologo --verbosity quiet
+            if ($LASTEXITCODE -ne 0) {
+                throw "Cleaning $($suite.Name) test project failed with exit code $LASTEXITCODE"
+            }
+        }
+    }
+
     foreach ($suite in $selectedSuites) {
         Write-Host "`nRunning $($suite.Name) tests..." -ForegroundColor Cyan
         if ($suite.Name -eq "FrontEnd") {
@@ -192,6 +262,24 @@ try {
                 $suite.ExitCode = $LASTEXITCODE
             } finally {
                 Pop-Location
+            }
+            $suite.Stats = ConvertFrom-TestOutput -Output ($capturedOutput -join "`n")
+            continue
+        }
+
+        if ($Coverage) {
+            try {
+                $capturedOutput = Run-TestsWithCoverage `
+                    -TestProjectPath $suite.Path `
+                    -TestName "$($suite.Name) tests" `
+                    -SettingsPath $coverletSettingsPath `
+                    -Filter $Filter
+                $suite.ExitCode = 0
+            }
+            catch {
+                Write-Host "ERROR $_" -ForegroundColor Red
+                $suite.ExitCode = 1
+                $capturedOutput = @()
             }
             $suite.Stats = ConvertFrom-TestOutput -Output ($capturedOutput -join "`n")
             continue
