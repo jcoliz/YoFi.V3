@@ -237,6 +237,29 @@ None. The additional response property is optional, the transaction endpoint
 signature is unchanged, and ordinary category substring filters retain their
 current behavior. Older frontends ignore `TransactionCategoryFilter`.
 
+## Controller Integration tests
+
+Extend the existing fixtures below. These tests prove HTTP binding, JSON response
+shape, validation mapping, authorization, and tenant boundaries; provider-specific
+matching remains covered by the Application integration tests.
+
+| Test | Summary XMLdoc | Endpoint and contract |
+| --- | --- | --- |
+| `GetReport_AsViewer_ReturnsTransactionCategoryFilterContract` | “Verifies that every built-in report returns the transaction category token used for report-wide drilldown.” | `GET /api/tenant/{tenantKey:guid}/reports/{reportId}?year=2034`. Parameterize all eleven report IDs with expected `transactionCategoryFilter`: `^Income`, `^Taxes`, `^Savings`, `^Transfer`, `Expenses`, or JSON `null`. Authenticate as a Viewer with access to a seeded tenant. Expect 200 `application/json` and a `ReportResultDto` containing the exact token, including the property with a null value for All reports. Extend [`ReportsControllerTests.cs`](../../../tests/Integration.Controller/ReportsControllerTests.cs); existing unauthenticated, forbidden-role, unknown-report, and invalid-year tests already cover the same endpoint and need no duplication. |
+| `GetTransactions_HierarchicalCategoryQuery_BindsEncodedTokenAndReturnsMatchingTransactions` | “Binds a report-generated hierarchy token and returns only exact or descendant split categories.” | `GET /api/tenant/{tenantKey:guid}/transactions?fromDate=2025-03-01&toDate=2025-03-31&category=%5ESome%3AThing`. Authenticate as a Viewer. Seed an exact `Some:Thing` transaction, a `Some:Thing:Else` descendant, `Some:Things`, an embedded path, and matching categories outside March. Expect 200 and `PaginatedResultDto<TransactionResultDto>` containing only the two exact/descendant March transactions, with `metadata.totalCount` equal to 2. Extend [`TransactionSearchControllerTests.cs`](../../../tests/Integration.Controller/TransactionSearchControllerTests.cs). |
+| `GetTransactions_ExpensesCategoryQuery_BindsReportMoniker` | “Binds the reserved Expenses moniker and returns the report's expense transaction scope.” | `GET /api/tenant/{tenantKey:guid}/transactions?category=Expenses`. Authenticate as a Viewer. Seed `Home`, uncategorized, `IncomeTax`, `Income`, `Taxes`, `Savings`, and `Transfer` splits in the requested tenant. Expect 200 and only the `Home`, uncategorized, and `IncomeTax` transactions, with `metadata.totalCount` equal to 3. Extend [`TransactionSearchControllerTests.cs`](../../../tests/Integration.Controller/TransactionSearchControllerTests.cs). |
+| `GetTransactions_EmptyHierarchyCategory_Returns400ProblemDetails` | “Rejects a hierarchy marker without a usable category path as structured validation failure.” | `GET /api/tenant/{tenantKey:guid}/transactions?category=%5E` as a Viewer. Expect 400 `application/problem+json`, `ProblemDetails.status` 400, and a validation error keyed by `category` with message “A category hierarchy filter requires a category.” Extend [`TransactionSearchControllerTests.cs`](../../../tests/Integration.Controller/TransactionSearchControllerTests.cs). |
+| `GetTransactions_HierarchyFilterWithAccessToBothTenants_ReturnsOnlyRequestedTenantData` | “Keeps hierarchy-filtered transactions isolated to the tenant named by the route.” | `GET /api/tenant/{tenantKey:guid}/transactions?category=%5EHome`. Use a multi-tenant client whose user is a Viewer of two tenants, with a matching `Home:Utilities` transaction in each. Expect 200 and only the transaction from the route tenant. Extend [`TransactionSearchControllerTests.cs`](../../../tests/Integration.Controller/TransactionSearchControllerTests.cs). |
+
+No new authorization test is required solely for the additional report JSON
+property: `GetReport_WithoutAuthentication_ReturnsUnauthorized` and
+`GetReport_WithoutTenantAccess_ReturnsForbidden` in `ReportsControllerTests`
+already exercise the unchanged route authorization. Likewise,
+`GetTransactions_SearchWithoutAuthentication_Returns401WithProblemDetails` and
+`GetTransactions_SearchWithoutTenantAccess_Returns403WithProblemDetails` already
+prove the transaction action's Viewer gate. The new hierarchy-specific isolation
+test above verifies that the new query branch cannot broaden the current tenant.
+
 ## Front End
 
 ### Report drilldown URL utility
@@ -501,6 +524,7 @@ None. All Story 2346 decisions required by the PRD are resolved above.
 - [x] No new exception or status mapping is introduced.
 - [x] No schema, index, constraint, conversion, or new data-provider capability is introduced.
 - [x] Application integration tests cover provider-specific hierarchy and Expenses translation contracts.
+- [x] Controller integration tests cover the changed HTTP response, encoded query binding, validation, and tenant isolation.
 - [x] Frontend component behavior, URL logic, and end-to-end workflows are identified.
 - [x] All filter handling remains tenant-scoped and server-validated.
 - [x] No level-of-effort estimates are included.
