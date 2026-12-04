@@ -514,3 +514,31 @@ Things to pore over and think about how to improve
 * **Clarify "never stop containers" vs. rebuild/refresh behavior:** Ground Rule 5 says never to stop or tear down containers (refreshing is fine), while Phase 7/8/9 rely on `.\scripts\Refresh-Container.ps1`. Explicitly noting what `Refresh-Container.ps1` does (e.g., whether it recreates/restarts cleanly without `down -v` or touching unrelated containers) avoids hesitation or bad shell commands.
 
 * **Phase 10 merge & status sequencing:** Because agents typically cannot push to `main` or flip ADO states directly, keeping a crisp handoff block at the end of Phase 10—exact git commands to run, exact ADO state transitions (`Active` -> `Resolved` -> `Closed`), and which doc edits happen before vs. after CI—reduces end-of-story friction.
+
+### Instruction bloat & cross-file duplication
+
+> - Good feedback, thanks. Regarding this "**Watch for instruction bloat & cross-file duplication:** The workflow is ~270 lines and repeatedly points to `.roorules`, `AGENTS.md`, `TESTING-STRATEGY.md`, and per-project `README.md` files. Every rule repeated in both `IMPLEMENTATION-WORKFLOW.md` and a child doc/rule file spends context tokens on every turn and risks drift when one is updated. Keep `IMPLEMENTATION-WORKFLOW.md` focused on *sequencing, gates, and handoffs*, and let child docs/scripts own detailed rules."
+>
+> Help me understand the kinds of changes that would address this. Are you saying DON'T repeat these lines?
+
+Yes—specifically, don't repeat **the rule itself** across multiple files. Pointing to another file is fine when the agent actually needs that file *for that phase*; repeating the operational detail in two places is what creates bloat and drift.
+
+Think of `IMPLEMENTATION-WORKFLOW.md` as a **router and gatekeeper**, not a second copy of your policies.
+
+#### Concrete Examples of What to Trim vs. Keep
+
+* **Trim duplicated policies into single-source rules:**
+* **Logging, validation, and testing standards:** Right now `IMPLEMENTATION-WORKFLOW.md` mentions "No logging in this layer," `[LoggerMessage]` with explicit sequential event IDs and `[CallerMemberName]`, `IReadOnlyCollection<T>`, tenant scoping, and ">=90% line coverage or <=10 uncovered lines" alongside pointers to `LOGGING-POLICY.md`, `VALIDATION-POLICY.md`, `TESTING-STRATEGY.md`, and `.roorules`. If those specs already define the rules, keep `IMPLEMENTATION-WORKFLOW.md` focused on *when* to run the gate/check and *where* the canonical rule lives, rather than restating the exact thresholds or attribute names.
+* **Container & test command nuances:** You already have `Run-Tests.ps1`, `Refresh-Container.ps1`, and project `README.md` files. Instead of repeating container behavior and per-project test caveats in multiple sections, state the single operational rule once (e.g., Ground Rule 5 / Phase 9.1) and keep command examples minimal.
+* **Commit format details:** `IMPLEMENTATION-WORKFLOW.md` links to `COMMIT-CONVENTIONS.md` (under 100 words) and also spells out scope rules and a multi-line Phase 9 template. Keep the phase-level commit *timing* ("present commit message and wait for user") in the workflow, and let `COMMIT-CONVENTIONS.md` own formatting/scope conventions.
+* **Keep what belongs uniquely in `IMPLEMENTATION-WORKFLOW.md`:**
+* **Phase order and skip/entry conditions:** Which phases exist, which can be skipped, and what must be true before moving on.
+* **Handoff & human-in-the-loop rules:** User-controlled commits per phase, "do what you can / report what you cannot," and waiting for approval/commits.
+* **Phase-specific "read first" triggers:** Only naming the specific doc needed *right before* a phase where that doc's rules govern the work—not front-loading every doc at once.
+
+### A Practical Way to Audit a Phase
+
+When editing a phase, ask two questions about every bullet:
+
+1. *"If this exact rule changes in a policy doc or script, will this line become stale or contradictory?"* If yes, delete the restatement and keep only the pointer/gate.
+2. *"Does the agent need this right now to decide whether the phase is done or what happens next?"* If no, move it closer to the point of execution or into the owning doc.
