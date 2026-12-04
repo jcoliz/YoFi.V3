@@ -169,6 +169,56 @@ describe('Reports table', () => {
     expect(report.rows![0]!.categoryPath).toBe(path)
   })
 
+  it('renders target-blank links for row, monthly, and total scopes', () => {
+    const report = makeReport('expenses-detail', true, 2025)
+    report.transactionCategoryFilter = 'Expenses'
+    const wrapper = mount(ReportsTable, { props: { report } })
+
+    const rowLink = wrapper.find('[data-test-id="report-row-drilldown"]')
+    const monthLink = wrapper.find('[data-test-id="report-month-drilldown"]')
+    const monthHeadingLink = wrapper.find('[data-test-id="report-month-heading-drilldown"]')
+
+    expect(rowLink.attributes('target')).toBe('_blank')
+    expect(rowLink.attributes('rel')).toBe('noopener')
+    expect(rowLink.attributes('href')).toContain('/transactions?')
+    expect(monthLink.attributes('href')).toContain('fromDate=2025-01-01')
+    expect(monthHeadingLink.attributes('href')).toContain('category=Expenses')
+  })
+
+  it('keeps zero-valued amounts drillable', () => {
+    const report = makeReport('expenses-detail', true)
+    report.rows![0]!.annualTotal = 0
+    report.rows![0]!.monthlyAmounts = Array(12).fill(0)
+    report.rows![0]!.percentage = 0
+    const wrapper = mount(ReportsTable, { props: { report } })
+
+    expect(wrapper.find('[data-test-id="report-row-total-drilldown"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test-id="report-row-percentage-drilldown"]').exists()).toBe(true)
+    expect(wrapper.find('[data-test-id="report-month-drilldown"]').exists()).toBe(true)
+  })
+
+  it('leaves null report values as non-links', () => {
+    const report = makeReport('expenses-detail', true)
+    for (const row of report.rows ?? []) {
+      row.percentage = null as unknown as number
+    }
+    report.rows![0]!.monthlyAmounts![0] = undefined as unknown as number
+    const wrapper = mount(ReportsTable, { props: { report } })
+
+    const firstRow = wrapper.findAll('[data-test-id="report-row"]')[0]
+    expect(firstRow!.find('[data-test-id="report-row-percentage-drilldown"]').exists()).toBe(false)
+    expect(wrapper.findAll('[data-test-id="report-month-drilldown"]')).toHaveLength(23)
+  })
+
+  it('does not render drill links in the no-data state', () => {
+    const report = makeReport('empty', false)
+    report.rows = []
+    const wrapper = mount(ReportsTable, { props: { report } })
+
+    expect(wrapper.findAll('[data-test-id="report-row-drilldown"]')).toHaveLength(0)
+    expect(wrapper.findAll('[data-test-id="report-month-drilldown"]')).toHaveLength(0)
+  })
+
   it('uses explicit footer totals instead of adding overlapping parent and child rows', () => {
     const wrapper = mount(ReportsTable, { props: { report: makeReport('expenses-detail', true) } })
     const footer = wrapper.find('tfoot')

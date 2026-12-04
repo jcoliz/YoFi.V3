@@ -341,23 +341,30 @@ Run all remaining commands in this phase from `src/FrontEnd.Nuxt/`.
       from user action. Follow the frontend contract (naming, uniqueness, page-root-id, readiness).
 - [ ] Handle loading, empty, success, and each error status the design lists.
 - [ ] Add JSDoc to new or changed files.
+- [ ] Ensure existing tests pass by running `pnpm test:components`.
 
-### 8.3 Component tests
-
-- [ ] Implement every test listed in the design's Component Tests section in `src/FrontEnd.Nuxt/tests/`.
-      Test behavior contracts, not markup.
-
-### 8.4 Checks
+### 8.3 Implementation Checks
 
 - [ ] `pnpm run format`
 - [ ] `pnpm run lint`
 - [ ] `pnpm typecheck`
-- [ ] `pnpm test:components`
-- [ ] From the repository root, rebuild and start the containers: `.\scripts\Refresh-Container.ps1`.
+
+### 8.4 Component tests
+
+- [ ] Implement only the tests listed in the design's Component Tests section in `src/FrontEnd.Nuxt/tests/`.
+      Test behavior contracts, not markup.
+- [ ] Iterate until `pnpm test:components` passes cleanly. Do this before moving onto final checks
+
+### 8.5 Component Test Checks
+
+- [ ] `pnpm run format`
+- [ ] `pnpm run lint`
+- [ ] `pnpm typecheck`
+- [ ] Once all the above pass, rebuild and start the containers by running `.\scripts\Refresh-Container.ps1`.
       The container build runs `pnpm generate`; it must complete without errors. This also leaves the
       containers ready for Phase 9.
 
-**Commits:** `feat([feature-slug]): implement UI` then `test(frontend): add [feature] component tests`
+**Commits:** `feat([feature-slug]): implement UI` then `tests(frontend): add [feature-slug] component tests`
 
 ---
 

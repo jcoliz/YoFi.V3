@@ -24,6 +24,13 @@ import { useToastStore } from '~/stores/toast'
 
 enableAutoUnmount(afterEach)
 vi.stubGlobal('definePageMeta', vi.fn())
+vi.stubGlobal('useRoute', () => ({
+  query: {},
+  path: '/transactions',
+}))
+vi.stubGlobal('useRouter', () => ({
+  replace: vi.fn().mockResolvedValue(undefined),
+}))
 vi.stubGlobal('storeToRefs', storeToRefs)
 vi.stubGlobal('useAuthenticationGuard', () => ({
   requireAuthenticatedUser: (action: () => Promise<void>) => onMounted(action),
