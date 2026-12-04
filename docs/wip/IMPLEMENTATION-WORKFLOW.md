@@ -63,32 +63,6 @@ their project READMEs and scripts, not repeated in this workflow.
 
 ---
 
-## Reference Implementations
-
-Use these as the pattern for new code. Open and read them; do not rely on memory.
-
-**Backend:**
-
-- Transaction CRUD: [`TransactionsController.cs`](../../src/Controllers/TransactionsController.cs), [`TransactionsFeature.cs`](../../src/Application/Features/TransactionsFeature.cs)
-- Tenancy: [`BaseTenantModel.cs`](../../src/Entities/Models/BaseTenantModel.cs)
-- Logging: [`docs/LOGGING-POLICY.md`](../LOGGING-POLICY.md)
-- Validation: [`docs/VALIDATION-POLICY.md`](../VALIDATION-POLICY.md)
-
-**Testing:**
-
-- Application Integration: [`TransactionsFeatureTests.cs`](../../tests/Integration.Application/TransactionsFeatureTests.cs) and [`tests/Integration.Application/README.md`](../../tests/Integration.Application/README.md)
-- Data Integration: [`TransactionTests.cs`](../../tests/Integration.Data/TransactionTests.cs) and [`tests/Integration.Data/README.md`](../../tests/Integration.Data/README.md)
-- Controller Integration: [`TransactionsControllerTests.cs`](../../tests/Integration.Controller/TransactionsControllerTests.cs)
-- Frontend Component: [`src/FrontEnd.Nuxt/tests/README.md`](../../src/FrontEnd.Nuxt/tests/README.md)
-- Functional: [`tests/Functional/README.md`](../../tests/Functional/README.md)
-
-**Frontend:**
-
-- Pages: [`transactions.vue`](../../src/FrontEnd.Nuxt/app/pages/transactions.vue)
-- Rules: [`src/FrontEnd.Nuxt/.roorules`](../../src/FrontEnd.Nuxt/.roorules)
-
----
-
 ## Phase 1: Planning
 
 **Read first:** [`docs/ARCHITECTURE.md`](../ARCHITECTURE.md), the ADRs in [`docs/adr`](../adr/README.md),
@@ -140,7 +114,8 @@ Use these as the pattern for new code. Open and read them; do not rely on memory
 ## Phase 2: Entities
 
 **Read first:** the Entities section of the design and the neighboring entity patterns in
-[`src/Entities/`](../../src/Entities/).
+[`BaseTenantModel.cs`](../../src/Entities/Models/BaseTenantModel.cs) or
+[`BaseModel.cs`](../../src/Entities/Models/BaseModel.cs).
 
 - [ ] Implement entity changes in `src/Entities` exactly as specified in the design.
 - [ ] Follow the repository rules for public documentation and validation.
@@ -156,7 +131,8 @@ Skip this phase if the design states no entity changes.
 ## Phase 3: Data & Migrations
 
 **Read first:** the Data and Data Integration Tests sections of the design;
-[`tests/Integration.Data/README.md`](../../tests/Integration.Data/README.md).
+[`tests/Integration.Data/README.md`](../../tests/Integration.Data/README.md). For data integration tests,
+use [`TransactionTests.cs`](../../tests/Integration.Data/TransactionTests.cs) as an example.
 
 ### 3.1 Configuration and migration
 
@@ -204,7 +180,9 @@ Skip this phase if the design states no data changes.
 ## Phase 5: Application Integration Tests
 
 **Read first:** the Application Integration Tests section of the design;
-[`tests/Integration.Application/README.md`](../../tests/Integration.Application/README.md).
+[`tests/Integration.Application/README.md`](../../tests/Integration.Application/README.md), and
+[`TransactionsFeatureTests.cs`](../../tests/Integration.Application/TransactionsFeatureTests.cs) as an
+example.
 
 - [ ] Implement every test listed in the design, in `tests/Integration.Application/`, extending the
       fixture the design names. Use `FeatureTestBase` and Given/When/Then comments.
@@ -243,7 +221,9 @@ the unchanged frontend.
 ### 6.2 Controller integration tests
 
 - [ ] Add tests in `tests/Integration.Controller/` for the tests identified in the design. Typically, success, 400 validation,
-      404 not-in-tenant, unauthorized, forbidden role, and tenant isolation. Use Given/When/Then comments for clarity.
+      404 not-in-tenant, unauthorized, forbidden role, and tenant isolation. Use
+      [`TransactionsControllerTests.cs`](../../tests/Integration.Controller/TransactionsControllerTests.cs)
+      as an example and use Given/When/Then comments for clarity.
 - [ ] Run: `.\scripts\Run-Tests.ps1 -Controller -Filter "FullyQualifiedName~<Fixture>"`
 - [ ] Iterate until all pass.
 
@@ -285,6 +265,7 @@ Run from the repository root.
 ## Phase 8B: Front End
 
 **Read first:** the Front End and Component Tests sections of the design;
+[`transactions.vue`](../../src/FrontEnd.Nuxt/app/pages/transactions.vue) as a page example;
 [`src/FrontEnd.Nuxt/.roorules`](../../src/FrontEnd.Nuxt/.roorules);
 [`tests/Functional/docs/frontend-contract.md`](../../tests/Functional/docs/frontend-contract.md);
 [`src/FrontEnd.Nuxt/tests/README.md`](../../src/FrontEnd.Nuxt/tests/README.md); the API Client
