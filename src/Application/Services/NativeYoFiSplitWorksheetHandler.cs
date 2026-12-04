@@ -222,26 +222,65 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
             return;
 
         var headers = ReadHeaders(transactionsWorksheet);
-        if (!headers.Columns.TryGetValue("Key", out var keyColumn)
-            || !headers.Columns.TryGetValue("Amount", out var amountColumn)
-            || !headers.Columns.TryGetValue("Category", out var categoryColumn))
+        if (!TryGetSplitTotalColumns(headers, out var keyColumn, out var amountColumn, out var categoryColumn))
             return;
 
         var lastRow = transactionsWorksheet.LastRowUsed()?.RowNumber() ?? 1;
         for (var row = 2; row <= lastRow; row++)
         {
-            if (!Guid.TryParse(transactionsWorksheet.Cell(row, keyColumn).GetString().Trim(), out var transactionKey)
-                || !transactionsWorksheet.Cell(row, amountColumn).TryGetValue(out decimal transactionAmount))
-                continue;
+            ValidateSplitTotalRow(
+                transactionsWorksheet,
+                splits,
+                row,
+                keyColumn,
+                amountColumn,
+                categoryColumn,
+                errors);
+        }
+    }
 
-            var category = transactionsWorksheet.Cell(row, categoryColumn).GetString().Trim();
-            if (!string.Equals(category, "SPLIT", StringComparison.OrdinalIgnoreCase))
-                continue;
+    private static bool TryGetSplitTotalColumns(
+        HeaderMap headers,
+        out int keyColumn,
+        out int amountColumn,
+        out int categoryColumn)
+    {
+        keyColumn = 0;
+        amountColumn = 0;
+        categoryColumn = 0;
+        return headers.Columns.TryGetValue("Key", out keyColumn)
+            && headers.Columns.TryGetValue("Amount", out amountColumn)
+            && headers.Columns.TryGetValue("Category", out categoryColumn);
+    }
 
-            var splitTotal = splits.Where(split => split.TransactionKey == transactionKey).Sum(split => split.Amount);
-            if (splitTotal != transactionAmount)
-                errors.Add(new DataImportIssueDto(row, "Amount", "split_sum_mismatch",
-                    "Split amounts must sum to the transaction amount."));
+    private static void ValidateSplitTotalRow(
+        IXLWorksheet worksheet,
+        IReadOnlyCollection<NativeSplitImportDto> splits,
+        int row,
+        int keyColumn,
+        int amountColumn,
+        int categoryColumn,
+        ImmutableArray<DataImportIssueDto>.Builder errors)
+    {
+        if (!Guid.TryParse(worksheet.Cell(row, keyColumn).GetString().Trim(), out var transactionKey)
+            || !worksheet.Cell(row, amountColumn).TryGetValue(out decimal transactionAmount))
+        {
+            return;
+        }
+
+        var category = worksheet.Cell(row, categoryColumn).GetString().Trim();
+        if (!string.Equals(category, "SPLIT", StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        var splitTotal = splits
+            .Where(split => split.TransactionKey == transactionKey)
+            .Sum(split => split.Amount);
+        if (splitTotal != transactionAmount)
+        {
+            errors.Add(new DataImportIssueDto(row, "Amount", "split_sum_mismatch",
+                "Split amounts must sum to the transaction amount."));
         }
     }
 
