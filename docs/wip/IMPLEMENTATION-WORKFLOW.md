@@ -498,3 +498,19 @@ handler configuration, ensure tenant context is set in test setup.
 
 **Functional tests fail after backend-only changes (Phase 7):** this is the compatibility check working.
 Fix the backend to keep the deployed frontend working; do not change the tests.
+
+---
+
+## Review comments
+
+Things to pore over and think about how to improve
+
+* **Watch for instruction bloat & cross-file duplication:** The workflow is ~270 lines and repeatedly points to `.roorules`, `AGENTS.md`, `TESTING-STRATEGY.md`, and per-project `README.md` files. Every rule repeated in both `IMPLEMENTATION-WORKFLOW.md` and a child doc/rule file spends context tokens on every turn and risks drift when one is updated. Keep `IMPLEMENTATION-WORKFLOW.md` focused on *sequencing, gates, and handoffs*, and let child docs/scripts own detailed rules.
+
+* **Push repetitive checks from prose into scripts/linters:** Items like checking XML doc warnings, verifying `git diff` only touches `apiclient.ts` during client regeneration, or checking scenario counts are prime candidates for small script assertions or checklists rather than relying on model diligence every time.
+
+* **Tighten "do not pre-build" guardrails in Phases 4, 8, and 9:** Agents love anticipating future scenarios, adding helper methods "just in case," or touching unrelated files when fixing a test. Reinforcing scope discipline at the *end* of a phase ("diff only what this phase's exit criterion requires; revert accidental edits") often prevents sneaky scope creep.
+
+* **Clarify "never stop containers" vs. rebuild/refresh behavior:** Ground Rule 5 says never to stop or tear down containers (refreshing is fine), while Phase 7/8/9 rely on `.\scripts\Refresh-Container.ps1`. Explicitly noting what `Refresh-Container.ps1` does (e.g., whether it recreates/restarts cleanly without `down -v` or touching unrelated containers) avoids hesitation or bad shell commands.
+
+* **Phase 10 merge & status sequencing:** Because agents typically cannot push to `main` or flip ADO states directly, keeping a crisp handoff block at the end of Phase 10—exact git commands to run, exact ADO state transitions (`Active` -> `Resolved` -> `Closed`), and which doc edits happen before vs. after CI—reduces end-of-story friction.
