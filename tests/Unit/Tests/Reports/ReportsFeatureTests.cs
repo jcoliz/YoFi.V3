@@ -1,5 +1,6 @@
 using DotNetNuxt.Abstractions;
 using Moq;
+using YoFi.V3.Application.Dto;
 using YoFi.V3.Application.Features;
 using YoFi.V3.Entities.Models;
 using YoFi.V3.Tests.Unit.TestHelpers;
@@ -151,6 +152,38 @@ public class ReportsFeatureTests
             var result = await _feature.GetReportAsync(definition.Id, 2024);
 
             Assert.That(result.CategoryRoot, Is.EqualTo(expectedRoot), definition.Id);
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_ReturnsConfiguredCategoryColumnHeaderAndTotalPercentage()
+    {
+        var expectedHeaders = new Dictionary<string, string>
+        {
+            ["expenses"] = "Expenses",
+            ["expenses-detail"] = "Expenses",
+            ["income"] = "Income",
+            ["income-detail"] = "Income",
+            ["taxes"] = "Taxes",
+            ["taxes-detail"] = "Taxes",
+            ["savings"] = "Savings",
+            ["savings-detail"] = "Savings",
+            ["transfers"] = "Transfer",
+            ["all"] = "Category",
+            ["all-detail"] = "Category"
+        };
+
+        AddTransaction(2024, 1, ("Income:Salary", 100m));
+
+        foreach (var definition in _feature.GetAvailableReports())
+        {
+            var result = await _feature.GetReportAsync(definition.Id, 2024);
+
+            Assert.That(result.CategoryHeader, Is.EqualTo(expectedHeaders[definition.Id]), definition.Id);
+            Assert.That(
+                result.Totals.Percentage,
+                Is.EqualTo(result.Totals.AnnualTotal == 0 ? null : 1m),
+                definition.Id);
         }
     }
 
@@ -331,9 +364,143 @@ public class ReportsFeatureTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(result.Totals.AnnualTotal, Is.Zero);
+            Assert.That(result.Totals.Percentage, Is.Null);
             Assert.That(result.Rows.Select(row => row.AnnualTotal), Is.EqualTo(new[] { 10m, -10m }));
             Assert.That(result.Rows.Select(row => row.Percentage), Is.All.Null);
         }
+    }
+
+    [Test]
+    public async Task GetSummaryAsync_BuildsSignedSectionsInRequiredOrder()
+    {
+        AddTransaction(2024, 1,
+            ("Income:Salary", 1000m),
+            ("Taxes:Federal", -250m),
+            ("Food:Groceries", -600m),
+            ("Savings:Emergency", -100m));
+        AddTransaction(2024, 12, ("Income:Bonus", 200m));
+
+        var result = await _feature.GetSummaryAsync(2024);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Year, Is.EqualTo(2024));
+            Assert.That(result.LeftSections.Select(section => section.Id),
+                Is.EqualTo(new[] { "income", "taxes", "net-income" }));
+            Assert.That(result.RightSections.Select(section => section.Id),
+                Is.EqualTo(new[] { "expenses", "savings", "net-savings" }));
+            Assert.That(result.LeftSections.Select(section => section.DetailReportId),
+                Is.EqualTo(new[] { "income-detail", "taxes-detail", null }));
+            Assert.That(result.RightSections.Select(section => section.DetailReportId),
+                Is.EqualTo(new[] { "expenses-detail", "savings-detail", null }));
+            Assert.That(result.LeftSections.Select(section => section.IsCalculated),
+                Is.EqualTo(new[] { false, false, true }));
+            Assert.That(result.RightSections.Select(section => section.IsCalculated),
+                Is.EqualTo(new[] { false, false, true }));
+            Assert.That(result.LeftSections.Select(section => section.PercentageLabel),
+                Is.EqualTo(new[] { "% Total", "% Total", "% of Income" }));
+            Assert.That(result.RightSections.Select(section => section.PercentageLabel),
+                Is.EqualTo(new[] { "% Total", "% Total", "% of Net Income" }));
+            Assert.That(result.LeftSections.Select(section => section.Report.Totals.AnnualTotal),
+                Is.EqualTo(new[] { 1200m, -250m, 950m }));
+            Assert.That(result.RightSections.Select(section => section.Report.Totals.AnnualTotal),
+                Is.EqualTo(new[] { -600m, -100m, 350m }));
+            Assert.That(result.LeftSections[2].Report.Rows.Select(row => row.Percentage),
+                Is.EqualTo(new[] { 1m, -250m / 1200m }));
+            Assert.That(result.LeftSections[2].Report.Totals.Percentage, Is.EqualTo(950m / 1200m));
+            Assert.That(result.RightSections[2].Report.Rows.Select(row => row.Percentage),
+                Is.EqualTo(new[] { 1m, -600m / 950m }));
+            Assert.That(result.RightSections[2].Report.Totals.Percentage, Is.EqualTo(350m / 950m));
+            Assert.That(
+                result.LeftSections[2].Report.Rows.Concat(result.RightSections[2].Report.Rows)
+                    .All(row => row is
+                    {
+                        Depth: 1,
+                        IsSubtotal: false,
+                        MonthlyAmounts: null
+                    }),
+                Is.True);
+            Assert.That(result.LeftSections[2].Report.CategoryRoot, Is.Null);
+            Assert.That(result.LeftSections[2].Report.CategoryHeader, Is.EqualTo("Category"));
+            Assert.That(result.LeftSections[2].Report.TransactionCategoryFilter, Is.Null);
+            Assert.That(result.RightSections[2].Report.CategoryRoot, Is.Null);
+            Assert.That(result.RightSections[2].Report.CategoryHeader, Is.EqualTo("Category"));
+            Assert.That(result.RightSections[2].Report.TransactionCategoryFilter, Is.Null);
+        }
+
+        _dataProvider.Verify(
+            data => data.ToListNoTrackingAsync(It.IsAny<IQueryable<ReportSplitAmount>>()),
+            Times.Once);
+    }
+
+    [Test]
+    public async Task GetSummaryAsync_ZeroIncomeKeepsSignedValuesAndNullNetIncomePercentages()
+    {
+        AddTransaction(2024, 1, ("Taxes:Federal", -100m), ("Food:Groceries", -25m));
+
+        var result = await _feature.GetSummaryAsync(2024);
+        var netIncome = GetSummarySection(result, "net-income").Report;
+        var netSavings = GetSummarySection(result, "net-savings").Report;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(netIncome.Totals.AnnualTotal, Is.EqualTo(-100m));
+            Assert.That(netIncome.Rows.Select(row => row.AnnualTotal), Is.EqualTo(new[] { 0m, -100m }));
+            Assert.That(netIncome.Rows.Select(row => row.Percentage), Is.All.Null);
+            Assert.That(netIncome.Totals.Percentage, Is.Null);
+            Assert.That(netSavings.Totals.AnnualTotal, Is.EqualTo(-125m));
+            Assert.That(netSavings.Rows.Select(row => row.AnnualTotal), Is.EqualTo(new[] { -100m, -25m }));
+            Assert.That(netSavings.Rows.Select(row => row.Percentage),
+                Is.EqualTo(new[] { 1m, 0.25m }));
+            Assert.That(netSavings.Totals.Percentage, Is.EqualTo(1.25m));
+        }
+    }
+
+    [Test]
+    public async Task GetSummaryAsync_ZeroNetIncomeKeepsSignedValuesAndNullNetSavingsPercentages()
+    {
+        AddTransaction(2024, 1,
+            ("Income:Salary", 100m),
+            ("Taxes:Federal", -100m),
+            ("Food:Groceries", -25m));
+
+        var netSavings = GetSummarySection(
+            await _feature.GetSummaryAsync(2024),
+            "net-savings").Report;
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(netSavings.Totals.AnnualTotal, Is.EqualTo(-25m));
+            Assert.That(netSavings.Rows.Select(row => row.AnnualTotal), Is.EqualTo(new[] { 0m, -25m }));
+            Assert.That(netSavings.Rows.Select(row => row.Percentage), Is.All.Null);
+            Assert.That(netSavings.Totals.Percentage, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task GetSummaryAsync_YearOmittedUsesCurrentUtcYear()
+    {
+        AddTransaction(2040, 1, ("Income:Salary", 80m));
+        AddTransaction(2039, 1, ("Income:Salary", 100m));
+
+        var result = await _feature.GetSummaryAsync();
+
+        Assert.That(result.Year, Is.EqualTo(2040));
+        Assert.That(GetSummarySection(result, "income").Report.Totals.AnnualTotal, Is.EqualTo(80m));
+        _timeProvider.Verify(time => time.GetUtcNow(), Times.Once);
+    }
+
+    [TestCase(0)]
+    [TestCase(10000)]
+    public async Task GetSummaryAsync_YearOutsideCalendarRangeThrowsValidationException(int year)
+    {
+        var exception = await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.ValidationException>(
+            () => _feature.GetSummaryAsync(year));
+
+        Assert.That(exception!.ParameterName, Is.EqualTo("year"));
+        _dataProvider.Verify(
+            data => data.ToListNoTrackingAsync(It.IsAny<IQueryable<ReportSplitAmount>>()),
+            Times.Never);
     }
 
     [Test]
@@ -465,4 +632,11 @@ public class ReportsFeatureTests
             }).ToList()
         });
     }
+
+    private static ReportSummarySectionDto GetSummarySection(
+        ReportSummaryResultDto result,
+        string sectionId)
+        => result.LeftSections
+            .Concat(result.RightSections)
+            .Single(section => section.Id == sectionId);
 }

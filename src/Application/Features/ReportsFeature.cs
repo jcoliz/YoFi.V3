@@ -21,26 +21,26 @@ public class ReportsFeature(
 {
     private static readonly IReadOnlyList<ReportDefinition> Definitions =
     [
-        new("expenses", "Expenses", null, 1, false, true, ReportCategoryFilter.Expenses,
+        new("expenses", "Expenses", null, "Expenses", 1, false, true, ReportCategoryFilter.Expenses,
             TransactionCategoryFilter: "Expenses"),
-        new("income", "Income", "Income", 1, false, false,
+        new("income", "Income", "Income", "Income", 1, false, false,
             SortDescending: true, TransactionCategoryFilter: "^Income"),
-        new("taxes", "Taxes", "Taxes", 1, false, false,
+        new("taxes", "Taxes", "Taxes", "Taxes", 1, false, false,
             TransactionCategoryFilter: "^Taxes"),
-        new("savings", "Savings", "Savings", 1, false, false,
+        new("savings", "Savings", "Savings", "Savings", 1, false, false,
             TransactionCategoryFilter: "^Savings"),
-        new("transfers", "Transfers", "Transfer", 1, false, false,
+        new("transfers", "Transfers", "Transfer", "Transfer", 1, false, false,
             TransactionCategoryFilter: "^Transfer"),
-        new("income-detail", "Income Detail", "Income", 2, true, false,
+        new("income-detail", "Income Detail", "Income", "Income", 2, true, false,
             SortDescending: true, TransactionCategoryFilter: "^Income"),
-        new("taxes-detail", "Taxes Detail", "Taxes", 2, true, false,
+        new("taxes-detail", "Taxes Detail", "Taxes", "Taxes", 2, true, false,
             TransactionCategoryFilter: "^Taxes"),
-        new("expenses-detail", "Expenses Detail", null, 2, true, true,
+        new("expenses-detail", "Expenses Detail", null, "Expenses", 2, true, true,
             ReportCategoryFilter.Expenses, TransactionCategoryFilter: "Expenses"),
-        new("savings-detail", "Savings Detail", "Savings", 2, false, false,
+        new("savings-detail", "Savings Detail", "Savings", "Savings", 2, false, false,
             TransactionCategoryFilter: "^Savings"),
-        new("all", "All", null, 1, false, true, ReportCategoryFilter.All),
-        new("all-detail", "All Detail", null, 2, true, true, ReportCategoryFilter.All)
+        new("all", "All", null, "Category", 1, false, true, ReportCategoryFilter.All),
+        new("all-detail", "All Detail", null, "Category", 2, true, true, ReportCategoryFilter.All)
     ];
 
     /// <summary>
@@ -99,12 +99,59 @@ public class ReportsFeature(
         var effectiveDepth = displayDepth ?? definition.DefaultDepth;
         var effectiveShowMonths = showMonths ?? definition.HasMonthColumns;
 
-        var startDate = new DateOnly(reportYear, 1, 1);
-        var endDate = new DateOnly(reportYear, 12, 31);
-        var splitQuery = BuildSplitQuery(startDate, endDate);
-
-        var splits = await dataProvider.ToListNoTrackingAsync(splitQuery);
+        var splits = await GetSplitAmountsAsync(reportYear);
         return BuildReport(definition, reportYear, effectiveDepth, effectiveShowMonths, splits);
+    }
+
+    /// <summary>
+    /// Gets the current tenant's annual financial summary.
+    /// </summary>
+    /// <param name="year">Calendar year, or the current UTC year when omitted.</param>
+    /// <returns>Report-backed and calculated annual summary sections.</returns>
+    /// <exception cref="ValidationException">The year is outside the supported calendar range.</exception>
+    public async Task<ReportSummaryResultDto> GetSummaryAsync(int? year = null)
+    {
+        var reportYear = ResolveReportYear(year);
+        var splits = await GetSplitAmountsAsync(reportYear);
+
+        var income = BuildReport(FindDefinition("income"), reportYear, 1, false, splits);
+        var taxes = BuildReport(FindDefinition("taxes"), reportYear, 1, false, splits);
+        var expenses = BuildReport(FindDefinition("expenses"), reportYear, 1, false, splits);
+        var savings = BuildReport(FindDefinition("savings"), reportYear, 1, false, splits);
+
+        var netIncomeTotal = income.Totals.AnnualTotal + taxes.Totals.AnnualTotal;
+        var netIncome = BuildCalculatedReport(
+            "net-income",
+            "Net Income",
+            reportYear,
+            [
+                ("Income", income.Totals.AnnualTotal),
+                ("Taxes", taxes.Totals.AnnualTotal)
+            ],
+            income.Totals.AnnualTotal);
+
+        var netSavings = BuildCalculatedReport(
+            "net-savings",
+            "Net Savings",
+            reportYear,
+            [
+                ("Net Income", netIncomeTotal),
+                ("Expenses", expenses.Totals.AnnualTotal)
+            ],
+            netIncomeTotal);
+
+        return new ReportSummaryResultDto(
+            reportYear,
+            [
+                BuildSummarySection("income", "Income", "income-detail", false, "% Total", income),
+                BuildSummarySection("taxes", "Taxes", "taxes-detail", false, "% Total", taxes),
+                BuildSummarySection("net-income", "Net Income", null, true, "% of Income", netIncome)
+            ],
+            [
+                BuildSummarySection("expenses", "Expenses", "expenses-detail", false, "% Total", expenses),
+                BuildSummarySection("savings", "Savings", "savings-detail", false, "% Total", savings),
+                BuildSummarySection("net-savings", "Net Savings", null, true, "% of Net Income", netSavings)
+            ]);
     }
 
     private ReportDefinition FindDefinition(string reportId)
@@ -122,11 +169,6 @@ public class ReportsFeature(
     private int ResolveReportYear(int? year)
     {
         var reportYear = year ?? timeProvider.GetUtcNow().Year;
-        if (reportYear < DateOnly.MinValue.Year || reportYear > DateOnly.MaxValue.Year)
-        {
-            throw new ValidationException(nameof(year), "Year must be between 1 and 9999.");
-        }
-
         return reportYear;
     }
 
@@ -136,6 +178,24 @@ public class ReportsFeature(
         {
             throw new ValidationException("displayDepth", "Display depth must be at least 1.");
         }
+    }
+
+    /// <summary>
+    /// Loads split amounts grouped by exact category and month for one tenant and calendar year.
+    /// </summary>
+    /// <param name="year">Calendar year to query.</param>
+    /// <returns>The materialized tenant-scoped split totals.</returns>
+    /// <exception cref="ValidationException">The year is outside the supported calendar range.</exception>
+    private async Task<List<ReportSplitAmount>> GetSplitAmountsAsync(int year)
+    {
+        if (year < DateOnly.MinValue.Year || year > DateOnly.MaxValue.Year)
+        {
+            throw new ValidationException(nameof(year), "Year must be between 1 and 9999.");
+        }
+
+        var startDate = new DateOnly(year, 1, 1);
+        var endDate = new DateOnly(year, 12, 31);
+        return await dataProvider.ToListNoTrackingAsync(BuildSplitQuery(startDate, endDate));
     }
 
     private IQueryable<ReportSplitAmount> BuildSplitQuery(DateOnly startDate, DateOnly endDate)
@@ -194,14 +254,63 @@ public class ReportsFeature(
             definition.Id,
             definition.Name,
             definition.CategoryRoot,
+            definition.CategoryColumnHeader,
             year,
             displayDepth,
             showMonths,
             rows,
             new ReportTotalsDto(
                 showMonths ? grandTotals : null,
-                grandTotal),
+                grandTotal,
+                grandTotal == 0 ? null : 1),
             definition.TransactionCategoryFilter);
+    }
+
+    private static ReportSummarySectionDto BuildSummarySection(
+        string id,
+        string name,
+        string? detailReportId,
+        bool isCalculated,
+        string percentageLabel,
+        ReportResultDto report)
+        => new(id, name, detailReportId, isCalculated, percentageLabel, report);
+
+    /// <summary>
+    /// Builds a report-shaped calculation table using signed source totals and one denominator.
+    /// </summary>
+    private static ReportResultDto BuildCalculatedReport(
+        string id,
+        string name,
+        int year,
+        IReadOnlyList<(string Name, decimal Total)> sourceTotals,
+        decimal denominator)
+    {
+        var total = sourceTotals.Sum(source => source.Total);
+        var rows = sourceTotals
+            .Select(source => new ReportRowDto(
+                source.Name,
+                source.Name,
+                1,
+                false,
+                null,
+                source.Total,
+                denominator == 0 ? null : source.Total / denominator))
+            .ToArray();
+
+        return new ReportResultDto(
+            id,
+            name,
+            null,
+            "Category",
+            year,
+            1,
+            false,
+            rows,
+            new ReportTotalsDto(
+                null,
+                total,
+                denominator == 0 ? null : total / denominator),
+            null);
     }
 
     /// <summary>
@@ -447,6 +556,7 @@ public class ReportsFeature(
         string Id,
         string Name,
         string? CategoryRoot,
+        string CategoryColumnHeader,
         int DefaultDepth,
         bool HasMonthColumns,
         bool IncludesUncategorized,

@@ -158,8 +158,9 @@ Skip this phase if the design states no data changes.
 - [ ] Write unit tests in `tests/Unit/` covering normal, boundary, and error paths for logic that does
       not require a database. Update existing unit tests affected by signature changes.
 - [ ] Run: `.\scripts\Run-Tests.ps1 -Unit`; iterate until all pass.
-- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve any reported coverage gaps.
-- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve risk hot-spot gaps. Do this **after** code coverage meets the standard.
+- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`
+- [ ] First, resolve any reported coverage gaps. Iterate until the script show no coverage gaps.
+- [ ] Second, resolve any reported risk hot-spot gaps which appear **after** code coverage meets the standard. Iterate until the script passes.
 
 **Commits:** `feat([feature-slug]): implement application layer`. If unit tests are written separately, they can be committed with
 `tests(unit): add [feature-slug] validation and logic tests`. If they're all together, include them with the `feat` commit.

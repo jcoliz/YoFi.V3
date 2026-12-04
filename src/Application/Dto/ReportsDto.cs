@@ -27,7 +27,8 @@ public sealed record ReportYearsDto(
 /// </summary>
 /// <param name="Id">Stable report identifier.</param>
 /// <param name="Name">Display name of the report.</param>
-/// <param name="CategoryRoot">Category filter root used as the category-column header, or null for reports spanning roots.</param>
+/// <param name="CategoryRoot">Category filter root, or null for reports spanning roots.</param>
+/// <param name="CategoryHeader">Column heading used for the report's category column.</param>
 /// <param name="Year">Calendar year represented by the report.</param>
 /// <param name="DisplayDepth">Effective number of category levels included below the report filter root.</param>
 /// <param name="HasMonthColumns">Whether monthly amount columns are included.</param>
@@ -38,6 +39,7 @@ public record ReportResultDto(
     string Id,
     string Name,
     string? CategoryRoot,
+    string CategoryHeader,
     int Year,
     int DisplayDepth,
     bool HasMonthColumns,
@@ -69,6 +71,27 @@ public record ReportRowDto(
 /// </summary>
 /// <param name="MonthlyAmounts">Grand totals indexed January through December, or null when months are hidden.</param>
 /// <param name="AnnualTotal">Signed annual report total.</param>
+/// <param name="Percentage">Signed share of the applicable denominator, or null when that denominator is zero.</param>
 public record ReportTotalsDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal[]? MonthlyAmounts,
-    decimal AnnualTotal);
+    decimal AnnualTotal,
+    decimal? Percentage);
+
+/// <summary>
+/// An annual financial summary grouped into the left and right presentation columns.
+/// </summary>
+public record ReportSummaryResultDto(
+    int Year,
+    IReadOnlyList<ReportSummarySectionDto> LeftSections,
+    IReadOnlyList<ReportSummarySectionDto> RightSections);
+
+/// <summary>
+/// One report-backed or calculated table displayed in the financial summary.
+/// </summary>
+public record ReportSummarySectionDto(
+    string Id,
+    string Name,
+    string? DetailReportId,
+    bool IsCalculated,
+    string PercentageLabel,
+    ReportResultDto Report);
