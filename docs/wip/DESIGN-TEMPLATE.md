@@ -202,12 +202,6 @@ ado: [Link to ADO Item]
 > authorization policies, or exception-to-status mappings. Specify the information contained in the
 > XMLdoc for the public interface of each.
 >
-> State that the TypeScript client will be regenerated with
-> [`Generate-ApiClient.ps1`](../../scripts/Generate-ApiClient.ps1) and name the new client methods
-> the frontend will call.
->
-> Controller integration tests are not required to be included. These are usually self-explanatory.
->
 > > [!IMPORTANT]
 > > The backend is deployed before the frontend. Changes to the Controller project must support front-ends
 > > which do not yet have the feature implemented. New fields must be optional or defaulted; existing
@@ -216,6 +210,21 @@ ado: [Link to ADO Item]
 > > If breaking changes are desired, describe them individually under a **Breaking changes** heading
 > > here, so we can go back later and clean them up once the front-end changes are fully rolled out
 > > to production.
+
+## Controller Integration tests
+
+> Specify the Controller Integration tests to write for the API contract. For each test include:
+>
+> - The test name and its Summary XMLdoc tag
+> - The endpoint and HTTP behavior or contract it verifies
+> - The authentication, tenant role, and relevant test data or setup
+> - The request, including route, query string, headers, or body when relevant
+> - The expected status code and relevant response headers or body shape
+> - The existing fixture to extend, or the new fixture to create
+>
+> Cover new or changed success, validation, not-found, authentication, authorization, and tenant-isolation
+> behavior as applicable. If an endpoint needs no Controller Integration test, state that explicitly and
+> explain why its API contract is already covered.
 
 ## Front End
 

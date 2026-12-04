@@ -71,9 +71,9 @@ between Application Features and the database, so that boundary is tested direct
 | Frontend Component | Component contracts (props in, events out, API calls), timezone-sensitive logic | `src/FrontEnd.Nuxt/tests/` |
 | Functional | Critical user workflows where browser behavior must be verified | `tests/Functional/` |
 
-The design document lists the Data Integration, Application Integration, Component, and Functional tests
-to write. Unit and Controller Integration tests are usually self-explanatory from the code and are not
-listed in the design.
+The design document lists the Data Integration, Application Integration, Controller Integration,
+Component, and Functional tests to write. Unit tests are usually self-explanatory from the code and are
+not listed in the design.
 
 **Run tests with the project scripts**, never `dotnet test` at the solution root:
 
@@ -279,7 +279,7 @@ the unchanged frontend.
 
 ### 6.2 Controller integration tests
 
-- [ ] Add tests in `tests/Integration.Controller/` for each new endpoint: success, 400 validation,
+- [ ] Add tests in `tests/Integration.Controller/` for the tests identified in the design. Typically, success, 400 validation,
       404 not-in-tenant, unauthorized, forbidden role, and tenant isolation.
 - [ ] Run: `.\scripts\Run-Tests.ps1 -Controller -Filter "FullyQualifiedName~<Fixture>"`
 - [ ] Iterate until all pass.
