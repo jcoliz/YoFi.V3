@@ -93,6 +93,22 @@ public class ReportsFeature(
         int? displayDepth = null,
         bool? showMonths = null)
     {
+        var definition = FindDefinition(reportId);
+        var reportYear = ResolveReportYear(year);
+        ValidateDisplayDepth(displayDepth);
+        var effectiveDepth = displayDepth ?? definition.DefaultDepth;
+        var effectiveShowMonths = showMonths ?? definition.HasMonthColumns;
+
+        var startDate = new DateOnly(reportYear, 1, 1);
+        var endDate = new DateOnly(reportYear, 12, 31);
+        var splitQuery = BuildSplitQuery(startDate, endDate);
+
+        var splits = await dataProvider.ToListNoTrackingAsync(splitQuery);
+        return BuildReport(definition, reportYear, effectiveDepth, effectiveShowMonths, splits);
+    }
+
+    private ReportDefinition FindDefinition(string reportId)
+    {
         var definition = Definitions.FirstOrDefault(item =>
             string.Equals(item.Id, reportId, StringComparison.Ordinal));
         if (definition is null)
@@ -100,23 +116,31 @@ public class ReportsFeature(
             throw new KeyNotFoundException($"Report with ID '{reportId}' was not found.");
         }
 
+        return definition;
+    }
+
+    private int ResolveReportYear(int? year)
+    {
         var reportYear = year ?? timeProvider.GetUtcNow().Year;
         if (reportYear < DateOnly.MinValue.Year || reportYear > DateOnly.MaxValue.Year)
         {
             throw new ValidationException(nameof(year), "Year must be between 1 and 9999.");
         }
 
+        return reportYear;
+    }
+
+    private static void ValidateDisplayDepth(int? displayDepth)
+    {
         if (displayDepth is < 1)
         {
             throw new ValidationException("displayDepth", "Display depth must be at least 1.");
         }
+    }
 
-        var effectiveDepth = displayDepth ?? definition.DefaultDepth;
-        var effectiveShowMonths = showMonths ?? definition.HasMonthColumns;
-
-        var startDate = new DateOnly(reportYear, 1, 1);
-        var endDate = new DateOnly(reportYear, 12, 31);
-        var splitQuery = dataProvider.Get<Transaction>()
+    private IQueryable<ReportSplitAmount> BuildSplitQuery(DateOnly startDate, DateOnly endDate)
+    {
+        return dataProvider.Get<Transaction>()
             .Where(transaction =>
                 transaction.TenantId == tenantProvider.CurrentTenant.Id
                 && transaction.Date >= startDate
@@ -128,9 +152,6 @@ public class ReportsFeature(
                 group.Key.Category,
                 group.Key.Month,
                 group.Sum(split => split.Amount)));
-
-        var splits = await dataProvider.ToListNoTrackingAsync(splitQuery);
-        return BuildReport(definition, reportYear, effectiveDepth, effectiveShowMonths, splits);
     }
 
     /// <summary>
