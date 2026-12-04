@@ -270,7 +270,10 @@ Generation pattern in [`.roorules`](../../.roorules).
       from user action. Follow the frontend contract (naming, uniqueness, page-root-id, readiness).
 - [ ] Handle loading, empty, success, and each error status the design lists.
 - [ ] Add JSDoc to new or changed files.
-- [ ] Verify phase completeness by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`
+- [ ] Verify phase completeness by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`. **do not** run `pnpm` verification commands directly.
+- [ ] If component tests fail due to new code changes, make the minimal changes needed to get them to pass. Removing tests is OK.
+
+**Commit:** `feat([feature-slug]): implement UI`
 
 ## Phase 8C: Component tests
 
@@ -279,7 +282,7 @@ Generation pattern in [`.roorules`](../../.roorules).
 - [ ] Iterate until `pnpm test:components` passes cleanly. Do this before moving onto final checks
 - [ ] Verify phase completeness by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`
 
-**Commits:** `feat([feature-slug]): implement UI` then `tests(frontend): add [feature-slug] component tests`
+**Commit:** `feat([feature-slug]): implement UI` then `tests(frontend): add [feature-slug] component tests`
 
 ---
 
@@ -306,7 +309,7 @@ in priority order.
 
 ### 9.2 One scenario at a time
 
-Work through the design's scenarios in priority order. For each scenario, implement, pass, present a
+Work through the design's scenarios in the order listed in the design. For each scenario, implement, pass, present a
 commit, and wait for the user before starting the next one.
 
 - [ ] Copy the scenario's Gherkin from the design into the appropriate file in `tests/Functional/Features/`.

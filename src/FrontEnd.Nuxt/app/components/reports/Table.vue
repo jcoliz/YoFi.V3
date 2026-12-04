@@ -5,9 +5,22 @@ import { buildReportDrilldownHref } from '~/utils/reportDrilldown'
 interface Props {
   /** Annual report data containing category rows and month/annual totals. */
   report: ReportResultDto
+  /** Percentage-column header. */
+  percentageLabel?: string
+  /** Footer row label. */
+  totalLabel?: string
+  /** Whether report values render as transaction links. */
+  drilldownEnabled?: boolean
 }
 
-const props = defineProps<Props>()
+/**
+ * Displays an annual report with optional monthly columns, category hierarchy, and totals.
+ */
+const props = withDefaults(defineProps<Props>(), {
+  percentageLabel: '% Total',
+  totalLabel: 'Grand total',
+  drilldownEnabled: true,
+})
 const report = computed(() => props.report)
 
 const months = [
@@ -77,7 +90,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
       </caption>
       <thead>
         <tr>
-          <th scope="col">{{ report.categoryRoot ?? 'Category' }}</th>
+          <th scope="col">{{ report.categoryHeader ?? report.categoryRoot ?? 'Category' }}</th>
           <template v-if="report.hasMonthColumns">
             <th
               v-for="(month, monthIndex) in months"
@@ -86,6 +99,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
               class="text-end"
             >
               <a
+                v-if="props.drilldownEnabled"
                 class="report-drilldown-link"
                 :href="reportLink({ month: monthIndex + 1 })"
                 target="_blank"
@@ -94,6 +108,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
                 :aria-label="`Investigate ${month} for all categories in ${report.name}`"
                 >{{ month }}</a
               >
+              <template v-else>{{ month }}</template>
             </th>
           </template>
           <th
@@ -107,7 +122,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
             class="text-end"
             :class="{ 'annual-percentage': !report.hasMonthColumns }"
           >
-            % Total
+            {{ props.percentageLabel }}
           </th>
         </tr>
       </thead>
@@ -131,6 +146,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
             :style="{ paddingLeft: `${0.5 + Math.max(0, (row.depth ?? 1) - 1) * 1.5}rem` }"
           >
             <a
+              v-if="props.drilldownEnabled"
               class="report-drilldown-link"
               :href="rowLink(row.categoryPath)"
               target="_blank"
@@ -139,6 +155,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
               :aria-label="`Investigate annual transactions for ${row.categoryName}`"
               >{{ row.categoryName }}</a
             >
+            <template v-else>{{ row.categoryName }}</template>
           </th>
           <template v-if="report.hasMonthColumns">
             <td
@@ -147,7 +164,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
               class="text-end text-nowrap"
             >
               <a
-                v-if="row.monthlyAmounts?.[month] != null"
+                v-if="props.drilldownEnabled && row.monthlyAmounts?.[month] != null"
                 class="report-drilldown-link"
                 :href="rowLink(row.categoryPath, month + 1)"
                 target="_blank"
@@ -162,6 +179,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
 
           <td class="text-end text-nowrap">
             <a
+              v-if="props.drilldownEnabled"
               class="report-drilldown-link"
               :href="rowLink(row.categoryPath)"
               target="_blank"
@@ -170,10 +188,11 @@ function rowLink(categoryPath: string | undefined, month?: number) {
               :aria-label="`Investigate annual total for ${row.categoryName}`"
               >{{ formatAmount(row.annualTotal) }}</a
             >
+            <template v-else>{{ formatAmount(row.annualTotal) }}</template>
           </td>
           <td class="text-end text-nowrap">
             <a
-              v-if="row.percentage != null"
+              v-if="props.drilldownEnabled && row.percentage != null"
               class="report-drilldown-link"
               :href="rowLink(row.categoryPath)"
               target="_blank"
@@ -190,14 +209,16 @@ function rowLink(categoryPath: string | undefined, month?: number) {
         <tr>
           <th scope="row">
             <a
+              v-if="props.drilldownEnabled"
               class="report-drilldown-link"
               :href="reportLink()"
               target="_blank"
               rel="noopener"
               data-test-id="report-grand-total-label-drilldown"
               aria-label="Investigate annual transactions comprising the grand total"
-              >Grand total</a
+              >{{ props.totalLabel }}</a
             >
+            <template v-else>{{ props.totalLabel }}</template>
           </th>
           <template v-if="report.hasMonthColumns">
             <td
@@ -206,7 +227,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
               class="text-end text-nowrap"
             >
               <a
-                v-if="report.totals?.monthlyAmounts?.[month] != null"
+                v-if="props.drilldownEnabled && report.totals?.monthlyAmounts?.[month] != null"
                 class="report-drilldown-link"
                 :href="reportLink({ month: month + 1 })"
                 target="_blank"
@@ -223,6 +244,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
             data-test-id="report-grand-total"
           >
             <a
+              v-if="props.drilldownEnabled"
               class="report-drilldown-link"
               :href="reportLink()"
               target="_blank"
@@ -231,19 +253,20 @@ function rowLink(categoryPath: string | undefined, month?: number) {
               aria-label="Investigate annual transactions comprising the grand total"
               >{{ formatAmount(report.totals?.annualTotal) }}</a
             >
+            <template v-else>{{ formatAmount(report.totals?.annualTotal) }}</template>
           </td>
           <td class="text-end text-nowrap">
             <a
-              v-if="report.totals?.annualTotal"
+              v-if="props.drilldownEnabled && report.totals?.percentage != null"
               class="report-drilldown-link"
               :href="reportLink()"
               target="_blank"
               rel="noopener"
               data-test-id="report-grand-percentage-drilldown"
               aria-label="Investigate annual transactions comprising the grand-total percentage"
-              >{{ formatPercentage(1) }}</a
+              >{{ formatPercentage(report.totals?.percentage) }}</a
             >
-            <template v-else>{{ formatPercentage(null) }}</template>
+            <template v-else>{{ formatPercentage(report.totals?.percentage) }}</template>
           </td>
         </tr>
       </tfoot>
