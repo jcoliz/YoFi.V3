@@ -24,6 +24,7 @@ This folder contains scripts of many different kinds. Often these would be scatt
 | [`Run-FunctionalTestsVsContainer.ps1`](Run-FunctionalTestsVsContainer.ps1) | Runs functional tests against the CI Docker containers |
 | [`Collect-CodeCoverage.ps1`](Collect-CodeCoverage.ps1) | Runs unit tests and collects Application and Entities code coverage metrics with HTML report generation |
 | [`Check-CodeCoverage.ps1`](Check-CodeCoverage.ps1) | Runs coverage checks for agents, prints coverage gaps and risk hotspots, and fails on either |
+| [`Verify-Implementation.ps1`](Verify-Implementation.ps1) | Runs fail-fast implementation phase verification gates |
 | [`Analyze-StepPatterns.ps1`](Analyze-StepPatterns.ps1) | Analyzes functional test step definition patterns for duplicates |
 
 ### Database Management

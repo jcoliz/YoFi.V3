@@ -175,7 +175,7 @@ Skip this phase if the design states no entity changes.
 - [ ] Iterate until all pass.
 
 **Commits:** `feat([feature-slug]): add [EntityName] EF Core configuration` then
-`test(integration): add [EntityName] data tests`
+`tests(data): add [EntityName] data tests`
 
 Skip this phase if the design states no data changes.
 
@@ -194,10 +194,10 @@ Skip this phase if the design states no data changes.
       not require a database. Update existing unit tests affected by signature changes.
 - [ ] Run: `.\scripts\Run-Tests.ps1 -Unit`; iterate until all pass.
 - [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve any reported coverage gaps.
-- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve risk hotspot gaps. Do this **after** code coverage meets the standard.
+- [ ] Run: `.\scripts\Check-CodeCoverage.ps1`; resolve risk hot-spot gaps. Do this **after** code coverage meets the standard.
 
 **Commits:** `feat([feature-slug]): implement application layer`. If unit tests are written separately, they can be committed with
-`test(unit): add [feature] validation and logic tests`. If they're all together, include them with the `feat` commit.
+`tests(unit): add [feature-slulg] validation and logic tests`. If they're all together, include them with the `feat` commit.
 
 ---
 
@@ -248,7 +248,7 @@ the unchanged frontend.
 - [ ] Iterate until all pass.
 
 **Commits:** `feat([feature-slug]): add API endpoints` then
-`test(integration): add [feature] API endpoint tests`
+`tests(controller): add [feature-slug] API contract tests`
 
 ---
 
@@ -267,15 +267,7 @@ unchanged from `main`, which is exactly the production condition being simulated
 
 ---
 
-## Phase 8: Front End
-
-**Read first:** the Front End and Component Tests sections of the design;
-[`src/FrontEnd.Nuxt/.roorules`](../../src/FrontEnd.Nuxt/.roorules);
-[`tests/Functional/docs/frontend-contract.md`](../../tests/Functional/docs/frontend-contract.md);
-[`src/FrontEnd.Nuxt/tests/README.md`](../../src/FrontEnd.Nuxt/tests/README.md); the API Client
-Generation pattern in [`.roorules`](../../.roorules).
-
-### 8.1 API client
+## Phase 8A: API client
 
 Run from the repository root.
 
@@ -288,12 +280,17 @@ Run from the repository root.
 - [ ] The same script also refreshes `tests/Functional/Infrastructure/TestControl/openapi-test-control.json`;
       the C# Test Control client regenerates from it when `tests/Functional` builds.
 
-**Commit:** `build([feature-slug]): regenerate API client`
+**Commit:** `build(api): regenerate API client for [feature-slug]`
 
-Run all remaining commands in this phase from `src/FrontEnd.Nuxt/`.
+## Phase 8B: Front End
 
-### 8.2 Front End Implementation
+**Read first:** the Front End and Component Tests sections of the design;
+[`src/FrontEnd.Nuxt/.roorules`](../../src/FrontEnd.Nuxt/.roorules);
+[`tests/Functional/docs/frontend-contract.md`](../../tests/Functional/docs/frontend-contract.md);
+[`src/FrontEnd.Nuxt/tests/README.md`](../../src/FrontEnd.Nuxt/tests/README.md); the API Client
+Generation pattern in [`.roorules`](../../.roorules).
 
+- [ ] Work in `src/FrontEnd.Nuxt/`.
 - [ ] Implement the pages, components, composables, stores, and utils named in the design, with the
       documented props and emits.
 - [ ] For every component under `app/components`, derive its Nuxt auto-import name from the complete
@@ -304,28 +301,25 @@ Run all remaining commands in this phase from `src/FrontEnd.Nuxt/`.
       from user action. Follow the frontend contract (naming, uniqueness, page-root-id, readiness).
 - [ ] Handle loading, empty, success, and each error status the design lists.
 - [ ] Add JSDoc to new or changed files.
-- [ ] Ensure existing tests pass by running `pnpm test:components`.
+- [ ] Verify phase completeness by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`
 
-### 8.3 Implementation Checks
+### 8.3 Implementation Checks: Verify-Implementation.ps1 -Phase FrontEnd
 
+- [ ] In source/FrontEnd directory, run the following in sequencing, stopping at the first failure.
+- [ ] `pnpm test:components`.
 - [ ] `pnpm run format`
 - [ ] `pnpm run lint`
 - [ ] `pnpm typecheck`
+- [ ] `.\scripts\Refresh-Container.ps1`
+
+## Phase 8: Front End
 
 ### 8.4 Component tests
 
 - [ ] Implement only the tests listed in the design's Component Tests section in `src/FrontEnd.Nuxt/tests/`.
       Test behavior contracts, not markup.
 - [ ] Iterate until `pnpm test:components` passes cleanly. Do this before moving onto final checks
-
-### 8.5 Component Test Checks
-
-- [ ] `pnpm run format`
-- [ ] `pnpm run lint`
-- [ ] `pnpm typecheck`
-- [ ] Once all the above pass, rebuild and start the containers by running `.\scripts\Refresh-Container.ps1`.
-      The container build runs `pnpm generate`; it must complete without errors. This also leaves the
-      containers ready for Phase 9.
+- [ ] Verify phase completeness by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`
 
 **Commits:** `feat([feature-slug]): implement UI` then `tests(frontend): add [feature-slug] component tests`
 
@@ -537,9 +531,10 @@ Expected unchanged: backend source and unrelated frontend files
 
 CI should not run this check in the general pipeline, as the workflow currently permits backend changes before frontend regeneration. It can remain a developer-phase gate.
 
-#### 3. Make `Check-CodeCoverage.ps1` fail on unacceptable metrics
+#### 3. [X] Make `Check-CodeCoverage.ps1` fail on unacceptable metrics
 
-It reports coverage gaps and risk hotspots and returns a nonzero exit code for either.
+Completed: It reports coverage and risk hotspots and returns a nonzero exit code for coverage gaps.
+Risk hotspots remain warnings.
 
 Potential follow-up enhancements:
 
