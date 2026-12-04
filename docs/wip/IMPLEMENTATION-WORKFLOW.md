@@ -464,6 +464,10 @@ Fix the backend to keep the deployed frontend working; do not change the tests.
 
 ## Review comments
 
+> ![WARNING]
+> If you're reading this document in order to implement the workflow, you can stop reading now.
+> The section below is for improvements about the document.
+
 Things to pore over and think about how to improve
 
 * **Push repetitive checks from prose into scripts/linters:** Items like checking XML doc warnings, verifying `git diff` only touches `apiclient.ts` during client regeneration, or checking scenario counts are prime candidates for small script assertions or checklists rather than relying on model diligence every time.
@@ -473,3 +477,177 @@ Things to pore over and think about how to improve
 * **Clarify "never stop containers" vs. rebuild/refresh behavior:** Ground Rule 5 says never to stop or tear down containers (refreshing is fine), while Phase 7/8/9 rely on `.\scripts\Refresh-Container.ps1`. Explicitly noting what `Refresh-Container.ps1` does (e.g., whether it recreates/restarts cleanly without `down -v` or touching unrelated containers) avoids hesitation or bad shell commands.
 
 * **Phase 10 merge & status sequencing:** Because agents typically cannot push to `main` or flip ADO states directly, keeping a crisp handoff block at the end of Phase 10—exact git commands to run, exact ADO state transitions (`Active` -> `Resolved` -> `Closed`), and which doc edits happen before vs. after CI—reduces end-of-story friction.
+
+### Push repetitive checks from prose into scripts/linters
+
+#### 1. Add `scripts/Verify-Implementation.ps1`
+
+A focused gate runner avoids embedding repetitive checks in the workflow.
+
+```powershell
+.\scripts\Verify-Implementation.ps1 -Phase Entities
+.\scripts\Verify-Implementation.ps1 -Phase Application
+.\scripts\Verify-Implementation.ps1 -Phase ApiClient
+.\scripts\Verify-Implementation.ps1 -Phase Functional -DesignPath docs/wip/transactions/DESIGN-ADD-SPLIT.md
+.\scripts\Verify-Implementation.ps1 -Phase Merge
+```
+
+Suggested switches:
+
+- `-Phase` rather than separate scripts
+- `-DesignPath` for design-derived checks
+- `-Fix` optionally where safe
+- Nonzero exit code for automation/CI
+
+Checks could include:
+
+- `git diff --check`
+- phase-specific generated-file expectations
+- XML documentation build warnings
+- required design sections
+- scenario coverage
+- container state
+- disallowed scope/accidental file changes
+
+#### 2. Strengthen `Generate-ApiClient.ps1`
+
+Make generation atomic and self-verifying:
+
+- Capture the Git diff before generation.
+- Verify only intended generated outputs changed.
+- Verify both generated files exist and are newer than the build.
+- Reject unexpected paths in the diff.
+- Optionally verify DTO/method names supplied through `-RequiredType` or `-DesignPath`.
+- Return nonzero unless every check passes.
+
+Example:
+
+```powershell
+.\scripts\Generate-ApiClient.ps1 -DesignPath docs/wip/feature/DESIGN-FEATURE.md
+```
+
+This would replace the prose instructions for verifying `apiclient.ts` and generated-file scope.
+
+The script already generates two outputs, so it should enforce this at the end:
+
+```text
+Unexpected generated change: src/Other.cs
+Expected unchanged: backend source and unrelated frontend files
+```
+
+CI should not run this check in the general pipeline, as the workflow currently permits backend changes before frontend regeneration. It can remain a developer-phase gate.
+
+#### 3. Make `Collect-CodeCoverage.ps1` fail on unacceptable metrics
+
+Currently it reports coverage and hotspots but does not establish a hard gate.
+
+Change it to:
+
+- Return a nonzero exit code when thresholds fail.
+- Emit a concise machine-readable summary.
+- Add switches for coverage and complexity thresholds or centralize them in configuration.
+- Distinguish coverage below threshold from risk hotspots.
+
+Example:
+
+```powershell
+.\scripts\Collect-CodeCoverage.ps1 -FailOnWarning
+```
+
+Script-owned messages would be preferable to:
+
+```text
+Ensure output does not contain warnings...
+```
+
+The script README can own exact thresholds if they must remain configurable.
+
+#### 4. Add `Verify-FuncationalScenarios.ps1`
+
+Parse the design’s Gherkin and compare it with:
+
+- feature files under `tests/Functional/Features/`
+- generated scenario names under `obj/`
+- scenario count
+- one scenario run at a time
+
+Example:
+
+```powershell
+.\scripts\Verify-FunctionalScenarios.ps1 -DesignPath docs/wip/transactions/DESIGN-ADD-SPLIT.md
+```
+
+It should report missing, extra, and implemented scenarios:
+
+```text
+MISSING: Add a single split when the transaction is balanced
+MATCHED: 3 of 5
+```
+
+Avoid full Gherkin-semantic parsing initially. A canonical scenario-name list is sufficient and much lower risk. A design front-matter field could later specify the feature file path:
+
+```yaml
+functional_feature: tests/Functional/Features/Transactions.feature
+```
+
+#### 5. Add build warning gates
+
+Instead of repeating XML documentation or lint instructions, introduce two scripts:
+
+- `Test-BuildWarnings.ps1 -Project src/Application`
+- `Test-BuildWarnings.ps1 -Project src/Controllers`
+
+Or extend `Run-Tests.ps1` with:
+
+```powershell
+.\scripts\Run-Tests.ps1 -Unit -WarningsAsErrors
+```
+
+The existing project policy can define which warnings are errors. Then the workflow only states: **Run the build gate**.
+
+For generated build warnings, scripts should emit the exact project and warning ID, with a short failing summary rather than dumping the whole build log.
+
+#### 6. Centralize phase scope validation
+
+A small `Test-PhaseDiff.ps1` could verify phase-specific file boundaries:
+
+```powershell
+.\scripts\Test-PhaseDiff.ps1 -Phase Entities
+.\scripts\Test-PhaseDiff.ps1 -Phase Application
+.\scripts\Test-PhaseDiff.ps1 -Phase ApiClient
+.\scripts\Test-PhaseDiff.ps1 -Phase Functional -ScenarioName "Add a single split"
+```
+
+It would report:
+
+- unexpected changed files
+- generated versus hand-edited files
+- files introduced too early
+- accidental unrelated edits
+
+This directly addresses scope creep and is more reliable than a final prose checklist.
+
+#### 7. Add a workflow manifest
+
+For designs, add a machine-readable phase gate manifest in front matter or a validated companion section:
+
+```yaml
+gates:
+  data: true
+  application: true
+  controller: true
+  frontend: true
+  functional: true
+```
+
+Scripts could derive scope and required test projects instead of agents searching for rules.
+
+#### Suggested implementation order
+
+1. Enhance `Generate-ApiClient.ps1` with diff and output validation.
+2. Add fail-on-warning behavior to `Collect-CodeCoverage.ps1`.
+3. Add scenario-name validation for designs and feature files.
+4. Add a single `Verify-Implementation.ps1` entry point.
+5. Only then reduce workflow prose to calling those gates.
+
+The workflow should contain phase sequencing and command entry points; each script should own assertions and failure details.
