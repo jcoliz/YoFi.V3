@@ -151,7 +151,6 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
         decimal transactionAmount,
         string transactionCategory)
     {
-        var splitRows = new List<OriginalSplitImportDto>();
         if (!TryReadLegacyId(worksheet, headers, transactionRow, out var legacyId))
             return DefaultSplitRows(transactionAmount, transactionCategory);
 
@@ -159,32 +158,94 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
             return DefaultSplitRows(transactionAmount, transactionCategory);
 
         var splitHeaders = ReadHeaders(splitWorksheet);
-        if (!splitHeaders.Columns.TryGetValue("TransactionID", out var splitLinkColumn)
-            || !splitHeaders.Columns.TryGetValue("Amount", out var splitAmountColumn)
-            || !splitHeaders.Columns.TryGetValue("Category", out var splitCategoryColumn))
+        if (!TryGetSplitColumns(splitHeaders, out var splitLinkColumn, out var splitAmountColumn, out var splitCategoryColumn))
             return DefaultSplitRows(transactionAmount, transactionCategory);
 
-        var lastSplitRow = splitWorksheet.LastRowUsed()?.RowNumber() ?? 1;
-        for (var splitRow = 2; splitRow <= lastSplitRow; splitRow++)
-        {
-            if (!long.TryParse(splitWorksheet.Cell(splitRow, splitLinkColumn).GetString().Trim(), out var linkedId)
-                || linkedId != legacyId)
-                continue;
-            if (!splitWorksheet.Cell(splitRow, splitAmountColumn).TryGetValue(out decimal splitAmount))
-                continue;
-
-            var splitCategory = CategoryHelper.SanitizeCategory(
-                splitWorksheet.Cell(splitRow, splitCategoryColumn).GetString());
-            var splitMemo = splitHeaders.Columns.TryGetValue("Memo", out var splitMemoColumn)
-                ? splitWorksheet.Cell(splitRow, splitMemoColumn).GetString().Trim()
-                : string.Empty;
-            splitRows.Add(new OriginalSplitImportDto(splitAmount, splitCategory,
-                string.IsNullOrWhiteSpace(splitMemo) ? null : splitMemo));
-        }
+        var splitRows = ReadMatchingSplitRows(
+            splitWorksheet,
+            splitHeaders,
+            legacyId,
+            splitLinkColumn,
+            splitAmountColumn,
+            splitCategoryColumn);
 
         return splitRows.Count == 0
             ? DefaultSplitRows(transactionAmount, transactionCategory)
             : splitRows;
+    }
+
+    private static bool TryGetSplitColumns(
+        HeaderMap headers,
+        out int linkColumn,
+        out int amountColumn,
+        out int categoryColumn)
+    {
+        linkColumn = 0;
+        amountColumn = 0;
+        categoryColumn = 0;
+        return headers.Columns.TryGetValue("TransactionID", out linkColumn)
+            && headers.Columns.TryGetValue("Amount", out amountColumn)
+            && headers.Columns.TryGetValue("Category", out categoryColumn);
+    }
+
+    private static IReadOnlyCollection<OriginalSplitImportDto> ReadMatchingSplitRows(
+        IXLWorksheet worksheet,
+        HeaderMap headers,
+        long legacyId,
+        int linkColumn,
+        int amountColumn,
+        int categoryColumn)
+    {
+        var splitRows = new List<OriginalSplitImportDto>();
+        var lastSplitRow = worksheet.LastRowUsed()?.RowNumber() ?? 1;
+        for (var splitRow = 2; splitRow <= lastSplitRow; splitRow++)
+        {
+            if (TryReadSplitRow(
+                worksheet,
+                headers,
+                legacyId,
+                splitRow,
+                linkColumn,
+                amountColumn,
+                categoryColumn,
+                out var splitRowDto))
+            {
+                splitRows.Add(splitRowDto);
+            }
+        }
+
+        return splitRows;
+    }
+
+    private static bool TryReadSplitRow(
+        IXLWorksheet worksheet,
+        HeaderMap headers,
+        long legacyId,
+        int row,
+        int linkColumn,
+        int amountColumn,
+        int categoryColumn,
+        out OriginalSplitImportDto splitRow)
+    {
+        splitRow = null!;
+
+        if (!long.TryParse(worksheet.Cell(row, linkColumn).GetString().Trim(), out var linkedId)
+            || linkedId != legacyId
+            || !worksheet.Cell(row, amountColumn).TryGetValue(out decimal splitAmount))
+        {
+            return false;
+        }
+
+        var splitCategory = CategoryHelper.SanitizeCategory(
+            worksheet.Cell(row, categoryColumn).GetString());
+        var splitMemo = headers.Columns.TryGetValue("Memo", out var splitMemoColumn)
+            ? worksheet.Cell(row, splitMemoColumn).GetString().Trim()
+            : string.Empty;
+        splitRow = new OriginalSplitImportDto(
+            splitAmount,
+            splitCategory,
+            string.IsNullOrWhiteSpace(splitMemo) ? null : splitMemo);
+        return true;
     }
 
     private static bool TryReadLegacyId(
