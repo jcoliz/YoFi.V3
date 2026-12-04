@@ -180,6 +180,7 @@ describe('Reports table', () => {
 
     expect(rowLink.attributes('target')).toBe('_blank')
     expect(rowLink.attributes('rel')).toBe('noopener')
+    expect(rowLink.classes()).toContain('report-drilldown-link')
     expect(rowLink.attributes('href')).toContain('/transactions?')
     expect(monthLink.attributes('href')).toContain('fromDate=2025-01-01')
     expect(monthHeadingLink.attributes('href')).toContain('category=Expenses')

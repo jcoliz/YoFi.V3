@@ -86,6 +86,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
               class="text-end"
             >
               <a
+                class="report-drilldown-link"
                 :href="reportLink({ month: monthIndex + 1 })"
                 target="_blank"
                 rel="noopener"
@@ -130,6 +131,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
             :style="{ paddingLeft: `${0.5 + Math.max(0, (row.depth ?? 1) - 1) * 1.5}rem` }"
           >
             <a
+              class="report-drilldown-link"
               :href="rowLink(row.categoryPath)"
               target="_blank"
               rel="noopener"
@@ -146,6 +148,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
             >
               <a
                 v-if="row.monthlyAmounts?.[month] != null"
+                class="report-drilldown-link"
                 :href="rowLink(row.categoryPath, month + 1)"
                 target="_blank"
                 rel="noopener"
@@ -159,6 +162,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
 
           <td class="text-end text-nowrap">
             <a
+              class="report-drilldown-link"
               :href="rowLink(row.categoryPath)"
               target="_blank"
               rel="noopener"
@@ -170,6 +174,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
           <td class="text-end text-nowrap">
             <a
               v-if="row.percentage != null"
+              class="report-drilldown-link"
               :href="rowLink(row.categoryPath)"
               target="_blank"
               rel="noopener"
@@ -185,6 +190,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
         <tr>
           <th scope="row">
             <a
+              class="report-drilldown-link"
               :href="reportLink()"
               target="_blank"
               rel="noopener"
@@ -201,6 +207,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
             >
               <a
                 v-if="report.totals?.monthlyAmounts?.[month] != null"
+                class="report-drilldown-link"
                 :href="reportLink({ month: month + 1 })"
                 target="_blank"
                 rel="noopener"
@@ -216,6 +223,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
             data-test-id="report-grand-total"
           >
             <a
+              class="report-drilldown-link"
               :href="reportLink()"
               target="_blank"
               rel="noopener"
@@ -227,6 +235,7 @@ function rowLink(categoryPath: string | undefined, month?: number) {
           <td class="text-end text-nowrap">
             <a
               v-if="report.totals?.annualTotal"
+              class="report-drilldown-link"
               :href="reportLink()"
               target="_blank"
               rel="noopener"
@@ -243,6 +252,16 @@ function rowLink(categoryPath: string | undefined, month?: number) {
 </template>
 
 <style scoped>
+.report-drilldown-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.table th:has(> a.report-drilldown-link):hover,
+.table td:has(> a.report-drilldown-link):hover {
+  background-color: rgba(var(--bs-primary-rgb), 0.25);
+}
+
 .report-header-level-4,
 .report-header-level-4 th,
 .report-header-level-4 td {
