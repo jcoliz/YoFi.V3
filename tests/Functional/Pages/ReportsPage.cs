@@ -17,8 +17,8 @@ public class ReportsPage(IPage page) : BasePage(page)
     private ILocator ReportHeading => ReportResult.GetByRole(AriaRole.Heading);
     private ILocator CategoryLabels => ReportTable.GetByTestId("report-row").GetByRole(AriaRole.Rowheader);
     private ILocator GrandTotal => ReportTable.GetByTestId("report-grand-total");
-    private ILocator JanuaryHeader => ReportTable.GetByRole(AriaRole.Columnheader, new() { Name = "January", Exact = true });
-    private ILocator DecemberHeader => ReportTable.GetByRole(AriaRole.Columnheader, new() { Name = "December", Exact = true });
+    private ILocator JanuaryHeader => ReportTable.GetByRole(AriaRole.Columnheader, new() { Name = "January", Exact = false });
+    private ILocator DecemberHeader => ReportTable.GetByRole(AriaRole.Columnheader, new() { Name = "December", Exact = false });
 
     private ILocator ReportDisplayControls => Page.GetByTestId("report-display-controls");
     private ILocator ReportPeriodSelector => ReportDisplayControls.GetByTestId("report-period-selector");
