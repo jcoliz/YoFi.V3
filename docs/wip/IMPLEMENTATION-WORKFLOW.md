@@ -306,11 +306,14 @@ in priority order.
 - [ ] Run the existing functional suite once: `.\scripts\Run-Tests.ps1 -Functional`. Fix any regression
       caused by the new frontend before adding scenarios.
 - [ ] Never run `Stop-Container.ps1` or a compose-down command.
+- [ ]This workflow does not use hot reload. After every frontend-only change, rebuild and restart the app containers with: `.\scripts\Refresh-Container.ps1`
+
+Do not use Aspire hot reload or assume local source changes are live in the running containers.
 
 ### 9.2 One scenario at a time
 
 Work through the design's scenarios in the order listed in the design. For each scenario, implement, pass, present a
-commit, and wait for the user before starting the next one.
+commit, and wait for the user to commit before starting the next one.
 
 - [ ] Copy the scenario's Gherkin from the design into the appropriate file in `tests/Functional/Features/`.
       Remove the `# NEW` annotation which is sometimes present on steps in the design, but is not intended for running code.
@@ -331,7 +334,8 @@ commit, and wait for the user before starting the next one.
       The generated name is in `tests/Functional/obj/GeneratedFiles/.../<Feature>.feature.g.cs`.
 - [ ] Iterate until this scenario passes. It is not necessary to re-run the full fixture or suite after
       every scenario.
-- [ ] Present the commit message and wait for the user.
+- [ ] Present the commit message to the user.
+- [ ] Wait for the user to commit before starting the next scenario.
 
 **Commit per scenario:** `tests(functional): add [feature-slug] @id:[#] [C# Symbolic Name of test]` e.g. `tests(functional): add report-summary @id:1 ViewTheAnnualFinancialSummary`
 
