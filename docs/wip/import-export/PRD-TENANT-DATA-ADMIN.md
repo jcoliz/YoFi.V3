@@ -273,6 +273,38 @@ native payees. The above criteria apply, plus:
 - [ ] If foreign key references fail (e.g., splits reference non-existent transaction), system shows warnings but allows proceeding
 - [ ] Standard controller logging is applied (who imported, when, entity types, success/failure counts)
 
+### Story 2364: Developer - Seed Sample Data into Seeded Tenant (seed-data)
+
+**As a** YoFi developer
+**I want** to seed sample data into my seeded tenants
+**So that** I don't have to manually go through the data seeding steps every time I test the app locally
+
+**Acceptance Criteria**:
+
+- [ ] The existing extensible identity seeder is further extended to provide sample data
+- [ ] The following could be added to `config.toml`, which will result in a default sample data set seeded into the identified tenant
+
+      ```toml
+      [[IdentitySeeder.Deployment.SampleData]]
+      Key = "c1b14442-3129-4332-9f22-de6248342154"
+      ```
+
+- [ ] If the tenant already has one or more transactions over any timeframe, the `AlreadyExists` state is set.
+- [ ] If the tenant is not found, the seeding step fails.
+- [ ] The first scenario in the list of available scenarios is chosen.
+- [ ] The latest available revision of that scenario is chosen.
+- [ ] The dates are chosen as described in Story 2223's acceptance criteria, above.
+
+**Technical Approach**:
+
+- In the future, we may consider allowing more customization. For now, we just want to get something going.
+- NuxtIdentity has an extensible seeding mechanism, which is triggered by implementing `ISeedStage` in an application class.
+- See `src\Controllers\Tenancy\Seeding\TenantSeedStage.cs` for the current application-specific seeding we have.
+- This sample data seeder is MORE application-specific than everything else in `src\Controllers\Tenancy`, so I would like to keep it somewhere else. The current idea is that the `Tenancy` could be moved to a platform library in the future. But sample data is purely application-specific.
+- The Order needs to be high enough to ensure the the TenantSeedStage executes first, because it will be doing the seeding.
+- We should re-use `SampleDataFeature` as much as possible. It would be okay to add additional methods there to support this.
+- I had originally planned to implement ISeedStage using SampleDataFeature itself, however I ran aground figuring out how to get the tenant key there, when the Application doesn't have a way to work with tenants directly.
+
 ---
 
 ## Dependencies & Constraints
