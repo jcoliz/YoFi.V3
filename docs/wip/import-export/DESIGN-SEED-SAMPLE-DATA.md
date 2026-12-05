@@ -55,6 +55,7 @@ one-year validation rule.
 | Decision | Alternatives considered | Rationale |
 | --- | --- | --- |
 | Put seed-specific orchestration in `SampleDataFeature.SeedAsync` | Implement all behavior in the `ISeedStage`; introduce a separate seeding feature | Keeps Controllers thin while placing scenario, date, idempotency, and persistence decisions in the existing Application feature. |
+| Expose that operation through `ISampleDataSeedService` | Inject the concrete feature into the stage | The narrow Application interface gives the Controllers unit tests a seam for result mapping and item orchestration without reconstructing or mocking unrelated sample-data behavior. |
 | Resolve the tenant by public key in Application | Set `TenantContext`; pass a numeric tenant ID from Controllers | Preserves a clear target-tenant operation without introducing an HTTP-shaped tenant context into seed execution. The public key is also the stable configuration identity. |
 | Return a typed seed outcome DTO | Throw for `AlreadyExists` or return `null` | Distinguishes `Seeded`, `AlreadyExists`, and `TenantNotFound` explicitly without coupling Application to `NuxtIdentity` result types. |
 | Add an explicit-tenant overload to `DataImportService.CreateAsync` | Duplicate entity construction; mutate or replace `ITenantProvider` | Reuses validation, splitting, timestamps, cache invalidation, and atomic persistence while preserving the existing current-tenant overload. |
@@ -110,7 +111,21 @@ public sealed record SampleDataSeedResultDto(
 
 Update
 [`SampleDataFeature`](../../../src/Application/Features/SampleDataFeature.cs) with
-an `ITenantRepository` dependency and the following public method:
+an `ITenantRepository` dependency. Add
+`src/Application/Services/ISampleDataSeedService.cs`:
+
+```csharp
+public interface ISampleDataSeedService
+{
+    Task<SampleDataSeedResultDto> SeedAsync(
+        Guid tenantKey,
+        CancellationToken cancellationToken = default);
+}
+```
+
+Make `SampleDataFeature` implement that interface. Register the interface in
+[`src/Application/ServiceCollectionExtensions.cs`](../../../src/Application/ServiceCollectionExtensions.cs)
+as a scoped alias to `SampleDataFeature`. It has the following public method:
 
 ```csharp
 Task<SampleDataSeedResultDto> SeedAsync(
@@ -150,6 +165,10 @@ The method throws:
 The method does not read `ITenantProvider`, so it remains independent of an HTTP
 tenant context. Existing `PreviewAsync`, `LoadAsync`, and `DownloadOfx` behavior
 is unchanged.
+
+`ISampleDataSeedService` is an interface-segregated host boundary. It exposes only
+the startup operation; interactive controllers continue to use
+`SampleDataFeature`.
 
 ### DataImportService
 
@@ -292,9 +311,10 @@ For every item returned by
 Use the tenant key as the item description. Each callback must:
 
 1. Return `SeedResult.Failure(...)` when `Key` is `Guid.Empty`.
-2. Create a new asynchronous DI scope and resolve `SampleDataFeature`.
-3. Call `SeedAsync(item.Value.Key, cancellationToken)`.
-4. Map outcomes as follows:
+2. Create a new asynchronous DI scope.
+3. Resolve `ISampleDataSeedService` from that scope.
+4. Call `SeedAsync(item.Value.Key, cancellationToken)`.
+5. Map outcomes as follows:
 
 | Application status | Seed result |
 | --- | --- |
@@ -333,25 +353,54 @@ Key = "00000000-0000-0000-0000-000000000000"
 The key is a deployment placeholder and must match the tenant to seed after the
 developer replaces it. Do not add scenario, revision, or date options.
 
-## Controller Integration tests
+## Controller Unit Tests
 
-Add `tests/Integration.Controller/SampleDataSeedStageTests.cs`.
-Use `BaseTestWebApplicationFactory` so these tests exercise real configuration
-binding, stage ordering/registration, Application services, and PostgreSQL.
-They do not issue HTTP requests because no endpoint is part of this story.
+Add a ProjectReference from
+[`tests/Unit/YoFi.V3.Tests.Unit.csproj`](../../../tests/Unit/YoFi.V3.Tests.Unit.csproj)
+to `src/Controllers/YoFi.V3.Controllers.csproj`. This is intentionally the first
+Controllers code included in the Unit test project; referencing the project
+does not cause all Controllers classes to enter the coverage report.
 
-| Test | Summary XMLdoc | Configuration and expectation |
-| --- | --- | --- |
-| `ConfiguredTenant_SeedsCompleteSampleDataset` | Verifies a configured tenant seed item creates the default sample dataset during application startup. | Configure the tenant before the sample-data item; assert transactions, rules, splits, tenant ownership, scenario-default ordering, and expected fixed-clock date boundaries. |
-| `DuplicateSampleItems_FirstSeedsAndSecondReportsAlreadyExists` | Verifies duplicate configuration entries process independently and do not create a second dataset. | Configure the same tenant key twice; assert exactly one generated dataset. |
-| `MissingTenant_DoesNotPreventFollowingValidItem` | Verifies one missing-tenant failure is isolated from other sample-data items. | Configure a missing key followed by a valid tenant key; assert the valid tenant is seeded. |
-| `EmptyKey_DoesNotPreventFollowingValidItem` | Verifies invalid configuration is isolated from other sample-data items. | Configure an empty key followed by a valid tenant key; assert the valid tenant is seeded. |
-| `FixedUtcClock_ProducesDeterministicSampleDateRange` | Verifies stage execution uses the injected `TimeProvider` rather than server-local time. | Replace `TimeProvider`, then assert the generated historical minimum and maximum dates. |
+Add `tests/Unit/Controllers/Seeding/SampleDataSeedStageTests.cs`. Use Moq for
+`ISampleDataSeedService` and a narrow fake or mock for
+`ISeedGroupContext` and `IServiceScopeFactory`. The fake group must execute the
+operation delegate passed to `RunAsync` and capture its `SeedResult`; it must
+not replace NuxtIdentity's behavior in an integration test.
 
-If the NuxtIdentity test infrastructure does not expose seed item outcomes
-directly, database assertions and the fact that later items continue are the
-observable contract. No authorization cases are added because this path has no
-HTTP caller.
+| Test | Summary XMLdoc |
+| --- | --- |
+| `Metadata_UsesSampleDataNameAndTenantSeedOrder` | Verifies the stable stage name and order `2`, which runs after tenant creation and role seeding. |
+| `EmptyTenantKey_ReturnsFailureWithoutResolvingSeedService` | Verifies invalid placeholder configuration fails the item without creating a scope or calling Application. |
+| `SeededResult_ReturnsSeedSuccess` | Verifies a successful explicit-tenant seed maps to `SeedResult.Success`. |
+| `AlreadyExistsResult_ReturnsSeedAlreadyExists` | Verifies the transaction-count branch maps to `AlreadyExists` without a success-shaped result. |
+| `TenantNotFoundResult_ReturnsSeedFailure` | Verifies a missing tenant maps to a failed seed item. |
+| `ConfiguredItems_CreateAndDisposeScopePerItem` | Verifies each bound item is independently scoped and resolves the service with its own configured tenant key. |
+| `SeedServiceFailure_IsReportedThroughRunAsync` | Verifies exceptions remain inside the `RunAsync` callback so NuxtIdentity isolates and records the item failure. |
+| `Registration_ContainsSampleDataSeedStage` | Verifies Controller service registration includes the new stage once. |
+
+No Controller integration tests are added. The stage has no HTTP route, status
+code, serialization, or authorization contract, so `WebApplicationFactory`
+would duplicate startup and database behavior rather than isolate the adapter.
+Configuration section enumeration through `ISeedGroupContext.Items<T>()` is
+NuxtIdentity-owned behavior; this design tests that the stage binds the documented
+`SampleData` item type and correctly processes each item supplied by that
+contract.
+
+### Unit-test coverage configuration
+
+Update
+[`tests/coverlet.runsettings`](../../../tests/coverlet.runsettings) to include
+only the new Controllers seed surface in addition to the existing Application
+and Entities coverage. Extend the `Include` filter with:
+
+```text
+[YoFi.V3.Controllers]YoFi.V3.Controllers.Seeding.SampleDataSeed*
+```
+
+This includes `SampleDataSeedStage` and `SampleDataSeedOptions` without
+including other Controllers classes. Do not add the whole `YoFi.V3.Controllers`
+assembly. Coverage thresholds and exclusions for Application and Entities remain
+unchanged.
 
 ## Front End
 
@@ -389,6 +438,8 @@ None.
 - [ ] Backward compatibility is preserved for existing interactive sample-data
   calls.
 - [ ] No frontend locators or Gherkin scenarios are introduced.
+- [ ] Controllers seed mapping is unit tested, and coverage includes only the
+  new sample-data seed surface rather than the whole Controllers assembly.
 - [ ] Scenario selection, date defaults, result mapping, and duplicate-item
   behavior are specified precisely.
 - [ ] No `TBD`, placeholder, or deferred implementation decision remains.
