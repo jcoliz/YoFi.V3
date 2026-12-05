@@ -1,5 +1,5 @@
 ---
-status: Draft
+status: Approved
 target_release: V3.0
 prd_document: PRD-TENANT-DATA-ADMIN.md
 parent: Feature 2206
@@ -170,6 +170,15 @@ the startup operation and accepts no tenant input. The seed stage is responsible
 for establishing the trusted tenant context. Application code therefore has no
 tenant lookup, enumeration, creation, modification, or deletion capability;
 interactive controllers continue to use `SampleDataFeature`.
+
+The interface exists primarily as the unit-test seam for the Controllers seed
+stage. At runtime, `SampleDataFeature` provides the implementation, but the
+stage can be tested with a narrow mock instead of constructing
+`SampleDataFeature` and its generation, validation, tenant-provider, data-access,
+cache, and clock dependencies. This keeps Controllers unit tests focused on
+configuration-item processing, result mapping, context establishment, and
+scope isolation. The real seeding behavior remains covered by
+`SampleDataFeature` unit and Application integration tests.
 
 ### DataImportService
 
