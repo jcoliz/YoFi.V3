@@ -542,3 +542,91 @@ Reviewed [`docs/wip/import-export/PRD-TENANT-DATA-ADMIN.md`](docs/wip/import-exp
 - **Documentation is clear** (Technical Approach section guides implementation choices)
 
 **Ready for AI-assisted implementation** with clear requirements, comprehensive user stories, and appropriate technical guidance.
+
+---
+
+## Story 2364 Addendum (seed-data)
+
+### 1. Which clock defines the seeded date range?
+
+Story 2223 calculates defaults from the browser’s local calendar date, but seeding runs without a browser. Should the backend use:
+
+- UTC date from `TimeProvider` (recommended),
+- server/local system date, or
+- an optional configured date/timezone?
+
+This matters near midnight and for deterministic tests. The intended range should be captured explicitly in the story: first day 12 months prior through last day 3 months prior, relative to the selected clock.
+
+> A: Yes, UTC date from `TimeProvider` is good.
+
+### 2. Is “first scenario” a stable contract?
+
+The catalog currently exposes scenarios in embedded-resource load order, and each scenario has only its current revision (`SampleScenarioLoader.cs`).
+
+Should seeding:
+
+- use the first catalog item, with “first” explicitly guaranteed by ordering;
+- use a named default scenario such as `personal-finance` (recommended); or
+- use a catalog-level `Default = true` indicator?
+
+> A: Let's use first alphabetically
+
+Also, “latest available revision” does not currently mean selecting among multiple revisions—the catalog exposes one bundled revision. The criterion can be simplified to “use the revision currently exposed by the catalog.”
+
+> A: OK, sounds good
+
+### 3. Should existing rules block seeding?
+
+The story says `AlreadyExists` when the tenant has one or more **transactions**. A tenant may have matching rules but no transactions.
+
+Is transaction count intentionally the sole idempotency gate, or should any existing sample-related data cause `AlreadyExists`?
+
+My recommendation is to retain transaction count as the gate, consistent with the implemented sample-data workflow, and test the rules-only case explicitly.
+
+> A: Use transactions for simplicity. The problem case here is vanishingly small.
+
+### 4. What happens to other configured seed items after failure?
+
+The story says the seed item fails when the tenant is absent, but should that:
+
+- fail only this item and continue processing other seed items, or
+- fail/abort the complete startup seeding group?
+
+I recommend per-item failure through `group.RunAsync`, matching the existing tenant and role seeders (`TenantSeedStage.cs`), while leaving startup behavior to NuxtIdentity’s existing policy.
+
+> A: Follow the current form of the seeder. It's entire design is that one item is processed at a time, and failures in one cannot affect others
+
+### 5. Confirm the tenant-selection approach
+
+`SampleDataFeature.LoadAsync` currently requires `ITenantProvider.CurrentTenant` and `DataImportService` is also current-tenant scoped (`SampleDataFeature.cs`). There is no default tenant during identity seeding.
+
+The technical design will need to choose either:
+
+- a trusted seed-stage adapter in Controllers that sets `TenantContext` from the configured key, or
+- an explicitly tenant-targeted Application method that still preserves tenant isolation.
+
+That is primarily a design decision, but the PRD should explicitly state that this is a trusted startup-only path and does not bypass normal authorization.
+
+> A: Yes, this is the big problem. OK to state the obvious that this is a trusted startup-only path.
+
+## Minor clarifications
+
+- Replace “`AlreadyExists` state is set” with “returns `SeedResult.AlreadyExists(...)` and writes no data.”
+
+> OK
+
+- Define whether duplicate `SampleData` entries for the same tenant are independently processed and both become `AlreadyExists`/`Success`.
+
+> The first would become success, the second now already exists
+
+- Include tests for:
+  - tenant absent → failure;
+  - empty tenant → success;
+  - populated tenant → `AlreadyExists`;
+  - rerun → `AlreadyExists`;
+  - fixed clock producing deterministic dates;
+  - multiple configured tenants isolated correctly.
+
+> This is a technical design concern
+
+With the recommended answers—UTC `TimeProvider`, explicit stable default scenario, transaction-count-only idempotency, and per-item seed failure—the section is ready for technical design.
