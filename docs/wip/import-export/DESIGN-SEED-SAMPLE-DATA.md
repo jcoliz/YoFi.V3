@@ -1,0 +1,396 @@
+---
+status: Draft
+target_release: V3.0
+prd_document: PRD-TENANT-DATA-ADMIN.md
+parent: Feature 2206
+ado: Story 2364
+---
+
+# Technical Design Document: Seed Sample Data into Seeded Tenant
+
+## Scope
+
+This design covers **Story 2364: Developer - Seed Sample Data into Seeded Tenant
+(seed-data)** in [PRD-TENANT-DATA-ADMIN.md](PRD-TENANT-DATA-ADMIN.md).
+
+It covers:
+
+- Binding configured `IdentitySeeder.Deployment.SampleData` entries.
+- Resolving the target tenant and reporting a missing tenant as a failed seed item.
+- Selecting the default scenario and current revision.
+- Calculating the default historical date range from `TimeProvider`.
+- Applying the transaction-count idempotency rule.
+- Persisting the complete selected sample dataset for the explicit target tenant.
+- Processing multiple configured items independently and in configuration order.
+
+This design does not change the interactive sample-data experience, scenario
+definitions, generated records, OFX output, API endpoints, or frontend UI. Story
+2223 remains covered by [Design: Workspace Sample Data](DESIGN-SAMPLE-DATA.md).
+
+## Architectural Considerations
+
+This feature extends the existing NuxtIdentity `ISeedStage` pattern used by
+[`TenantSeedStage`](../../../src/Controllers/Tenancy/Seeding/TenantSeedStage.cs).
+It introduces no third-party dependency and does not require an ADR.
+
+The interactive sample-data path is scoped by `ITenantProvider.CurrentTenant`.
+Identity seeding has no authenticated HTTP request and therefore no current
+tenant. The design adds a narrowly scoped Application operation which accepts a
+resolved public tenant key. The operation resolves the tenant through
+`ITenantRepository`, applies the seed-specific business rules, and invokes a
+new explicit-tenant overload on the existing persistence service.
+
+This is a trusted startup-only path. It does not authorize an end user and does
+not bypass authorization on interactive routes. Normal `SampleDataFeature`
+operations continue to use the request's `ITenantProvider`.
+
+The stage runs once per configured item in a separate dependency-injection
+scope. That preserves independence after a persistence failure: records tracked
+by a failed data context are discarded before the next item is processed.
+Expected sample volume remains bounded by the existing generator limit and the
+one-year validation rule.
+
+## Design Decisions
+
+| Decision | Alternatives considered | Rationale |
+| --- | --- | --- |
+| Put seed-specific orchestration in `SampleDataFeature.SeedAsync` | Implement all behavior in the `ISeedStage`; introduce a separate seeding feature | Keeps Controllers thin while placing scenario, date, idempotency, and persistence decisions in the existing Application feature. |
+| Resolve the tenant by public key in Application | Set `TenantContext`; pass a numeric tenant ID from Controllers | Preserves a clear target-tenant operation without introducing an HTTP-shaped tenant context into seed execution. The public key is also the stable configuration identity. |
+| Return a typed seed outcome DTO | Throw for `AlreadyExists` or return `null` | Distinguishes `Seeded`, `AlreadyExists`, and `TenantNotFound` explicitly without coupling Application to `NuxtIdentity` result types. |
+| Add an explicit-tenant overload to `DataImportService.CreateAsync` | Duplicate entity construction; mutate or replace `ITenantProvider` | Reuses validation, splitting, timestamps, cache invalidation, and atomic persistence while preserving the existing current-tenant overload. |
+| Sort scenario IDs with `StringComparer.Ordinal` | Use catalog order; sort display names | The stable machine-facing ID is the resolved PRD contract and is independent of resource load order, display wording, and localization. |
+| Use the UTC date from `TimeProvider` | Server-local date; configured timezone | Matches the resolved PRD decision and makes clock boundaries deterministic with a fixed provider in tests. |
+| Set seed stage order to `2` | Assume registration order; assign the same order as tenancy | Runs after `TenantSeedStage` order `0` and `TenantRoleSeedStage` order `1`, ensuring configured tenants are available. |
+| Process each item in its own DI scope | Reuse the outer seeding scope | A failed item cannot leave a poisoned EF change tracker in use by a later item. |
+
+## Entities
+
+No entity changes are required. This feature reads existing `Tenant` and
+`Transaction` records and writes through the existing sample-data model mapping.
+
+## Data
+
+No schema, `DbContext`, migration, index, constraint, or `IDataProvider` changes
+are required.
+
+The new persistence path uses the same `IDataProvider` operations as existing
+sample loading: tenant-scoped transaction counting, `AddRange`, and one
+`SaveChangesAsync` call for the complete transaction/rule/split graph.
+
+## Data Integration Tests
+
+No Data integration tests are required because this design introduces no
+Data-layer or EF mapping changes. Persistence behavior is verified at the
+Application integration boundary below.
+
+## Application Features
+
+### Sample-data seed outcome
+
+Add the following to `src/Application/Dto/SampleDataDto.cs`:
+
+```csharp
+public enum SampleDataSeedStatus
+{
+    Seeded,
+    AlreadyExists,
+    TenantNotFound
+}
+
+public sealed record SampleDataSeedResultDto(
+    SampleDataSeedStatus Status,
+    SampleDataLoadResultDto? LoadResult = null);
+```
+
+`SampleDataSeedResultDto` reports the outcome of one startup seed operation.
+`LoadResult` is populated only for `Seeded`; it is `null` for
+`AlreadyExists` and `TenantNotFound`.
+
+### SampleDataFeature
+
+Update
+[`SampleDataFeature`](../../../src/Application/Features/SampleDataFeature.cs) with
+an `ITenantRepository` dependency and the following public method:
+
+```csharp
+Task<SampleDataSeedResultDto> SeedAsync(
+    Guid tenantKey,
+    CancellationToken cancellationToken = default)
+```
+
+The method seeds the tenant identified by `tenantKey` from bundled sample data.
+It must perform these steps in order:
+
+1. Observe cancellation.
+2. Resolve `tenantKey` through `ITenantRepository.GetTenantByKeyAsync`.
+3. Return `TenantNotFound` when the tenant does not exist.
+4. Count `Transaction` rows whose `TenantId` equals the resolved tenant ID.
+5. Return `AlreadyExists` without generating or writing records when the count
+   is greater than zero. Matching rules alone do not affect this decision.
+6. Select the scenario whose `Id` is first under `StringComparer.Ordinal`.
+7. Use that scenario's current `Revision`.
+8. Derive today's UTC `DateOnly` from `timeProvider.GetUtcNow().UtcDateTime`.
+9. Calculate the inclusive range:
+   - Start: first day of the month 12 months before the current UTC month.
+   - End: last day of the month 3 months before the current UTC month.
+10. Build a `SampleDataRequest` and reuse the existing generation and validation
+    path.
+11. Persist through the explicit-tenant `DataImportService.CreateAsync`
+    overload.
+12. Return `Seeded` with the committed `SampleDataLoadResultDto`.
+
+The method throws:
+
+- `ValidationException` when the selected scenario or generated dataset is
+  invalid.
+- `OperationCanceledException` when cancellation is observed.
+- Persistence exceptions from the data provider; it does not convert a failed
+  commit into a seeded result.
+
+The method does not read `ITenantProvider`, so it remains independent of an HTTP
+tenant context. Existing `PreviewAsync`, `LoadAsync`, and `DownloadOfx` behavior
+is unchanged.
+
+### DataImportService
+
+Update
+[`DataImportService`](../../../src/Application/Services/DataImportService.cs)
+with an explicit-tenant overload:
+
+```csharp
+Task<SampleDataCounts> CreateAsync(
+    SampleDataSet dataset,
+    long tenantId,
+    CancellationToken cancellationToken = default)
+```
+
+The method validates and atomically creates the supplied dataset for exactly
+`tenantId`. It preserves the same fresh Keys, split construction, category
+sanitization, rule audit initialization, cache invalidation, and transaction
+boundary as the existing method.
+
+The existing:
+
+```csharp
+Task<SampleDataCounts> CreateAsync(
+    SampleDataSet dataset,
+    CancellationToken cancellationToken = default)
+```
+
+remains the interactive overload and delegates using
+`ITenantProvider.CurrentTenant.Id`. No other import method gains an explicit
+tenant parameter.
+
+The Application methods do not log. Seed outcomes and exceptions are reported
+by the host seeding infrastructure.
+
+### Unit Tests
+
+Extend
+[`SampleDataFeatureTests`](../../../tests/Unit/Tests/TenantDataAdmin/SampleDataFeatureTests.cs):
+
+| Test | Summary XMLdoc |
+| --- | --- |
+| `Seed_SelectsAlphabeticallyFirstScenarioIdAndCurrentRevision` | Verifies seed selection uses ordinal scenario ID order rather than catalog/resource order or display name. |
+| `Seed_UsesTimeProviderUtcDateForHistoricalRange` | Verifies a fixed UTC clock produces the Story 2223 historical start and end dates. |
+| `Seed_MissingTenant_ReturnsTenantNotFoundWithoutWrites` | Verifies an unknown public tenant key is a non-writing `TenantNotFound` result. |
+| `Seed_TenantWithAnyTransaction_ReturnsAlreadyExistsWithoutGenerationOrWrites` | Verifies transactions for the target tenant block the seed regardless of their dates. |
+| `Seed_RulesOnlyTenant_SeedsAndTargetsExplicitTenant` | Verifies matching rules alone do not block seeding and every staged record receives the resolved tenant ID. |
+| `Seed_SecondInvocation_ReturnsAlreadyExists` | Verifies the first success is enough for a later identical invocation to become idempotent. |
+| `Seed_FailedPersistence_PropagatesAndDoesNotReportSuccess` | Verifies persistence errors do not become a success-shaped seed result or invalidate the rule cache. |
+
+Cancellation and invalid generated data continue to be covered by the existing
+sample-data loading tests. The explicit-tenant overload must be exercised in
+the staged-record assertions to prove that the ambient tenant is not used.
+
+## Application Integration Tests
+
+Extend
+[`tests/Integration.Application/Tests/TenantDataAdmin/SampleDataFeatureTests.cs`](../../../tests/Integration.Application/Tests/TenantDataAdmin/SampleDataFeatureTests.cs).
+Use the real PostgreSQL-backed `IDataProvider` and
+`ITenantRepository` implementation.
+
+### Seeded dataset contract
+
+- **Test:** `Seed_EmptyTenant_PersistsCompleteDatasetOnlyForResolvedTenant`
+- **Summary XMLdoc:** Verifies startup seeding commits the complete selected
+  transaction, split, and matching-rule graph for only the tenant identified by
+  public key.
+- **Operations:** `ITenantRepository.GetTenantByKeyAsync`,
+  tenant-scoped `IDataProvider.CountAsync`, `IDataProvider.AddRange`, and
+  `IDataProvider.SaveChangesAsync`.
+- **Provider behavior:** Proves EF mapping and one transaction commit the full
+  graph with fresh Keys, internal splits, audit values, and correct tenant IDs.
+  LINQ-to-Objects unit tests cannot prove this persistence contract.
+
+### Idempotency and cross-tenant isolation contract
+
+- **Test:** `Seed_PopulatedAndRulesOnlyTenants_ApplyTransactionCountRuleIndependently`
+- **Summary XMLdoc:** Verifies one existing transaction blocks only its tenant
+  while a rules-only second tenant still receives a complete seed.
+- **Operations:** Tenant lookup plus tenant-scoped transaction counting and
+  explicit-tenant insertion.
+- **Provider behavior:** Proves the count and all inserted rows translate to
+  correctly isolated PostgreSQL queries and that a rule in the target tenant
+  does not make the seed idempotent.
+
+### Repeat invocation contract
+
+- **Test:** `Seed_SameTenantTwice_CreatesOneDatasetThenReturnsAlreadyExists`
+- **Summary XMLdoc:** Verifies duplicate seed items create one committed copy and
+  the second invocation performs no additional writes.
+- **Operations:** First committed graph followed by a second tenant-scoped count.
+- **Provider behavior:** Proves committed data is visible to the next operation
+  and that duplicate startup items remain database-state idempotent.
+
+### Rollback contract
+
+- **Test:** `Seed_PersistenceFailure_RollsBackCompleteDatasetAndLeavesOtherTenantUnchanged`
+- **Summary XMLdoc:** Verifies an injected provider failure rolls back all seed
+  records, including splits, without affecting another tenant.
+- **Operations:** `AddRange` and failing `SaveChangesAsync` for the complete
+  graph.
+- **Provider behavior:** Only a real provider transaction can prove rollback
+  across the related entity types.
+
+The existing interactive-load integration tests continue to cover cache
+invalidation and real matching behavior; duplicate tests for the same
+persistence contract are not added.
+
+## Controllers
+
+No HTTP endpoint is added or changed. Consequently, there is no request or
+response compatibility change and no generated API client update.
+
+### SampleDataSeedStage
+
+Add
+`src/Controllers/Seeding/SampleDataSeedStage.cs`, outside
+`src/Controllers/Tenancy/`, with the following seed-stage summary:
+
+> Binds YoFi sample-data seed items, resolves them through the Application
+> sample-data feature, and maps outcomes to NuxtIdentity seed results.
+
+Implement `ISeedStage` with:
+
+```csharp
+string ISeedStage.Name => "SampleData";
+int ISeedStage.Order => 2;
+```
+
+Add a configuration-bound `SampleDataSeedOptions` class:
+
+```csharp
+public sealed class SampleDataSeedOptions
+{
+    public Guid Key { get; init; }
+}
+```
+
+For every item returned by
+`group.Items<SampleDataSeedOptions>("SampleData")`, call `group.RunAsync` once.
+Use the tenant key as the item description. Each callback must:
+
+1. Return `SeedResult.Failure(...)` when `Key` is `Guid.Empty`.
+2. Create a new asynchronous DI scope and resolve `SampleDataFeature`.
+3. Call `SeedAsync(item.Value.Key, cancellationToken)`.
+4. Map outcomes as follows:
+
+| Application status | Seed result |
+| --- | --- |
+| `Seeded` | `SeedResult.Success()` |
+| `AlreadyExists` | `SeedResult.AlreadyExists("Tenant already has transactions.")` |
+| `TenantNotFound` | `SeedResult.Failure("Tenant not found.")` |
+
+Exceptions propagate to `group.RunAsync` so the seed item is recorded as
+failed. After the callback, the item scope is disposed, and the next configured
+item is processed independently.
+
+Register the stage in
+[`src/Controllers/Extensions/ServiceCollectionExtensions.cs`](../../../src/Controllers/Extensions/ServiceCollectionExtensions.cs):
+
+```csharp
+services.AddSeedStage<SampleDataSeedStage>();
+```
+
+No exception-to-HTTP-status mapping or controller logging event is added.
+NuxtIdentity owns startup seed outcome reporting.
+
+### Backend configuration template
+
+Update [`src/BackEnd/config-template.toml`](../../../src/BackEnd/config-template.toml)
+immediately after the tenant and tenant-role examples with:
+
+```toml
+#
+# Seed sample data into a configured tenant
+#
+
+[[IdentitySeeder.Deployment.SampleData]]
+Key = "00000000-0000-0000-0000-000000000000"
+```
+
+The key is a deployment placeholder and must match the tenant to seed after the
+developer replaces it. Do not add scenario, revision, or date options.
+
+## Controller Integration tests
+
+Add `tests/Integration.Controller/SampleDataSeedStageTests.cs`.
+Use `BaseTestWebApplicationFactory` so these tests exercise real configuration
+binding, stage ordering/registration, Application services, and PostgreSQL.
+They do not issue HTTP requests because no endpoint is part of this story.
+
+| Test | Summary XMLdoc | Configuration and expectation |
+| --- | --- | --- |
+| `ConfiguredTenant_SeedsCompleteSampleDataset` | Verifies a configured tenant seed item creates the default sample dataset during application startup. | Configure the tenant before the sample-data item; assert transactions, rules, splits, tenant ownership, scenario-default ordering, and expected fixed-clock date boundaries. |
+| `DuplicateSampleItems_FirstSeedsAndSecondReportsAlreadyExists` | Verifies duplicate configuration entries process independently and do not create a second dataset. | Configure the same tenant key twice; assert exactly one generated dataset. |
+| `MissingTenant_DoesNotPreventFollowingValidItem` | Verifies one missing-tenant failure is isolated from other sample-data items. | Configure a missing key followed by a valid tenant key; assert the valid tenant is seeded. |
+| `EmptyKey_DoesNotPreventFollowingValidItem` | Verifies invalid configuration is isolated from other sample-data items. | Configure an empty key followed by a valid tenant key; assert the valid tenant is seeded. |
+| `FixedUtcClock_ProducesDeterministicSampleDateRange` | Verifies stage execution uses the injected `TimeProvider` rather than server-local time. | Replace `TimeProvider`, then assert the generated historical minimum and maximum dates. |
+
+If the NuxtIdentity test infrastructure does not expose seed item outcomes
+directly, database assertions and the fact that later items continue are the
+observable contract. No authorization cases are added because this path has no
+HTTP caller.
+
+## Front End
+
+No frontend changes are required. Configuration-driven startup seeding has no
+user interface and does not change API DTOs or generated clients.
+
+### Test IDs
+
+No test IDs are added.
+
+## Component Tests
+
+No frontend component tests are required.
+
+## Functional Tests
+
+No functional tests are added. This is a developer startup-configuration
+workflow with no browser behavior; Unit, Application integration, and seed-host
+integration tests provide the required coverage without adding Gherkin or
+Playwright infrastructure.
+
+## Open Questions
+
+None.
+
+## Completion Checklist
+
+- [ ] Every Story 2364 PRD acceptance criterion is traceable to the Application,
+  Controllers, or test sections.
+- [ ] Every section is present; untouched layers state why.
+- [ ] No endpoint changes are required, so no route contract or generated client
+  is added.
+- [ ] No new exception requires an HTTP status mapping.
+- [ ] No Data-layer schema or provider capability changes are introduced.
+- [ ] Backward compatibility is preserved for existing interactive sample-data
+  calls.
+- [ ] No frontend locators or Gherkin scenarios are introduced.
+- [ ] Scenario selection, date defaults, result mapping, and duplicate-item
+  behavior are specified precisely.
+- [ ] No `TBD`, placeholder, or deferred implementation decision remains.
+- [ ] Open Questions is empty.
+- [ ] All relative links resolve to existing source or design files.

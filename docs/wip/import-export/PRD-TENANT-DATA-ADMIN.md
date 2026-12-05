@@ -302,7 +302,8 @@ native payees. The above criteria apply, plus:
 **Technical Approach**:
 
 See the [Story 2364 Addendum](#story-2364-addendum-seed-data) for the resolved requirements and
-technical direction.
+technical direction, and [Design: Seed Sample Data](DESIGN-SEED-SAMPLE-DATA.md) for the
+implementation contract.
 
 ---
 
