@@ -289,21 +289,20 @@ native payees. The above criteria apply, plus:
       Key = "c1b14442-3129-4332-9f22-de6248342154"
       ```
 
-- [ ] If the tenant already has one or more transactions over any timeframe, the `AlreadyExists` state is set.
+- [ ] If the tenant already has one or more transactions over any timeframe, the seed item returns
+  `SeedResult.AlreadyExists(...)` and does not write data.
 - [ ] If the tenant is not found, the seeding step fails.
-- [ ] The first scenario in the list of available scenarios is chosen.
-- [ ] The latest available revision of that scenario is chosen.
-- [ ] The dates are chosen as described in Story 2223's acceptance criteria, above.
+- [ ] The scenario with the alphabetically first stable scenario ID is chosen.
+- [ ] The revision currently exposed by the scenario catalog is used.
+- [ ] The historical range is calculated from the UTC date supplied by `TimeProvider`, using the
+  defaults described in Story 2223's acceptance criteria above.
+- [ ] Configured sample-data items are processed independently. If the same tenant appears more
+  than once, the first item can succeed and each later item returns `AlreadyExists`.
 
 **Technical Approach**:
 
-- In the future, we may consider allowing more customization. For now, we just want to get something going.
-- NuxtIdentity has an extensible seeding mechanism, which is triggered by implementing `ISeedStage` in an application class.
-- See `src\Controllers\Tenancy\Seeding\TenantSeedStage.cs` for the current application-specific seeding we have.
-- This sample data seeder is MORE application-specific than everything else in `src\Controllers\Tenancy`, so I would like to keep it somewhere else. The current idea is that the `Tenancy` could be moved to a platform library in the future. But sample data is purely application-specific.
-- The Order needs to be high enough to ensure the the TenantSeedStage executes first, because it will be doing the seeding.
-- We should re-use `SampleDataFeature` as much as possible. It would be okay to add additional methods there to support this.
-- I had originally planned to implement ISeedStage using SampleDataFeature itself, however I ran aground figuring out how to get the tenant key there, when the Application doesn't have a way to work with tenants directly.
+See the [Story 2364 Addendum](#story-2364-addendum-seed-data) for the resolved requirements and
+technical direction.
 
 ---
 
@@ -547,86 +546,50 @@ Reviewed [`docs/wip/import-export/PRD-TENANT-DATA-ADMIN.md`](docs/wip/import-exp
 
 ## Story 2364 Addendum (seed-data)
 
-### 1. Which clock defines the seeded date range?
+### Resolved Behavior
 
-Story 2223 calculates defaults from the browser’s local calendar date, but seeding runs without a browser. Should the backend use:
+- The historical date range is calculated from the UTC calendar date supplied by `TimeProvider`.
+  The range follows Story 2223's defaults: from the first day of the month 12 months before the
+  current UTC month through the last day of the month 3 months before it.
+- Scenario selection is deterministic and independent of embedded-resource loading order. Select
+  the alphabetically first scenario **ID** and use the revision currently exposed by the scenario
+  catalog. Scenario display names do not participate in selection.
+- Transaction count is the sole idempotency check. If the target tenant has at least one transaction
+  in any date range, return `SeedResult.AlreadyExists(...)` and write no sample data. Existing
+  matching rules alone do not block seeding.
+- A missing tenant returns a failed result for that configured item.
+- Each configured sample-data item is processed independently with the existing
+  `group.RunAsync(...)` seeding pattern. One item's failure does not prevent other configured items
+  from being processed.
+- Duplicate items are also processed independently in configuration order. For an initially
+  empty tenant, the first item can succeed and a later duplicate item returns `AlreadyExists`.
 
-- UTC date from `TimeProvider` (recommended),
-- server/local system date, or
-- an optional configured date/timezone?
+### Technical Direction
 
-This matters near midnight and for deterministic tests. The intended range should be captured explicitly in the story: first day 12 months prior through last day 3 months prior, relative to the selected clock.
+- Extend the existing NuxtIdentity seeding mechanism with an `ISeedStage` implementation.
+- Run the sample-data stage after `TenantSeedStage`, so every configured target tenant has already
+  had an opportunity to be created.
+- Keep the seed-stage implementation outside the reusable tenancy area. Sample-data loading is
+  YoFi-specific and should not be coupled to tenancy infrastructure that may later become a
+  platform library.
+- Reuse `SampleDataFeature` and the existing sample-generation and persistence behavior as much as
+  possible. Add narrowly scoped Application methods where needed rather than duplicating
+  generation or import logic.
+- The stage must explicitly target the tenant identified by the configuration key. This is a
+  trusted startup-only path, not an end-user request and not a bypass of normal HTTP authorization.
+  The technical design must preserve tenant isolation while adapting the existing current-tenant
+  application services, either through an explicit tenant-targeted operation or a controlled
+  seed-time tenant context.
+- Do not add scenario, revision, date, or timezone customization to `config.toml` in this story.
+  Those may be considered later if there is a demonstrated need.
 
-> A: Yes, UTC date from `TimeProvider` is good.
+### Seed Item Outcomes
 
-### 2. Is “first scenario” a stable contract?
+| Existing state | Result | Writes |
+| --- | --- | --- |
+| Tenant does not exist | Failure | None |
+| Tenant has no transactions | Success | Complete selected sample dataset |
+| Tenant has one or more transactions | `AlreadyExists` | None |
+| Tenant has matching rules but no transactions | Success | Complete selected sample dataset |
 
-The catalog currently exposes scenarios in embedded-resource load order, and each scenario has only its current revision (`SampleScenarioLoader.cs`).
-
-Should seeding:
-
-- use the first catalog item, with “first” explicitly guaranteed by ordering;
-- use a named default scenario such as `personal-finance` (recommended); or
-- use a catalog-level `Default = true` indicator?
-
-> A: Let's use first alphabetically
-
-Also, “latest available revision” does not currently mean selecting among multiple revisions—the catalog exposes one bundled revision. The criterion can be simplified to “use the revision currently exposed by the catalog.”
-
-> A: OK, sounds good
-
-### 3. Should existing rules block seeding?
-
-The story says `AlreadyExists` when the tenant has one or more **transactions**. A tenant may have matching rules but no transactions.
-
-Is transaction count intentionally the sole idempotency gate, or should any existing sample-related data cause `AlreadyExists`?
-
-My recommendation is to retain transaction count as the gate, consistent with the implemented sample-data workflow, and test the rules-only case explicitly.
-
-> A: Use transactions for simplicity. The problem case here is vanishingly small.
-
-### 4. What happens to other configured seed items after failure?
-
-The story says the seed item fails when the tenant is absent, but should that:
-
-- fail only this item and continue processing other seed items, or
-- fail/abort the complete startup seeding group?
-
-I recommend per-item failure through `group.RunAsync`, matching the existing tenant and role seeders (`TenantSeedStage.cs`), while leaving startup behavior to NuxtIdentity’s existing policy.
-
-> A: Follow the current form of the seeder. It's entire design is that one item is processed at a time, and failures in one cannot affect others
-
-### 5. Confirm the tenant-selection approach
-
-`SampleDataFeature.LoadAsync` currently requires `ITenantProvider.CurrentTenant` and `DataImportService` is also current-tenant scoped (`SampleDataFeature.cs`). There is no default tenant during identity seeding.
-
-The technical design will need to choose either:
-
-- a trusted seed-stage adapter in Controllers that sets `TenantContext` from the configured key, or
-- an explicitly tenant-targeted Application method that still preserves tenant isolation.
-
-That is primarily a design decision, but the PRD should explicitly state that this is a trusted startup-only path and does not bypass normal authorization.
-
-> A: Yes, this is the big problem. OK to state the obvious that this is a trusted startup-only path.
-
-## Minor clarifications
-
-- Replace “`AlreadyExists` state is set” with “returns `SeedResult.AlreadyExists(...)` and writes no data.”
-
-> OK
-
-- Define whether duplicate `SampleData` entries for the same tenant are independently processed and both become `AlreadyExists`/`Success`.
-
-> The first would become success, the second now already exists
-
-- Include tests for:
-  - tenant absent → failure;
-  - empty tenant → success;
-  - populated tenant → `AlreadyExists`;
-  - rerun → `AlreadyExists`;
-  - fixed clock producing deterministic dates;
-  - multiple configured tenants isolated correctly.
-
-> This is a technical design concern
-
-With the recommended answers—UTC `TimeProvider`, explicit stable default scenario, transaction-count-only idempotency, and per-item seed failure—the section is ready for technical design.
+The requirements are ready for technical design.
