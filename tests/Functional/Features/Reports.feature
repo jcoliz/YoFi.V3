@@ -32,8 +32,8 @@ Feature: Reports
     Scenario Outline: View a representative financial report
       When user visits the "Reports" page
       Then page heading is "Reports"
-      And the selected report should be "Expenses"
       When I select the <Report> report
+      Then the selected report should be <Report>
       Then the displayed report should be <Report>
 
       # Gherkin.Generator issue #39 to support dynamic category values
@@ -175,8 +175,9 @@ Feature: Reports
 
   @category:story-2346
   @category:report-drilldown
-  Rule: Users can investigate the transactions behind report values
+  Rule: [User Can] investigate the transactions behind report values
 
+    @category:smoke
     Scenario: Investigating a subtotal row opens its annual transactions
       Given I have a workspace with the following transactions:
         | Date       | Payee              | Amount | Category       |
@@ -278,10 +279,11 @@ Feature: Reports
 
   @category:story-2344
   @category:report-summary
-  Rule: Financial Summary Report
+  Rule: [User Can] View a report summarizing their financial situation
 
     @pri:1
     @id:1
+    @category:smoke
     Scenario: View the annual financial summary
       Given I have a workspace with the following transactions:
         | Date       | Payee       | Amount   | Category          |

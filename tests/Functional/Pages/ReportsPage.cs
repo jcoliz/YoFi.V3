@@ -12,7 +12,11 @@ public class ReportsPage(IPage page) : BasePage(page)
     private ILocator ReportSelector => Page.GetByTestId("report-selector");
     private ILocator YearSelector => Page.GetByTestId("report-year-selector");
     private ILocator ReportResult => Page.GetByTestId("report-result");
-    private ILocator ReportTable => ReportResult.GetByTestId("report-table");
+    /// <summary>
+    /// Returns the active report table. Summary pages have multiple tables, so summary assertions
+    /// scope through the summary section locators; detail routes expose this as the single table.
+    /// </summary>
+    private ILocator ReportTable => Page.GetByTestId("report-table").First;
     private ILocator SummaryCollection => Page.GetByTestId("report-summary");
     private ILocator SelectedReport => ReportSelector.Locator("option:checked");
     private ILocator ReportHeading => ReportResult.GetByRole(AriaRole.Heading);
@@ -57,8 +61,27 @@ public class ReportsPage(IPage page) : BasePage(page)
     /// </summary>
     public async Task SelectReportAsync(string name)
     {
-        await ReportTable.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+        await ReportSelector.WaitForAsync(new() { State = WaitForSelectorState.Visible });
         await ReportSelector.SelectOptionAsync(new SelectOptionValue { Label = name });
+        var reportId = name switch
+        {
+            "Summary" => "",
+            "Income" => "income",
+            "Taxes" => "taxes",
+            "Expenses" => "expenses",
+            "Savings" => "savings",
+            "Transfers" => "transfers",
+            "Income Detail" => "income-detail",
+            "Taxes Detail" => "taxes-detail",
+            "Expenses Detail" => "expenses-detail",
+            "Savings Detail" => "savings-detail",
+            "All" => "all",
+            "All Detail" => "all-detail",
+            _ => throw new ArgumentException($"Unsupported report name '{name}'.", nameof(name))
+        };
+        await Page.WaitForURLAsync(reportId.Length == 0
+            ? new Regex(@"/reports(?:\?|$)")
+            : new Regex($@"/reports/{Regex.Escape(reportId)}(?:\?|$)", RegexOptions.IgnoreCase));
         await ExpectDisplayedReportAsync(name);
     }
 

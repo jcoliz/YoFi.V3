@@ -337,8 +337,9 @@ commit, and wait for the user before starting the next one.
 
 ### 9.3 Full suite
 
-After the last scenario:
+After the last scenario is committed:
 
+- [ ] First run the functional test suite for just the current fixture, e.g. `.\scripts\Run-Tests.ps1 -Functional -Filter Name~Reports_Feature_Tests`
 - [ ] Run the complete functional suite against the containers: `.\scripts\Run-Tests.ps1 -Functional`
 - [ ] Fix any failures. Do not proceed to merge with a red suite.
 
@@ -348,7 +349,6 @@ After the last scenario:
 
 ### 10.1 Documentation
 
-- [ ] Confirm the build reports no documentation-policy violations.
 - [ ] Update README files if a new pattern was introduced (frontend, test projects, scripts).
 - [ ] Add an ADR in [`docs/adr`](../adr/README.md) if the design introduced a significant architectural
       decision.
