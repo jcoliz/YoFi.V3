@@ -28,6 +28,8 @@ public static class ServiceCollectionExtensions
         services.AddSingleton(new SampleScenarioLoader());
         services.AddSingleton<SampleDataGenerator>();
         services.AddScoped<DataImportService>();
+        services.AddScoped<ISampleDataSeedService>(provider =>
+            provider.GetRequiredService<SampleDataFeature>());
         services.AddScoped<IWorkbookImportFormatDetector, OriginalYoFiWorkbookFormatDetector>();
         services.AddScoped<IWorkbookImportFormatDetector, NativeYoFiV3WorkbookFormatDetector>();
         services.AddScoped<IImportWorksheetHandler, OriginalYoFiPayeeWorksheetHandler>();

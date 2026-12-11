@@ -85,7 +85,132 @@ public class SampleDataFeatureTests
         using var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
         using var scope = provider.CreateScope();
         var feature = scope.ServiceProvider.GetRequiredService<SampleDataFeature>();
+        var seedService = scope.ServiceProvider.GetRequiredService<ISampleDataSeedService>();
         Assert.That(feature.GetScenarios().Single().EntityTypes, Is.EqualTo(new[] { "Transactions", "PayeeMatchingRules" }));
+        Assert.That(seedService, Is.SameAs(feature));
+    }
+
+    [Test]
+    public async Task Seed_SelectsAlphabeticallyFirstScenarioIdAndCurrentRevision()
+    {
+        var zeta = """
+            id = "zeta"
+            revision = 9
+            name = "Zeta"
+            description = "Zeta scenario"
+
+            [[patterns]]
+            id = "pattern"
+            category = "Income"
+            payees = ["Zeta"]
+            annual_amount = "-1200.00"
+            frequency = "monthly"
+            repeats = 1
+            amount_jitter = "none"
+            date_jitter = "none"
+            """;
+        var alpha = zeta.Replace("zeta", "alpha").Replace("Zeta", "Alpha").Replace("revision = 9", "revision = 4");
+        var loader = new SampleScenarioLoader([("zeta.toml", zeta), ("alpha.toml", alpha)]);
+        var feature = new SampleDataFeature(loader, new SampleDataGenerator(), _importer, _tenant, _data.Object,
+            new RegexValidationService(), _timeProvider.Object);
+        _data.Setup(d => d.CountAsync(It.IsAny<IQueryable<Transaction>>())).ReturnsAsync(0);
+
+        var result = await feature.SeedAsync();
+
+        Assert.That(result.Status, Is.EqualTo(SampleDataSeedStatus.Seeded));
+        Assert.That(result.LoadResult!.Inputs.ScenarioId, Is.EqualTo("alpha"));
+        Assert.That(result.LoadResult.Inputs.Revision, Is.EqualTo(4));
+    }
+
+    [Test]
+    public async Task Seed_UsesTimeProviderUtcDateForHistoricalRange()
+    {
+        _timeProvider.Setup(time => time.GetUtcNow())
+            .Returns(new DateTimeOffset(2040, 7, 1, 12, 0, 0, TimeSpan.Zero));
+        _data.Setup(d => d.CountAsync(It.IsAny<IQueryable<Transaction>>())).ReturnsAsync(0);
+
+        var result = await _feature.SeedAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.LoadResult!.Inputs.StartDate, Is.EqualTo(new DateOnly(2039, 7, 1)));
+            Assert.That(result.LoadResult.Inputs.EndDate, Is.EqualTo(new DateOnly(2040, 4, 30)));
+        }
+    }
+
+    [Test]
+    public async Task Seed_TenantWithAnyTransaction_ReturnsAlreadyExistsWithoutGenerationOrWrites()
+    {
+        _data.Setup(d => d.CountAsync(It.IsAny<IQueryable<Transaction>>())).ReturnsAsync(1);
+
+        var result = await _feature.SeedAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(SampleDataSeedStatus.AlreadyExists));
+            Assert.That(result.LoadResult, Is.Null);
+            Assert.That(_staged, Is.Empty);
+        }
+        _data.Verify(d => d.AddRange(It.IsAny<IEnumerable<IModel>>()), Times.Never);
+        _data.Verify(d => d.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Test]
+    public async Task Seed_RulesOnlyTenant_UsesCurrentTenantContext()
+    {
+        _data.Setup(d => d.CountAsync(It.IsAny<IQueryable<Transaction>>())).ReturnsAsync(0);
+
+        var result = await _feature.SeedAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Status, Is.EqualTo(SampleDataSeedStatus.Seeded));
+            Assert.That(_staged, Is.Not.Empty);
+            Assert.That(_staged.OfType<BaseTenantModel>().Select(record => record.TenantId),
+                Is.All.EqualTo(42));
+        }
+    }
+
+    [Test]
+    public async Task Seed_SecondInvocation_ReturnsAlreadyExists()
+    {
+        var transactionCount = 0;
+        _data.Setup(d => d.CountAsync(It.IsAny<IQueryable<Transaction>>()))
+            .Returns(() => Task.FromResult(transactionCount));
+        _data.Setup(d => d.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .Returns(() =>
+            {
+                transactionCount = 1;
+                return Task.FromResult(1);
+            });
+
+        var first = await _feature.SeedAsync();
+        var second = await _feature.SeedAsync();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(first.Status, Is.EqualTo(SampleDataSeedStatus.Seeded));
+            Assert.That(second.Status, Is.EqualTo(SampleDataSeedStatus.AlreadyExists));
+            Assert.That(second.LoadResult, Is.Null);
+        }
+        _data.Verify(d => d.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Test]
+    public async Task Seed_FailedPersistence_PropagatesAndDoesNotReportSuccess()
+    {
+        _cache.Set(PayeeMatchingRuleFeature.CacheKey(42), "existing");
+        _data.Setup(d => d.CountAsync(It.IsAny<IQueryable<Transaction>>())).ReturnsAsync(0);
+        _data.Setup(d => d.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("Seed commit failed"));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _feature.SeedAsync());
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(error!.Message, Is.EqualTo("Seed commit failed"));
+            Assert.That(_cache.Get<string>(PayeeMatchingRuleFeature.CacheKey(42)), Is.EqualTo("existing"));
+        }
     }
 
     [Test]

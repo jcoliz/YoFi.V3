@@ -48,7 +48,7 @@ public sealed class SampleDataFeature(
     ITenantProvider tenantProvider,
     IDataProvider dataProvider,
     IRegexValidationService regexValidationService,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider) : ISampleDataSeedService
 {
     /// <summary>Returns display metadata, current revisions, and supported entity types for bundled scenarios.</summary>
     /// <returns>An immutable catalog without generation defaults or workspace-specific data.</returns>
@@ -84,6 +84,41 @@ public sealed class SampleDataFeature(
         var dataset = Generate(request);
         var created = await importer.CreateAsync(dataset, cancellationToken);
         return new SampleDataLoadResultDto(request, created, new(0, 0));
+    }
+
+    /// <summary>Seeds the established current tenant once using the default scenario and historical UTC date range.</summary>
+    /// <param name="cancellationToken">Token observed before counting and passed to persistence.</param>
+    /// <returns>Seeded counts after commit, or an already-existing result for a populated tenant.</returns>
+    /// <exception cref="ValidationException">The selected scenario or generated dataset is invalid.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation is observed before counting or persistence.</exception>
+    public async Task<SampleDataSeedResultDto> SeedAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var tenantId = tenantProvider.CurrentTenant.Id;
+        var existing = await dataProvider.CountAsync(
+            dataProvider.Get<Transaction>().Where(transaction => transaction.TenantId == tenantId));
+        if (existing > 0)
+        {
+            return new SampleDataSeedResultDto(SampleDataSeedStatus.AlreadyExists);
+        }
+
+        var scenario = loader.Scenarios
+            .OrderBy(item => item.Id, StringComparer.Ordinal)
+            .First();
+        var today = timeProvider.GetUtcNow().UtcDateTime;
+        var currentMonth = new DateOnly(today.Year, today.Month, 1);
+        var start = currentMonth.AddMonths(-12);
+        var endMonth = currentMonth.AddMonths(-3);
+        var end = endMonth.AddMonths(1).AddDays(-1);
+        var request = new SampleDataRequest(scenario.Id, scenario.Revision, start, end);
+
+        cancellationToken.ThrowIfCancellationRequested();
+        var dataset = Generate(request);
+        var created = await importer.CreateAsync(dataset, cancellationToken);
+        return new SampleDataSeedResultDto(
+            SampleDataSeedStatus.Seeded,
+            new SampleDataLoadResultDto(request, created, new(0, 0)));
     }
 
     /// <summary>Generates an OFX attachment using the same occurrences and identities as direct loading.</summary>

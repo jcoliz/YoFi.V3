@@ -39,6 +39,22 @@ public record SampleDataPreviewDto(SampleDataRequest Inputs, SampleDataCounts Co
 /// <param name="Updated">Updated counts; always zero because sample loading is create-only.</param>
 public record SampleDataLoadResultDto(SampleDataRequest Inputs, SampleDataCounts Created, SampleDataCounts Updated);
 
+/// <summary>Outcome of one startup sample-data seed operation.</summary>
+public enum SampleDataSeedStatus
+{
+    /// <summary>The complete sample dataset was committed for the tenant.</summary>
+    Seeded,
+    /// <summary>The tenant already has one or more transactions.</summary>
+    AlreadyExists
+}
+
+/// <summary>Reports whether startup seeding created a dataset or found an existing transaction.</summary>
+/// <param name="Status">Whether the selected tenant was seeded or already populated.</param>
+/// <param name="LoadResult">Committed load counts for a seeded tenant; null when data already exists.</param>
+public sealed record SampleDataSeedResultDto(
+    SampleDataSeedStatus Status,
+    SampleDataLoadResultDto? LoadResult = null);
+
 /// <summary>Tenant-free, key-free transaction and rule inputs for a whole-set import.</summary>
 /// <param name="Transactions">Generated transactions within the inclusive requested range.</param>
 /// <param name="Rules">Rules covering all scenario merchant alternatives, regardless of occurrences in the range.</param>
