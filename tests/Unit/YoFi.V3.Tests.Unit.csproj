@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Application\YoFi.V3.Application.csproj" />
+    <ProjectReference Include="..\..\src\Controllers\YoFi.V3.Controllers.csproj" />
   </ItemGroup>
 
   <ItemGroup>

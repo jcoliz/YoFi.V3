@@ -5,7 +5,7 @@ using YoFi.V3.Entities.Tenancy.Providers;
 namespace YoFi.V3.Controllers.Tenancy.Context;
 
 /// <summary>
-/// Manages the current tenant context for the HTTP request.
+/// Manages the current tenant context for an authenticated HTTP request or a trusted seed-item scope.
 /// </summary>
 /// <param name="tenantRepository">Repository for tenant data operations.</param>
 /// <remarks>
@@ -16,8 +16,11 @@ namespace YoFi.V3.Controllers.Tenancy.Context;
 ///
 /// This service maintains the current tenant for the request scope and implements
 /// <see cref="ITenantProvider"/> to provide tenant information to other services.
-/// The tenant context is set by <see cref="TenantContextMiddleware"/> early in the
-/// request pipeline.
+/// In an HTTP request, the tenant context is set by <see cref="TenantContextMiddleware"/> early in the
+/// request pipeline. In a trusted startup seed-item scope, call
+/// <see cref="SetCurrentTenantAsync"/> after creating a separate scope and before resolving tenant-scoped services.
+/// Startup seeding must use this public method and the same <see cref="ITenantProvider"/> alias; it must not
+/// assign <see cref="CurrentTenant"/> through an ad hoc setter.
 /// </remarks>
 public class TenantContext(ITenantRepository tenantRepository): ITenantProvider
 {

@@ -78,3 +78,10 @@ Description = "This is the demo tenant."
 Key = "00000000-0000-0000-0000-000000000000"
 UserName = "Tester"
 Role = "Owner"
+
+#
+# Seed sample data into a configured tenant
+#
+
+[[IdentitySeeder.Deployment.SampleData]]
+Key = "00000000-0000-0000-0000-000000000000"

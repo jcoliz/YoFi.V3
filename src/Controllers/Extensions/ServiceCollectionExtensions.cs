@@ -9,6 +9,7 @@ using NuxtIdentity.AspNetCore.Extensions;
 using YoFi.V3.Application.Dto;
 using YoFi.V3.Application.Validation;
 using YoFi.V3.Controllers.Middleware;
+using YoFi.V3.Controllers.Seeding;
 using YoFi.V3.Controllers.Tenancy.Seeding;
 
 namespace YoFi.V3.Controllers.Extensions;
@@ -50,6 +51,7 @@ public static class ServiceCollectionExtensions
         // Add tenancy seeders
         services.AddSeedStage<TenantSeedStage>();
         services.AddSeedStage<TenantRoleSeedStage>();
+        services.AddSeedStage<SampleDataSeedStage>();
 
         // Customize validation responses with a trace ID for diagnostics.
         services.Configure<ApiBehaviorOptions>(options =>
