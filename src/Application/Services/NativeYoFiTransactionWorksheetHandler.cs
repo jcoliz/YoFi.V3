@@ -100,7 +100,7 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
         return transactions.ToImmutable();
     }
 
-    private static NativeTransactionImportDto? ParseTransaction(
+    private NativeTransactionImportDto? ParseTransaction(
         IXLWorksheet worksheet,
         HeaderMap headers,
         int row,
@@ -110,37 +110,90 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
     {
         if (!TryReadKey(worksheet, headers, row, seenKeys, out var key, skippedRows))
             return null;
-        if (!TryDate(worksheet, headers, row, out var date))
-        {
-            skippedRows.Add(new DataImportIssueDto(row, "Date", "invalid_value", "Date must be a valid date.", true));
+        if (!TryReadRequiredTransactionFields(
+                worksheet,
+                headers,
+                row,
+                skippedRows,
+                out var date,
+                out var payee,
+                out var amount))
             return null;
-        }
-        if (!TryText(worksheet, headers, row, "Payee", out var payee))
-        {
-            skippedRows.Add(new DataImportIssueDto(row, "Payee", "invalid_value", "Payee must be text.", true));
-            return null;
-        }
-        if (!TryDecimal(worksheet, headers, row, "Amount", out var amount))
-        {
-            skippedRows.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal.", true));
-            return null;
-        }
 
         TryText(worksheet, headers, row, "Source", out var source);
         TryText(worksheet, headers, row, "ExternalId", out var externalId);
         TryText(worksheet, headers, row, "Memo", out var memo);
         TryText(worksheet, headers, row, "Category", out var rawCategory);
         var category = ParseCategory(rawCategory);
-        var dto = new TransactionEditDto(date, amount, payee.Trim(), Blank(memo), Blank(source), Blank(externalId), category);
-        var validation = validator.Validate(dto);
-        if (!validation.IsValid)
-        {
-            foreach (var failure in validation.Errors)
-                skippedRows.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage, true));
+        if (!TryValidateSplitGraph(key, category, amount, row, skippedRows))
             return null;
-        }
+        var dto = new TransactionEditDto(date, amount, payee.Trim(), Blank(memo), Blank(source), Blank(externalId), category);
+        if (!TryValidateTransaction(dto, validator, row, skippedRows))
+            return null;
 
         return new NativeTransactionImportDto(key, date, amount, payee.Trim(), Blank(memo), Blank(source), Blank(externalId), category);
+    }
+
+    private bool TryValidateSplitGraph(
+        Guid? key,
+        string? category,
+        decimal amount,
+        int row,
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
+    {
+        if (!string.Equals(category, "SPLIT", StringComparison.OrdinalIgnoreCase)
+            || !key.HasValue
+            || HasValidNativeSplitGraph(key.Value, amount))
+            return true;
+
+        skippedRows.Add(new DataImportIssueDto(row, "Category", "split_sum_mismatch",
+            "Split amounts must sum to the transaction amount.", true));
+        return false;
+    }
+
+    private static bool TryReadRequiredTransactionFields(
+        IXLWorksheet worksheet,
+        HeaderMap headers,
+        int row,
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows,
+        out DateOnly date,
+        out string payee,
+        out decimal amount)
+    {
+        date = default;
+        payee = string.Empty;
+        amount = 0;
+        if (!TryDate(worksheet, headers, row, out date))
+        {
+            skippedRows.Add(new DataImportIssueDto(row, "Date", "invalid_value", "Date must be a valid date.", true));
+            return false;
+        }
+        if (!TryText(worksheet, headers, row, "Payee", out payee))
+        {
+            skippedRows.Add(new DataImportIssueDto(row, "Payee", "invalid_value", "Payee must be text.", true));
+            return false;
+        }
+        if (!TryDecimal(worksheet, headers, row, "Amount", out amount))
+        {
+            skippedRows.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal.", true));
+            return false;
+        }
+        return true;
+    }
+
+    private static bool TryValidateTransaction(
+        TransactionEditDto dto,
+        TransactionEditDtoValidator validator,
+        int row,
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
+    {
+        var validation = validator.Validate(dto);
+        if (validation.IsValid)
+            return true;
+
+        foreach (var failure in validation.Errors)
+            skippedRows.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage, true));
+        return false;
     }
 
     private static bool TryReadKey(
@@ -180,6 +233,44 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
         return string.Equals(rawCategory.Trim(), "SPLIT", StringComparison.OrdinalIgnoreCase)
             ? "SPLIT"
             : CategoryHelper.SanitizeCategory(rawCategory);
+    }
+
+    private bool HasValidNativeSplitGraph(Guid transactionKey, decimal transactionAmount)
+    {
+        if (_workbook is null || !_workbook.TryGetWorksheet("Splits", out var splitsWorksheet))
+            return false;
+
+        var headers = ReadHeaders(splitsWorksheet);
+        if (!headers.Columns.TryGetValue("TransactionKey", out var transactionKeyColumn)
+            || !headers.Columns.TryGetValue("Amount", out var amountColumn))
+            return false;
+
+        var matchingAmounts = splitsWorksheet.RowsUsed()
+            .Skip(1)
+            .Select(row => TryReadNativeSplitAmount(
+                row,
+                transactionKey,
+                transactionKeyColumn,
+                amountColumn))
+            .Where(amount => amount.HasValue)
+            .Select(amount => amount!.Value)
+            .ToArray();
+        return matchingAmounts.Length > 0
+            && matchingAmounts.Sum() == transactionAmount;
+    }
+
+    private static decimal? TryReadNativeSplitAmount(
+        IXLRow row,
+        Guid transactionKey,
+        int transactionKeyColumn,
+        int amountColumn)
+    {
+        var keyText = row.Cell(transactionKeyColumn).GetString().Trim();
+        if (!Guid.TryParse(keyText, out var key) || key != transactionKey)
+            return null;
+        return row.Cell(amountColumn).TryGetValue(out decimal amount)
+            ? amount
+            : null;
     }
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();

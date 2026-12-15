@@ -222,6 +222,194 @@ public class TenantDataImportFeatureTests : FeatureTestBase
         }
     }
 
+    [Test]
+    public async Task Import_OriginalTransactionsWithInvalidRow_CreatesOnlyValidTenantGraph()
+    {
+        // Given: one valid original transaction and one zero-amount transaction in the same workbook
+        var otherTenantTransaction = new Transaction
+        {
+            TenantId = _otherTenant.Id,
+            Date = new DateOnly(2026, 2, 1),
+            Payee = "Other tenant",
+            Amount = 99m
+        };
+        _context.Transactions.Add(otherTenantTransaction);
+        await _context.SaveChangesAsync();
+
+        var file = NamedWorkbook(
+            ("Transaction", ["ID", "Timestamp", "Payee", "Amount", "Category", "Memo", "BankReference", "ReceiptUrl"],
+                [[101, "2026-02-03 10:30", "Valid Coffee", 12.50m, " food : drinks ", "Morning", "BANK-101", "ignored"],
+                 [102, "2026-02-04 10:30", "Zero Coffee", 0m, "Food", "Invalid", "BANK-102", "ignored"]]));
+
+        // When: preview and confirmed import process the valid subset
+        var preview = _service.Preview(file);
+        var result = await _service.ImportAsync(file, preview.Sha256);
+        _context.ChangeTracker.Clear();
+
+        // Then: only the valid graph is persisted in the target tenant
+        var targetTransactions = await _context.Transactions
+            .Where(item => item.TenantId == _targetTenant.Id)
+            .Include(item => item.Splits)
+            .ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.Worksheets.Single().ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single().FailedRecordCount, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single().Created, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single().Failed, Is.EqualTo(1));
+            Assert.That(targetTransactions, Has.Count.EqualTo(1));
+            Assert.That(targetTransactions.Single().Payee, Is.EqualTo("Valid Coffee"));
+            Assert.That(targetTransactions.Single().Splits, Has.Count.EqualTo(1));
+            Assert.That(await _context.Transactions.CountAsync(item => item.TenantId == _otherTenant.Id), Is.EqualTo(1));
+            Assert.That(await _context.Transactions
+                .Where(item => item.TenantId == _otherTenant.Id)
+                .Select(item => item.Payee)
+                .SingleAsync(), Is.EqualTo("Other tenant"));
+        }
+    }
+
+    [Test]
+    public async Task Import_NativeTransactionsWithInvalidRow_PreservesValidGraphs()
+    {
+        // Given: an existing target transaction and an other-tenant transaction
+        var existingKey = Guid.NewGuid();
+        var existing = new Transaction
+        {
+            Key = existingKey,
+            TenantId = _targetTenant.Id,
+            Date = new DateOnly(2026, 1, 1),
+            Payee = "Old Payee",
+            Amount = 25m
+        };
+        existing.Splits.Add(new Split
+        {
+            Amount = 25m,
+            Category = "Old",
+            Order = 0
+        });
+        var other = new Transaction
+        {
+            TenantId = _otherTenant.Id,
+            Date = new DateOnly(2026, 1, 2),
+            Payee = "Other tenant",
+            Amount = 75m
+        };
+        _context.Transactions.AddRange(existing, other);
+        await _context.SaveChangesAsync();
+
+        var file = NamedWorkbook(
+            ("Metadata", ["Name", "Value"], [["Format", "YoFi.V3"]]),
+            ("Transactions", ["Key", "Date", "Payee", "Amount", "Source", "ExternalId", "Memo", "Category"],
+                [[existingKey.ToString("D"), "2026-02-03", "Updated Payee", 25m, "Checking", "EXT-1", "Updated memo", "Old"],
+                 [Guid.NewGuid().ToString("D"), "2026-02-04", "Zero Payee", 0m, "Checking", "ZERO", "", "Food"]]));
+
+        // When: preview and import validate independently
+        var preview = _service.Preview(file);
+        var result = await _service.ImportAsync(file, preview.Sha256);
+        _context.ChangeTracker.Clear();
+
+        // Then: the existing target transaction is updated and the invalid row is not created
+        var targetTransactions = await _context.Transactions
+            .Where(item => item.TenantId == _targetTenant.Id)
+            .Include(item => item.Splits)
+            .ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.Worksheets.Single(item => item.WorksheetName == "Transactions").ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single(item => item.WorksheetName == "Transactions").FailedRecordCount, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single(item => item.WorksheetName == "Transactions").Updated, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single(item => item.WorksheetName == "Transactions").Failed, Is.EqualTo(1));
+            Assert.That(targetTransactions, Has.Count.EqualTo(1));
+            Assert.That(targetTransactions.Single().Payee, Is.EqualTo("Updated Payee"));
+            Assert.That(targetTransactions.Single().ExternalId, Is.EqualTo("EXT-1"));
+            Assert.That(await _context.Transactions.CountAsync(item => item.TenantId == _otherTenant.Id), Is.EqualTo(1));
+            Assert.That(await _context.Transactions
+                .Where(item => item.TenantId == _otherTenant.Id)
+                .Select(item => item.Payee)
+                .SingleAsync(), Is.EqualTo("Other tenant"));
+        }
+    }
+
+    [Test]
+    public async Task Import_NativeSplitGraphWithInvalidSplit_FailsGraphWithoutBlockingIndependentRows()
+    {
+        // Given: an unbalanced native split transaction and an independent simple transaction
+        var badKey = Guid.NewGuid();
+        var validKey = Guid.NewGuid();
+        var file = NamedWorkbook(
+            ("Metadata", ["Name", "Value"], [["Format", "YoFi.V3"]]),
+            ("Transactions", ["Key", "Date", "Payee", "Amount", "Source", "ExternalId", "Memo", "Category"],
+                [[badKey.ToString("D"), "2026-02-03", "Unbalanced", 10m, "", "", "", "SPLIT"],
+                 [validKey.ToString("D"), "2026-02-04", "Valid Simple", 6m, "", "", "", "Food"]]),
+            ("Splits", ["Key", "TransactionKey", "Amount", "Category", "Memo", "Order"],
+                [[Guid.NewGuid().ToString("D"), badKey.ToString("D"), 4m, "Food", "Only split", 0]]));
+
+        // When: preview and import process the workbook
+        var preview = _service.Preview(file);
+        var result = await _service.ImportAsync(file, preview.Sha256);
+        _context.ChangeTracker.Clear();
+
+        // Then: the invalid graph is absent and the independent transaction persists
+        var targetTransactions = await _context.Transactions
+            .Where(item => item.TenantId == _targetTenant.Id)
+            .Include(item => item.Splits)
+            .ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.Worksheets.Single(item => item.WorksheetName == "Transactions").FailedRecordCount, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single(item => item.WorksheetName == "Transactions").Created, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single(item => item.WorksheetName == "Splits").Failed, Is.EqualTo(1));
+            Assert.That(targetTransactions, Has.Count.EqualTo(1));
+            Assert.That(targetTransactions.Single().Payee, Is.EqualTo("Valid Simple"));
+            Assert.That(targetTransactions.Single().Splits, Has.Count.EqualTo(1));
+            Assert.That(targetTransactions.Any(item => item.Key == badKey), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task Import_OriginalPayeeRowsWithValidationFailure_CreatesValidRulesOnly()
+    {
+        // Given: a stale tenant rule cache and one valid one invalid original payee row
+        var cacheKey = $"payee-rules:{_targetTenant.Id}";
+        _cache.Set(cacheKey, "stale");
+        var other = new PayeeMatchingRule
+        {
+            TenantId = _otherTenant.Id,
+            PayeePattern = "Other",
+            Category = "Unchanged"
+        };
+        _context.PayeeMatchingRules.Add(other);
+        await _context.SaveChangesAsync();
+        Assert.That(await _rulesFeature.GetRulesAsync(), Is.Not.Null);
+
+        var file = Workbook(
+            ["ID", "Name", "Category", "Selected"],
+            [["12", "/AMAZON.*/", "shopping: food", "TRUE"],
+             ["13", "/(?=coffee)/", "Shopping", "FALSE"]]);
+
+        // When: preview and import process the workbook
+        var preview = _service.Preview(file);
+        var result = await _service.ImportAsync(file, preview.Sha256);
+        _context.ChangeTracker.Clear();
+
+        // Then: only the valid rule is created and tenant cache state is refreshed
+        var targetRules = await _context.PayeeMatchingRules
+            .Where(rule => rule.TenantId == _targetTenant.Id)
+            .ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.Worksheets.Single().ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single().FailedRecordCount, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single().Created, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single().Failed, Is.EqualTo(1));
+            Assert.That(targetRules, Has.Count.EqualTo(1));
+            Assert.That(targetRules.Single().PayeePattern, Is.EqualTo("AMAZON.*"));
+            Assert.That(await _context.PayeeMatchingRules.CountAsync(rule => rule.TenantId == _otherTenant.Id), Is.EqualTo(1));
+            Assert.That(_cache.TryGetValue(cacheKey, out _), Is.False);
+            Assert.That((await _rulesFeature.GetRulesAsync()).Items, Has.Count.EqualTo(1));
+        }
+    }
+
 
     private static byte[] NamedWorkbook(params (string Name, string[] Headers, object[][] Rows)[] worksheets)
     {

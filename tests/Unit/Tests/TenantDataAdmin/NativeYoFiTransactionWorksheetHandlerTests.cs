@@ -66,6 +66,44 @@ public class NativeYoFiTransactionWorksheetHandlerTests
         }
     }
 
+    [TestCase("MISSING")]
+    [TestCase("UNBALANCED")]
+    [TestCase("BALANCED")]
+    public void Preview_SplitCategoryRequiresMatchingNativeSplitGraph(string splitCase)
+    {
+        var transactionKey = Guid.NewGuid();
+        using var workbook = Workbook(
+            ["Key", "Date", "Payee", "Amount", "Category"],
+            [[transactionKey.ToString("D"), new DateTime(2026, 6, 15), "Split Shop", 10m, "SPLIT"]]);
+        if (splitCase != "MISSING")
+        {
+            var splits = workbook.AddWorksheet("Splits");
+            SetRow(splits, 1, ["Key", "TransactionKey", "Amount", "Category", "Memo", "Order"]);
+            var splitAmount = splitCase == "BALANCED" ? 10m : 4m;
+            SetRow(splits, 2,
+                [Guid.NewGuid().ToString("D"), transactionKey.ToString("D"), splitAmount,
+                 "Food", "", "0"]);
+        }
+        ((IWorkbookImportContextHandler)_handler).SetWorkbookContext(workbook);
+
+        var preview = _handler.Preview(workbook.Worksheet("Transactions"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            if (splitCase == "BALANCED")
+            {
+                Assert.That(preview.ValidRecordCount, Is.EqualTo(1));
+                Assert.That(preview.FailedRecordCount, Is.Zero);
+            }
+            else
+            {
+                Assert.That(preview.ValidRecordCount, Is.Zero);
+                Assert.That(preview.FailedRecordCount, Is.EqualTo(1));
+                Assert.That(preview.SkippedRows.Single().Code, Is.EqualTo("split_sum_mismatch"));
+            }
+        }
+    }
+
     [Test]
     public void Preview_MissingRequiredHeadersReportsThreeErrors()
     {
