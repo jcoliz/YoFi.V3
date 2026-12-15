@@ -66,6 +66,10 @@ Commit scope and message format follow [`docs/COMMIT-CONVENTIONS.md`](../COMMIT-
       `{type}` is `feature`, `story`, `scenario`, or `bug`. If you cannot create the branch, draft the
       name and ask the user.
 
+> [!NOTE]
+> For developers: Before doing any work, ensure there is an ADO item capturing the intended work.
+> Ensure parentage: Epic > Feature > User Story > Scenario
+
 ### 1.2 Document conventions
 
 - [ ] Documents are named `{DOC-TYPE}-{SLUG}.md`, for example `PRD-PAYEE-RULES.md`,
@@ -85,6 +89,20 @@ Commit scope and message format follow [`docs/COMMIT-CONVENTIONS.md`](../COMMIT-
 - [ ] Agree with the user exactly which stories or scenarios are in scope for this pass. PRDs are often
       implemented in stages.
 
+> [!NOTE]
+> For developers: Almost always we write PRDs at the Feature level. We can always come back and add in new
+> user stories or scenarios as they are later discovered.
+>
+> Start with the [PRD Template](PRD-TEMPLATE.md). Fill out as much as you have on your mind. It can be a little
+> or a lot. Then, ask the agent to "Review this PRD and identify questions which must be answered before we begin
+> technical design". At that point, I usually COPY that result into the document, and commit. Then, go through each
+> one and answer it inline in the document. From there, I do as many rounds as needed with the prompt,
+> "Review the answers to my questions. Move them into the correct section in the document, and highlight any
+> remaining questions." At some point, we drive the open questions to zero, and we're done with the PRD!
+>
+> When the PRD is complete, go back to ADO and copy the updated problem statement and acceptance criteria
+> from the PRD into the User Story or Scenario work item descriptions and acceptance criteria.
+
 ### 1.4 Design
 
 - [ ] Locate the design document in the same directory as the PRD, or create one from
@@ -97,6 +115,19 @@ Commit scope and message format follow [`docs/COMMIT-CONVENTIONS.md`](../COMMIT-
 
 **No commit of code for this phase.** Commit documents as they change status:
 `docs([feature-slug]): add design for [stories]`.
+
+> [!NOTE]
+> For developers: Ask the agent to "Create a technical design for Story/Feature/Scenario #XXX. Ask any questions that
+> would be helpful. Follow the [Design Template](PRD-TEMPLATE.md)".
+>
+> Then, review the design document. This is the **most important moment**. Getting the technical design right is now
+> we ensure the agent is going to implement what we want, how we want it. This time around, WE ask the agent questions.
+> "Why did you do this instead of that?" "What if we did {other thing} instead?", or give it direct guidance on
+> how you want it implemented.
+>
+> Take your time with this phase, and ensure absolutely every word in the design document is exactly how you want it.
+> The agents are very good at implementation, so what's in the document will be what's in the code when we're done.
+> Make sure it's right!!
 
 ---
 
