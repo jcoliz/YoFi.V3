@@ -121,7 +121,7 @@ public class NativeYoFiPayeeWorksheetHandlerTests
         var worksheet = workbook.Worksheet("PayeeMatchingRules");
         worksheet.Cell(2, 1).FormulaA1 = "\"not-a-guid\"";
 
-        var errors = _handler.Preview(worksheet).Errors;
+        var errors = _handler.Preview(worksheet).SkippedRows;
 
         using (Assert.EnterMultipleScope())
         {
@@ -147,11 +147,11 @@ public class NativeYoFiPayeeWorksheetHandlerTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview.Errors.Any(error => error.Field == "PayeePattern" && error.Code == "invalid_value"), Is.True);
-            Assert.That(preview.Errors.Any(error => error.Field == "PayeeIsRegex" && error.Code == "invalid_value"), Is.True);
-            Assert.That(preview.Errors.Any(error => error.Field == "PayeePattern" && error.Message.Contains("regex", StringComparison.OrdinalIgnoreCase)), Is.True);
-            Assert.That(preview.Errors.Any(error => error.Field == "PayeePattern" && error.Message.Contains("required", StringComparison.OrdinalIgnoreCase)), Is.True);
-            Assert.That(preview.Errors.Any(error => error.Field == "Category" && error.Message.Contains("whitespace", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.Field == "PayeePattern" && error.Code == "invalid_value" && error.IsFailure), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.Field == "PayeeIsRegex" && error.Code == "invalid_value" && error.IsFailure), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.Field == "PayeePattern" && error.Message.Contains("regex", StringComparison.OrdinalIgnoreCase) && error.IsFailure), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.Field == "PayeePattern" && error.Message.Contains("required", StringComparison.OrdinalIgnoreCase) && error.IsFailure), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.Field == "Category" && error.Message.Contains("whitespace", StringComparison.OrdinalIgnoreCase) && error.IsFailure), Is.True);
         }
     }
 
@@ -170,8 +170,9 @@ public class NativeYoFiPayeeWorksheetHandlerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(preview.ValidRecordCount, Is.Zero);
-            Assert.That(preview.Errors.Any(error => error.RowNumber == 2
-                && error.Field == "PayeePattern"), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.RowNumber == 2
+                && error.Field == "PayeePattern"
+                && error.IsFailure), Is.True);
         }
     }
 

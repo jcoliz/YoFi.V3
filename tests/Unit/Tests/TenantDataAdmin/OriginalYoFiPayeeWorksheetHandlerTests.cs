@@ -106,8 +106,8 @@ public class OriginalYoFiPayeeWorksheetHandlerTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview.Errors.Any(error => error.Field == "Name" && error.Code == "formula_not_allowed"), Is.True);
-            Assert.That(preview.Errors.Any(error => error.Field == "Category" && error.Code == "formula_not_allowed"), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.Field == "Name" && error.Code == "formula_not_allowed" && error.IsFailure), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.Field == "Category" && error.Code == "formula_not_allowed" && error.IsFailure), Is.True);
         }
     }
 
@@ -125,8 +125,8 @@ public class OriginalYoFiPayeeWorksheetHandlerTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview.Errors.Any(error => error.Code == "invalid_cell_type" && error.Field == "Name"), Is.True);
-            Assert.That(preview.Errors.Any(error => error.Code == "required" && error.Field == "Name"), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.Code == "invalid_cell_type" && error.Field == "Name" && error.IsFailure), Is.True);
+            Assert.That(preview.SkippedRows.Any(error => error.Code == "required" && error.Field == "Name" && error.IsFailure), Is.True);
             Assert.That(preview.SkippedRows.Any(row => row.Code == "blank_category"), Is.True);
             Assert.That(preview.ValidRecordCount, Is.Zero);
         }
@@ -144,8 +144,8 @@ public class OriginalYoFiPayeeWorksheetHandlerTests
 
         var preview = _handler.Preview(workbook.Worksheet("Payee"));
 
-        Assert.That(preview.Errors.Count, Is.GreaterThanOrEqualTo(3));
-        Assert.That(preview.Errors.All(error => error.Code == "invalid_value"), Is.True);
+        Assert.That(preview.SkippedRows.Count(error => error.IsFailure), Is.GreaterThanOrEqualTo(3));
+        Assert.That(preview.SkippedRows.All(error => error.Code == "invalid_value" && error.IsFailure), Is.True);
     }
 
     [Test]

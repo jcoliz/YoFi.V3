@@ -33,13 +33,19 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
         if (!preview.CanImport)
             throw new InvalidOperationException("The worksheet must be validated by the import coordinator before persistence.");
         var counts = await dataImportService.UpsertNativeRulesAsync(analysis.Rules, cancellationToken);
-        return new ImportWorksheetResultDto(worksheet.Name, DataType, counts.Created, analysis.SkippedRows.Count,
-            counts.Updated, 0);
+        return new ImportWorksheetResultDto(
+            worksheet.Name,
+            DataType,
+            counts.Created,
+            analysis.SkippedRows.Count(issue => !issue.IsFailure),
+            counts.Updated,
+            analysis.SkippedRows.Count(issue => issue.IsFailure));
     }
 
     private Analysis Analyze(IXLWorksheet worksheet)
     {
         var errors = ImmutableArray.CreateBuilder<DataImportIssueDto>();
+        var skippedRows = ImmutableArray.CreateBuilder<DataImportIssueDto>();
         var headers = ReadHeaders(worksheet);
         var required = new[] { "Key", "PayeePattern", "PayeeIsRegex", "Category" };
         var ignored = headers.Cells
@@ -49,10 +55,10 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
 
         ValidateHeaders(headers, errors);
         var rules = errors.Count == 0
-            ? ParseRules(worksheet, headers, errors)
+            ? ParseRules(worksheet, headers, errors, skippedRows)
             : ImmutableArray<NativePayeeMatchingRuleImportDto>.Empty;
 
-        return new Analysis(rules, ignored, errors.ToImmutable(), []);
+        return new Analysis(rules, ignored, errors.ToImmutable(), skippedRows.ToImmutable());
     }
 
     private static void ValidateHeaders(HeaderMap headers, ImmutableArray<DataImportIssueDto>.Builder errors)
@@ -72,7 +78,8 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
     private ImmutableArray<NativePayeeMatchingRuleImportDto> ParseRules(
         IXLWorksheet worksheet,
         HeaderMap headers,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder errors,
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         var rules = ImmutableArray.CreateBuilder<NativePayeeMatchingRuleImportDto>();
         var seenKeys = new HashSet<Guid>();
@@ -84,7 +91,7 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
             if (worksheet.Row(row).IsEmpty())
                 continue;
 
-            var rule = ParseRule(worksheet, headers, row, seenKeys, validator, errors);
+            var rule = ParseRule(worksheet, headers, row, seenKeys, validator, skippedRows);
             if (rule is not null)
                 rules.Add(rule);
         }
@@ -98,11 +105,11 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
         int row,
         HashSet<Guid> seenKeys,
         PayeeMatchingRuleEditDtoValidator validator,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
-        if (!TryReadKey(worksheet, headers, row, seenKeys, out var key, errors))
+        if (!TryReadKey(worksheet, headers, row, seenKeys, out var key, skippedRows))
             return null;
-        if (!TryReadRuleFields(worksheet, headers, row, out var pattern, out var category, out var isRegex, errors))
+        if (!TryReadRuleFields(worksheet, headers, row, out var pattern, out var category, out var isRegex, skippedRows))
             return null;
 
         pattern = pattern.Trim();
@@ -112,7 +119,7 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
         if (!validation.IsValid)
         {
             foreach (var failure in validation.Errors)
-                errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage));
+                skippedRows.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage, true));
             return null;
         }
 
@@ -125,7 +132,7 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
         int row,
         HashSet<Guid> seenKeys,
         out Guid? key,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         key = null;
         if (!headers.Columns.TryGetValue("Key", out var keyColumn))
@@ -134,8 +141,8 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
         var keyCell = worksheet.Cell(row, keyColumn);
         if (keyCell.HasFormula)
         {
-            errors.Add(new DataImportIssueDto(row, "Key", "formula_not_allowed",
-                "Formula cells are not supported for Key."));
+            skippedRows.Add(new DataImportIssueDto(row, "Key", "formula_not_allowed",
+                "Formula cells are not supported for Key.", true));
             return false;
         }
 
@@ -144,13 +151,13 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
             return true;
         if (!Guid.TryParse(keyText, out var parsed) || parsed == Guid.Empty)
         {
-            errors.Add(new DataImportIssueDto(row, "Key", "invalid_guid", "Key must be a valid GUID."));
+            skippedRows.Add(new DataImportIssueDto(row, "Key", "invalid_guid", "Key must be a valid GUID.", true));
             return false;
         }
         if (!seenKeys.Add(parsed))
         {
-            errors.Add(new DataImportIssueDto(row, "Key", "duplicate_key",
-                "Duplicate nonblank Keys are not allowed."));
+            skippedRows.Add(new DataImportIssueDto(row, "Key", "duplicate_key",
+                "Duplicate nonblank Keys are not allowed.", true));
             return false;
         }
 
@@ -165,7 +172,7 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
         out string pattern,
         out string category,
         out bool isRegex,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         pattern = string.Empty;
         category = string.Empty;
@@ -176,11 +183,11 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
         var validRegex = headers.TryGetBool(worksheet, row, "PayeeIsRegex", out isRegex);
 
         if (!validPattern)
-            errors.Add(new DataImportIssueDto(row, "PayeePattern", "invalid_value", "PayeePattern must be text."));
+            skippedRows.Add(new DataImportIssueDto(row, "PayeePattern", "invalid_value", "PayeePattern must be text.", true));
         if (!validCategory)
-            errors.Add(new DataImportIssueDto(row, "Category", "invalid_value", "Category must be text."));
+            skippedRows.Add(new DataImportIssueDto(row, "Category", "invalid_value", "Category must be text.", true));
         if (!validRegex)
-            errors.Add(new DataImportIssueDto(row, "PayeeIsRegex", "invalid_value", "PayeeIsRegex must be a boolean."));
+            skippedRows.Add(new DataImportIssueDto(row, "PayeeIsRegex", "invalid_value", "PayeeIsRegex must be a boolean.", true));
 
         return validPattern && validCategory && validRegex;
     }
@@ -204,7 +211,7 @@ public sealed class NativeYoFiPayeeWorksheetHandler(
         IReadOnlyCollection<DataImportIssueDto> SkippedRows)
     {
         public ImportWorksheetPreviewDto Preview(string name, string dataType) => new(name, dataType, Rules.Count,
-            SkippedRows.Count, IgnoredColumns, Errors, SkippedRows);
+            SkippedRows.Count(issue => !issue.IsFailure), IgnoredColumns, Errors, SkippedRows);
     }
 
     private sealed record HeaderMap(Dictionary<string, int> Columns, IReadOnlyCollection<string> Cells)

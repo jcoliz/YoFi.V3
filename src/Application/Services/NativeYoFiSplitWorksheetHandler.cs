@@ -41,12 +41,19 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         if (!preview.CanImport)
             throw new InvalidOperationException("The worksheet must be validated by the import coordinator before persistence.");
         var counts = await dataImportService.UpsertNativeSplitsAsync(analysis.Splits, cancellationToken);
-        return new ImportWorksheetResultDto(worksheet.Name, DataType, counts.CreatedSplits, 0, counts.UpdatedSplits, 0);
+        return new ImportWorksheetResultDto(
+            worksheet.Name,
+            DataType,
+            counts.CreatedSplits,
+            analysis.SkippedRows.Count(issue => !issue.IsFailure),
+            counts.UpdatedSplits,
+            analysis.SkippedRows.Count(issue => issue.IsFailure));
     }
 
     private Analysis Analyze(IXLWorksheet worksheet)
     {
         var errors = ImmutableArray.CreateBuilder<DataImportIssueDto>();
+        var skippedRows = ImmutableArray.CreateBuilder<DataImportIssueDto>();
         var headers = ReadHeaders(worksheet);
         var required = new[] { "Key", "TransactionKey", "Amount", "Category", "Memo", "Order" };
         var ignored = headers.Names
@@ -55,11 +62,14 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
             .ToArray();
 
         ValidateHeaders(headers, errors);
-        var splits = ParseSplits(worksheet, headers, errors);
-        ValidateSplitTotals(splits, errors);
-        ValidateTransactionReferences(splits, errors);
+        var splits = errors.Count == 0
+            ? ParseSplits(worksheet, headers, skippedRows)
+            : [];
+        ValidateSplitTotals(splits, skippedRows);
+        ValidateTransactionReferences(splits, skippedRows);
+        splits = FilterValidSplitGraphs(splits);
 
-        return new Analysis(splits, ignored, errors.ToImmutable(), []);
+        return new Analysis(splits, ignored, errors.ToImmutable(), skippedRows.ToImmutable());
     }
 
     private static void ValidateHeaders(HeaderMap headers, ImmutableArray<DataImportIssueDto>.Builder errors)
@@ -77,11 +87,8 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
     private static IReadOnlyCollection<NativeSplitImportDto> ParseSplits(
         IXLWorksheet worksheet,
         HeaderMap headers,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
-        if (errors.Count != 0)
-            return [];
-
         var validator = new SplitEditDtoValidator();
         var seenKeys = new HashSet<Guid>();
         var seenOrders = new Dictionary<Guid, HashSet<int>>();
@@ -93,7 +100,7 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
             if (worksheet.Row(row).IsEmpty())
                 continue;
 
-            var split = ParseRow(worksheet, headers, row, seenKeys, seenOrders, validator, errors);
+            var split = ParseRow(worksheet, headers, row, seenKeys, seenOrders, validator, skippedRows);
             if (split is not null)
                 splits.Add(split);
         }
@@ -108,14 +115,14 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         HashSet<Guid> seenKeys,
         Dictionary<Guid, HashSet<int>> seenOrders,
         SplitEditDtoValidator validator,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         if (!TryReadSplitFields(
             worksheet,
             headers,
             row,
             seenKeys,
-            errors,
+            skippedRows,
             out var key,
             out var transactionKey,
             out var amount,
@@ -124,7 +131,7 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
             return null;
         }
 
-        if (!TryAddUniqueOrder(seenOrders, transactionKey, order, row, errors))
+        if (!TryAddUniqueOrder(seenOrders, transactionKey, order, row, skippedRows))
             return null;
 
         var category = ReadCategory(worksheet, headers, row);
@@ -133,7 +140,7 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         var result = validator.Validate(split);
         if (!result.IsValid)
         {
-            AddValidationErrors(errors, row, result.Errors);
+            AddValidationErrors(skippedRows, row, result.Errors);
             return null;
         }
 
@@ -146,7 +153,7 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         HeaderMap headers,
         int row,
         HashSet<Guid> seenKeys,
-        ImmutableArray<DataImportIssueDto>.Builder errors,
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows,
         out Guid? key,
         out Guid transactionKey,
         out decimal amount,
@@ -157,13 +164,13 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         amount = 0;
         order = 0;
 
-        if (!TryReadKey(worksheet, headers, row, seenKeys, out key, errors))
+        if (!TryReadKey(worksheet, headers, row, seenKeys, out key, skippedRows))
             return false;
-        if (!TryReadTransactionKey(worksheet, headers, row, out transactionKey, errors))
+        if (!TryReadTransactionKey(worksheet, headers, row, out transactionKey, skippedRows))
             return false;
-        if (!TryReadAmount(worksheet, headers, row, out amount, errors))
+        if (!TryReadAmount(worksheet, headers, row, out amount, skippedRows))
             return false;
-        return TryReadOrder(worksheet, headers, row, out order, errors);
+        return TryReadOrder(worksheet, headers, row, out order, skippedRows);
     }
 
     private static bool TryAddUniqueOrder(
@@ -171,26 +178,26 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         Guid transactionKey,
         int order,
         int row,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         var orders = seenOrders.GetOrAdd(transactionKey);
         if (orders.Add(order))
             return true;
 
-        errors.Add(new DataImportIssueDto(row, "Order", "duplicate_order",
-            "Order must be unique within a transaction."));
+        skippedRows.Add(new DataImportIssueDto(row, "Order", "duplicate_order",
+            "Order must be unique within a transaction.", true));
         return false;
     }
 
     private static void AddValidationErrors(
-        ImmutableArray<DataImportIssueDto>.Builder errors,
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows,
         int row,
         IEnumerable<FluentValidation.Results.ValidationFailure> failures)
     {
         foreach (var failure in failures)
         {
-            errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value",
-                failure.ErrorMessage));
+            skippedRows.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value",
+                failure.ErrorMessage, true));
         }
     }
 
@@ -200,7 +207,7 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         int row,
         HashSet<Guid> seenKeys,
         out Guid? key,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         key = null;
         if (!headers.Columns.TryGetValue("Key", out var keyColumn))
@@ -211,7 +218,7 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
             return true;
         if (!Guid.TryParse(text, out var parsed) || parsed == Guid.Empty || !seenKeys.Add(parsed))
         {
-            errors.Add(new DataImportIssueDto(row, "Key", "invalid_or_duplicate_key", "Key must be a unique valid GUID."));
+            skippedRows.Add(new DataImportIssueDto(row, "Key", "invalid_or_duplicate_key", "Key must be a unique valid GUID.", true));
             return false;
         }
         key = parsed;
@@ -219,40 +226,40 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
     }
 
     private static bool TryReadTransactionKey(IXLWorksheet worksheet, HeaderMap headers, int row,
-        out Guid transactionKey, ImmutableArray<DataImportIssueDto>.Builder errors)
+        out Guid transactionKey, ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         transactionKey = Guid.Empty;
         if (!headers.Columns.TryGetValue("TransactionKey", out var column)
             || !Guid.TryParse(worksheet.Cell(row, column).GetString().Trim(), out transactionKey))
         {
-            errors.Add(new DataImportIssueDto(row, "TransactionKey", "invalid_guid", "TransactionKey must be a valid GUID."));
+            skippedRows.Add(new DataImportIssueDto(row, "TransactionKey", "invalid_guid", "TransactionKey must be a valid GUID.", true));
             return false;
         }
         return true;
     }
 
     private static bool TryReadAmount(IXLWorksheet worksheet, HeaderMap headers, int row,
-        out decimal amount, ImmutableArray<DataImportIssueDto>.Builder errors)
+        out decimal amount, ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         amount = 0;
         if (!headers.Columns.TryGetValue("Amount", out var column)
             || !worksheet.Cell(row, column).TryGetValue(out amount))
         {
-            errors.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal."));
+            skippedRows.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal.", true));
             return false;
         }
         return true;
     }
 
     private static bool TryReadOrder(IXLWorksheet worksheet, HeaderMap headers, int row,
-        out int order, ImmutableArray<DataImportIssueDto>.Builder errors)
+        out int order, ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         order = 0;
         if (!headers.Columns.TryGetValue("Order", out var column)
             || !int.TryParse(worksheet.Cell(row, column).GetString().Trim(), out order)
             || order < 0)
         {
-            errors.Add(new DataImportIssueDto(row, "Order", "invalid_value", "Order must be a nonnegative integer."));
+            skippedRows.Add(new DataImportIssueDto(row, "Order", "invalid_value", "Order must be a nonnegative integer.", true));
             return false;
         }
         return true;
@@ -268,8 +275,58 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
             ? worksheet.Cell(row, column).GetString().Trim()
             : string.Empty;
 
+    private IReadOnlyCollection<NativeSplitImportDto> FilterValidSplitGraphs(
+        IReadOnlyCollection<NativeSplitImportDto> splits)
+    {
+        if (_workbook is null || !_workbook.TryGetWorksheet("Transactions", out var transactionsWorksheet))
+            return splits;
+
+        var headers = ReadHeaders(transactionsWorksheet);
+        if (!TryGetSplitTotalColumns(headers, out var keyColumn, out var amountColumn, out var categoryColumn))
+            return splits;
+
+        var validKeys = new HashSet<Guid>();
+        var lastRow = transactionsWorksheet.LastRowUsed()?.RowNumber() ?? 1;
+        for (var row = 2; row <= lastRow; row++)
+        {
+            if (TryGetSplitTransaction(
+                    transactionsWorksheet,
+                    row,
+                    keyColumn,
+                    amountColumn,
+                    categoryColumn,
+                    out var key,
+                    out var amount)
+                && splits.Where(split => split.TransactionKey == key).Sum(split => split.Amount) == amount)
+            {
+                validKeys.Add(key);
+            }
+        }
+
+        return splits.Where(split => validKeys.Contains(split.TransactionKey)).ToArray();
+    }
+
+    private static bool TryGetSplitTransaction(
+        IXLWorksheet worksheet,
+        int row,
+        int keyColumn,
+        int amountColumn,
+        int categoryColumn,
+        out Guid key,
+        out decimal amount)
+    {
+        key = Guid.Empty;
+        amount = 0;
+        if (!Guid.TryParse(worksheet.Cell(row, keyColumn).GetString().Trim(), out key)
+            || !worksheet.Cell(row, amountColumn).TryGetValue(out amount))
+            return false;
+
+        var category = worksheet.Cell(row, categoryColumn).GetString().Trim();
+        return string.Equals(category, "SPLIT", StringComparison.OrdinalIgnoreCase);
+    }
+
     private void ValidateSplitTotals(IReadOnlyCollection<NativeSplitImportDto> splits,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         if (_workbook is null || !_workbook.TryGetWorksheet("Transactions", out var transactionsWorksheet))
             return;
@@ -288,7 +345,7 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
                 keyColumn,
                 amountColumn,
                 categoryColumn,
-                errors);
+                skippedRows);
         }
     }
 
@@ -313,7 +370,7 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         int keyColumn,
         int amountColumn,
         int categoryColumn,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         if (!Guid.TryParse(worksheet.Cell(row, keyColumn).GetString().Trim(), out var transactionKey)
             || !worksheet.Cell(row, amountColumn).TryGetValue(out decimal transactionAmount))
@@ -332,13 +389,13 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
             .Sum(split => split.Amount);
         if (splitTotal != transactionAmount)
         {
-            errors.Add(new DataImportIssueDto(row, "Amount", "split_sum_mismatch",
-                "Split amounts must sum to the transaction amount."));
+            skippedRows.Add(new DataImportIssueDto(row, "Amount", "split_sum_mismatch",
+                "Split amounts must sum to the transaction amount.", true));
         }
     }
 
     private void ValidateTransactionReferences(IReadOnlyCollection<NativeSplitImportDto> splits,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         if (_workbook is null || !_workbook.TryGetWorksheet("Transactions", out var transactionsWorksheet))
             return;
@@ -348,12 +405,12 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
         foreach (var split in splits)
         {
             if (!validTransactionKeys.Contains(split.TransactionKey))
-                errors.Add(new DataImportIssueDto(2, "TransactionKey", "transaction_key_mismatch",
-                    "TransactionKey must reference a row in Transactions."));
+                skippedRows.Add(new DataImportIssueDto(2, "TransactionKey", "transaction_key_mismatch",
+                    "TransactionKey must reference a row in Transactions.", true));
 
             if (IsReferencedTransactionNonSplit(transactionsWorksheet, headers, split.TransactionKey))
-                errors.Add(new DataImportIssueDto(2, "TransactionKey", "non_split_transaction",
-                    "Split rows may only reference transactions marked SPLIT."));
+                skippedRows.Add(new DataImportIssueDto(2, "TransactionKey", "non_split_transaction",
+                    "Split rows may only reference transactions marked SPLIT.", true));
         }
     }
 
@@ -397,7 +454,7 @@ public sealed class NativeYoFiSplitWorksheetHandler(DataImportService dataImport
     { public bool Duplicate(string name) => Names.Count(value => string.Equals(value, name, StringComparison.OrdinalIgnoreCase)) > 1; }
     private sealed record Analysis(IReadOnlyCollection<NativeSplitImportDto> Splits, IReadOnlyCollection<string> IgnoredColumns,
         IReadOnlyCollection<DataImportIssueDto> Errors, IReadOnlyCollection<DataImportIssueDto> SkippedRows)
-    { public ImportWorksheetPreviewDto Preview(string name, string dataType) => new(name, dataType, Splits.Count, SkippedRows.Count, IgnoredColumns, Errors, SkippedRows); }
+    { public ImportWorksheetPreviewDto Preview(string name, string dataType) => new(name, dataType, Splits.Count, SkippedRows.Count(issue => !issue.IsFailure), IgnoredColumns, Errors, SkippedRows); }
 }
 
 internal static class SplitDictionaryExtensions

@@ -43,12 +43,14 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
             throw new InvalidOperationException("The worksheet must be validated by the import coordinator before persistence.");
         var counts = await dataImportService.UpsertNativeTransactionsAsync(analysis.Transactions, [], cancellationToken);
         return new ImportWorksheetResultDto(worksheet.Name, DataType, counts.CreatedTransactions,
-            counts.SkippedTransactions, counts.UpdatedTransactions, 0);
+            counts.SkippedTransactions, counts.UpdatedTransactions,
+            analysis.SkippedRows.Count(issue => issue.IsFailure));
     }
 
     private Analysis Analyze(IXLWorksheet worksheet)
     {
         var errors = ImmutableArray.CreateBuilder<DataImportIssueDto>();
+        var skippedRows = ImmutableArray.CreateBuilder<DataImportIssueDto>();
         var headers = ReadHeaders(worksheet);
         var required = new[] { "Key", "Date", "Payee", "Amount", "Source", "ExternalId", "Memo", "Category" };
         var ignored = headers.Names
@@ -58,10 +60,10 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
 
         ValidateHeaders(headers, errors);
         var transactions = errors.Count == 0
-            ? ParseTransactions(worksheet, headers, errors)
+            ? ParseTransactions(worksheet, headers, skippedRows)
             : ImmutableArray<NativeTransactionImportDto>.Empty;
 
-        return new Analysis(transactions, ignored, errors.ToImmutable(), []);
+        return new Analysis(transactions, ignored, errors.ToImmutable(), skippedRows.ToImmutable());
     }
 
     private static void ValidateHeaders(HeaderMap headers, ImmutableArray<DataImportIssueDto>.Builder errors)
@@ -78,7 +80,7 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
     private ImmutableArray<NativeTransactionImportDto> ParseTransactions(
         IXLWorksheet worksheet,
         HeaderMap headers,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         var transactions = ImmutableArray.CreateBuilder<NativeTransactionImportDto>();
         var seenKeys = new HashSet<Guid>();
@@ -90,7 +92,7 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
             if (worksheet.Row(row).IsEmpty())
                 continue;
 
-            var transaction = ParseTransaction(worksheet, headers, row, seenKeys, validator, errors);
+            var transaction = ParseTransaction(worksheet, headers, row, seenKeys, validator, skippedRows);
             if (transaction is not null)
                 transactions.Add(transaction);
         }
@@ -104,23 +106,23 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
         int row,
         HashSet<Guid> seenKeys,
         TransactionEditDtoValidator validator,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
-        if (!TryReadKey(worksheet, headers, row, seenKeys, out var key, errors))
+        if (!TryReadKey(worksheet, headers, row, seenKeys, out var key, skippedRows))
             return null;
         if (!TryDate(worksheet, headers, row, out var date))
         {
-            errors.Add(new DataImportIssueDto(row, "Date", "invalid_value", "Date must be a valid date."));
+            skippedRows.Add(new DataImportIssueDto(row, "Date", "invalid_value", "Date must be a valid date.", true));
             return null;
         }
         if (!TryText(worksheet, headers, row, "Payee", out var payee))
         {
-            errors.Add(new DataImportIssueDto(row, "Payee", "invalid_value", "Payee must be text."));
+            skippedRows.Add(new DataImportIssueDto(row, "Payee", "invalid_value", "Payee must be text.", true));
             return null;
         }
         if (!TryDecimal(worksheet, headers, row, "Amount", out var amount))
         {
-            errors.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal."));
+            skippedRows.Add(new DataImportIssueDto(row, "Amount", "invalid_value", "Amount must be decimal.", true));
             return null;
         }
 
@@ -134,7 +136,7 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
         if (!validation.IsValid)
         {
             foreach (var failure in validation.Errors)
-                errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage));
+                skippedRows.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage, true));
             return null;
         }
 
@@ -147,7 +149,7 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
         int row,
         HashSet<Guid> seenKeys,
         out Guid? key,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         key = null;
         if (!headers.Columns.TryGetValue("Key", out var keyColumn))
@@ -158,12 +160,12 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
             return true;
         if (!Guid.TryParse(keyText, out var parsed) || parsed == Guid.Empty)
         {
-            errors.Add(new DataImportIssueDto(row, "Key", "invalid_guid", "Key must be a valid GUID."));
+            skippedRows.Add(new DataImportIssueDto(row, "Key", "invalid_guid", "Key must be a valid GUID.", true));
             return false;
         }
         if (!seenKeys.Add(parsed))
         {
-            errors.Add(new DataImportIssueDto(row, "Key", "duplicate_key", "Duplicate nonblank Keys are not allowed."));
+            skippedRows.Add(new DataImportIssueDto(row, "Key", "duplicate_key", "Duplicate nonblank Keys are not allowed.", true));
             return false;
         }
 
@@ -184,7 +186,9 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
     private static bool TryText(IXLWorksheet worksheet, HeaderMap headers, int row, string name, out string value)
     { value = string.Empty; return headers.Columns.TryGetValue(name, out var col) && !worksheet.Cell(row, col).HasFormula && (value = worksheet.Cell(row, col).GetString()).Length >= 0; }
     private static bool TryDecimal(IXLWorksheet worksheet, HeaderMap headers, int row, string name, out decimal value)
-    { value = 0; return headers.Columns.TryGetValue(name, out var col) && worksheet.Cell(row, col).TryGetValue(out value); }
+    { value = 0; return headers.Columns.TryGetValue(name, out var col)
+        && !worksheet.Cell(row, col).HasFormula
+        && worksheet.Cell(row, col).TryGetValue(out value); }
     private static bool TryDate(IXLWorksheet worksheet, HeaderMap headers, int row, out DateOnly value)
     {
         value = default;
@@ -204,5 +208,5 @@ public sealed class NativeYoFiTransactionWorksheetHandler(DataImportService data
     { public bool Duplicate(string name) => Names.Count(value => string.Equals(value, name, StringComparison.OrdinalIgnoreCase)) > 1; }
     private sealed record Analysis(IReadOnlyCollection<NativeTransactionImportDto> Transactions, IReadOnlyCollection<string> IgnoredColumns,
         IReadOnlyCollection<DataImportIssueDto> Errors, IReadOnlyCollection<DataImportIssueDto> SkippedRows)
-    { public ImportWorksheetPreviewDto Preview(string name, string dataType) => new(name, dataType, Transactions.Count, SkippedRows.Count, IgnoredColumns, Errors, SkippedRows); }
+    { public ImportWorksheetPreviewDto Preview(string name, string dataType) => new(name, dataType, Transactions.Count, SkippedRows.Count(issue => !issue.IsFailure), IgnoredColumns, Errors, SkippedRows); }
 }

@@ -127,7 +127,7 @@ public class NativeYoFiSplitWorksheetHandlerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(preview.ValidRecordCount, Is.EqualTo(1));
-            Assert.That(preview.Errors.Select(error => (error.RowNumber, error.Field, error.Code)), Is.EquivalentTo(new[]
+            Assert.That(preview.SkippedRows.Select(error => (error.RowNumber, error.Field, error.Code)), Is.EquivalentTo(new[]
             {
                 (2, "Key", "invalid_or_duplicate_key"),
                 (3, "Key", "invalid_or_duplicate_key"),
@@ -148,7 +148,7 @@ public class NativeYoFiSplitWorksheetHandlerTests
         [[Guid.NewGuid().ToString(), TransactionKey.ToString(), 1.234m, new string('x', 201),
             new string('m', 501), 0]]);
 
-        var errors = _handler.Preview(workbook.Worksheet("Splits")).Errors;
+        var errors = _handler.Preview(workbook.Worksheet("Splits")).SkippedRows;
 
         using (Assert.EnterMultipleScope())
         {
@@ -194,7 +194,7 @@ public class NativeYoFiSplitWorksheetHandlerTests
         ]);
         ((IWorkbookImportContextHandler)_handler).SetWorkbookContext(workbook);
 
-        var errors = _handler.Preview(workbook.Worksheet("Splits")).Errors;
+        var errors = _handler.Preview(workbook.Worksheet("Splits")).SkippedRows;
 
         using (Assert.EnterMultipleScope())
         {
@@ -212,7 +212,7 @@ public class NativeYoFiSplitWorksheetHandlerTests
         workbook.AddWorksheet("Transactions").Cell(1, 1).Value = "Not Key";
         ((IWorkbookImportContextHandler)_handler).SetWorkbookContext(workbook);
 
-        var error = _handler.Preview(workbook.Worksheet("Splits")).Errors.Single();
+        var error = _handler.Preview(workbook.Worksheet("Splits")).SkippedRows.Single();
 
         using (Assert.EnterMultipleScope())
         {

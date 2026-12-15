@@ -69,7 +69,7 @@ public class OriginalYoFiSplitWorksheetHandlerTests
         using var workbook = Workbook(["Amount", "Category", "TransactionID"],
             [["not-decimal", "Food", 101]]);
 
-        var error = _handler.Preview(workbook.Worksheet("Split")).Errors.Single();
+        var error = _handler.Preview(workbook.Worksheet("Split")).SkippedRows.Single();
 
         using (Assert.EnterMultipleScope())
         {
@@ -85,7 +85,7 @@ public class OriginalYoFiSplitWorksheetHandlerTests
         using var workbook = Workbook(["Amount", "Category", "TransactionID"],
             [[12m, "Food", "not-a-legacy-id"]]);
 
-        var error = _handler.Preview(workbook.Worksheet("Split")).Errors.Single();
+        var error = _handler.Preview(workbook.Worksheet("Split")).SkippedRows.Single();
 
         using (Assert.EnterMultipleScope())
         {
@@ -101,7 +101,7 @@ public class OriginalYoFiSplitWorksheetHandlerTests
         using var workbook = Workbook(["Amount", "Category", "Memo", "TransactionID"],
             [[1.234m, new string('c', 201), new string('m', 501), 101]]);
 
-        var errors = _handler.Preview(workbook.Worksheet("Split")).Errors;
+        var errors = _handler.Preview(workbook.Worksheet("Split")).SkippedRows;
 
         using (Assert.EnterMultipleScope())
         {

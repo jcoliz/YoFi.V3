@@ -168,19 +168,49 @@ public class TenantDataImportFeatureTests
 
         var preview = _service.Preview(file);
         var worksheet = preview.Worksheets.Single();
-        var error = worksheet.Errors.Single();
+        var error = worksheet.SkippedRows.Single(issue => issue.IsFailure);
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(preview.CanImport, Is.False);
             Assert.That(worksheet.ValidRecordCount, Is.Zero);
-            Assert.That(worksheet.Errors, Has.Count.EqualTo(1));
+            Assert.That(worksheet.Errors, Is.Empty);
+            Assert.That(worksheet.SkippedRows, Has.Count.EqualTo(1));
+            Assert.That(worksheet.FailedRecordCount, Is.EqualTo(1));
             Assert.That(error.RowNumber, Is.EqualTo(2));
             Assert.That(error.Field, Is.EqualTo("Name"));
             Assert.That(error.Code, Is.EqualTo("invalid_value"));
             Assert.That(error.Message, Does.Contain("not supported"));
             Assert.That(_staged, Is.Empty);
         }
+    }
+
+    [Test]
+    public async Task Import_MixedValidAndInvalidRowsImportsValidSubsetAndReportsFailure()
+    {
+        var file = Workbook(["Name", "Category"],
+        [
+            ["Coffee Shop", "Food"],
+            ["/(?=coffee)/", "Shopping"]
+        ]);
+        var preview = _service.Preview(file);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.CanImport, Is.True);
+            Assert.That(preview.Worksheets.Single().ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single().FailedRecordCount, Is.EqualTo(1));
+        }
+
+        var result = await _service.ImportAsync(file, preview.Sha256);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Worksheets.Single().Created, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single().Failed, Is.EqualTo(1));
+            Assert.That(_staged.OfType<PayeeMatchingRule>().Count(), Is.EqualTo(1));
+        }
+        _data.Verify(data => data.SaveChangesAsync(It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Test]
@@ -194,7 +224,7 @@ public class TenantDataImportFeatureTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(exception!.Preview.Worksheets.Single().Errors.Single().RowNumber, Is.EqualTo(2));
+            Assert.That(exception!.Preview.Worksheets.Single().SkippedRows.Single(issue => issue.IsFailure).RowNumber, Is.EqualTo(2));
             Assert.That(exception.Title, Is.EqualTo("Import could not be completed."));
             Assert.That(exception.Message, Does.Contain("Review the workbook preview"));
             Assert.That(_staged, Is.Empty);
@@ -255,8 +285,8 @@ public class TenantDataImportFeatureTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview.Worksheets.Single().Errors.Single().Code, Is.EqualTo("formula_not_allowed"));
-            Assert.That(preview.Worksheets.Single().Errors.Single().Field, Is.EqualTo("Name"));
+            Assert.That(preview.Worksheets.Single().SkippedRows.Single(issue => issue.IsFailure).Code, Is.EqualTo("formula_not_allowed"));
+            Assert.That(preview.Worksheets.Single().SkippedRows.Single(issue => issue.IsFailure).Field, Is.EqualTo("Name"));
             Assert.That(preview.CanImport, Is.False);
         }
     }

@@ -42,7 +42,13 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
         if (!preview.CanImport)
             throw new InvalidOperationException("The worksheet must be validated by the import coordinator before persistence.");
         var created = await dataImportService.CreateOriginalTransactionsAsync(analysis.Transactions, cancellationToken);
-        return new ImportWorksheetResultDto(worksheet.Name, DataType, created, analysis.SkippedRows.Count, 0, 0);
+        return new ImportWorksheetResultDto(
+            worksheet.Name,
+            DataType,
+            created,
+            analysis.SkippedRows.Count(issue => !issue.IsFailure),
+            0,
+            analysis.SkippedRows.Count(issue => issue.IsFailure));
     }
 
     private Analysis Analyze(IXLWorksheet worksheet)
@@ -59,7 +65,7 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
 
         ValidateRequiredHeaders(headers, required, errors);
         var transactions = errors.Count == 0
-            ? ParseTransactions(worksheet, headers, errors)
+            ? ParseTransactions(worksheet, headers, skipped)
             : ImmutableArray<OriginalTransactionImportDto>.Empty;
 
         return new Analysis(transactions, ignored, errors.ToImmutable(), skipped.ToImmutable());
@@ -80,7 +86,7 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
     private IReadOnlyCollection<OriginalTransactionImportDto> ParseTransactions(
         IXLWorksheet worksheet,
         HeaderMap headers,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         var validator = new TransactionEditDtoValidator(timeProvider);
         var transactions = ImmutableArray.CreateBuilder<OriginalTransactionImportDto>();
@@ -91,7 +97,7 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
             if (worksheet.Row(row).IsEmpty())
                 continue;
 
-            var transaction = ParseTransaction(worksheet, headers, row, validator, errors);
+            var transaction = ParseTransaction(worksheet, headers, row, validator, skippedRows);
             if (transaction is not null)
                 transactions.Add(transaction);
         }
@@ -104,14 +110,14 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
         HeaderMap headers,
         int row,
         TransactionEditDtoValidator validator,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         if (!TryDate(worksheet, headers, row, out var date)
             || !TryDecimal(worksheet, headers, row, out var amount)
             || !TryText(worksheet, headers, row, "Payee", out var payee))
         {
-            errors.Add(new DataImportIssueDto(row, "Timestamp/Payee/Amount", "invalid_value",
-                "Timestamp, Payee, and Amount are required valid values."));
+            skippedRows.Add(new DataImportIssueDto(row, "Timestamp/Payee/Amount", "invalid_value",
+                "Timestamp, Payee, and Amount are required valid values.", true));
             return null;
         }
 
@@ -125,11 +131,11 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
         var dto = new TransactionEditDto(date, amount, payee.Trim(), Blank(memo), null, externalId,
             string.IsNullOrEmpty(category) ? null : category);
 
-        if (!TryValidateTransaction(dto, validator, row, errors))
+        if (!TryValidateTransaction(dto, validator, row, skippedRows))
             return null;
 
         var splitRows = ReadSplitRows(worksheet, headers, row, amount, category);
-        if (!TryValidateSplitTotal(splitRows, amount, row, errors))
+        if (!TryValidateSplitTotal(splitRows, amount, row, skippedRows))
         {
             return null;
         }
@@ -141,7 +147,7 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
         TransactionEditDto dto,
         TransactionEditDtoValidator validator,
         int row,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         var validation = validator.Validate(dto);
         if (validation.IsValid)
@@ -149,7 +155,7 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
 
         foreach (var failure in validation.Errors)
         {
-            errors.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage));
+            skippedRows.Add(new DataImportIssueDto(row, failure.PropertyName, "invalid_value", failure.ErrorMessage, true));
         }
         return false;
     }
@@ -158,13 +164,13 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
         IReadOnlyCollection<OriginalSplitImportDto> splitRows,
         decimal amount,
         int row,
-        ImmutableArray<DataImportIssueDto>.Builder errors)
+        ImmutableArray<DataImportIssueDto>.Builder skippedRows)
     {
         if (splitRows.Sum(splitRow => splitRow.Amount) == amount)
             return true;
 
-        errors.Add(new DataImportIssueDto(row, "Split", "split_sum_mismatch",
-            "Split amounts must sum to the transaction amount."));
+        skippedRows.Add(new DataImportIssueDto(row, "Split", "split_sum_mismatch",
+            "Split amounts must sum to the transaction amount.", true));
         return false;
     }
 
@@ -291,12 +297,15 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
     private static bool TryText(IXLWorksheet worksheet, HeaderMap headers, int row, string name, out string value)
     { value = string.Empty; return headers.Columns.TryGetValue(name, out var col) && !worksheet.Cell(row, col).HasFormula && (value = worksheet.Cell(row, col).GetString()).Length >= 0; }
     private static bool TryDecimal(IXLWorksheet worksheet, HeaderMap headers, int row, out decimal value)
-    { value = 0; return headers.Columns.TryGetValue("Amount", out var col) && worksheet.Cell(row, col).TryGetValue(out value); }
+    { value = 0; return headers.Columns.TryGetValue("Amount", out var col)
+        && !worksheet.Cell(row, col).HasFormula
+        && worksheet.Cell(row, col).TryGetValue(out value); }
     private static bool TryDate(IXLWorksheet worksheet, HeaderMap headers, int row, out DateOnly value)
     {
         value = default;
         if (!headers.Columns.TryGetValue("Timestamp", out var col)) return false;
         var cell = worksheet.Cell(row, col);
+        if (cell.HasFormula) return false;
         if (cell.DataType == XLDataType.DateTime && cell.TryGetValue(out DateTime dateTime)) { value = DateOnly.FromDateTime(dateTime); return true; }
         var text = cell.GetString().Trim();
         if (DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,
@@ -309,5 +318,5 @@ public sealed class OriginalYoFiTransactionWorksheetHandler(DataImportService da
     private sealed record HeaderMap(Dictionary<string,int> Columns, IReadOnlyCollection<string> Names);
     private sealed record Analysis(IReadOnlyCollection<OriginalTransactionImportDto> Transactions, IReadOnlyCollection<string> IgnoredColumns,
         IReadOnlyCollection<DataImportIssueDto> Errors, IReadOnlyCollection<DataImportIssueDto> SkippedRows)
-    { public ImportWorksheetPreviewDto Preview(string name, string dataType) => new(name, dataType, Transactions.Count, SkippedRows.Count, IgnoredColumns, Errors, SkippedRows); }
+    { public ImportWorksheetPreviewDto Preview(string name, string dataType) => new(name, dataType, Transactions.Count, SkippedRows.Count(issue => !issue.IsFailure), IgnoredColumns, Errors, SkippedRows); }
 }

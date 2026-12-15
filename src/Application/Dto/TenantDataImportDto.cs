@@ -5,7 +5,13 @@ namespace YoFi.V3.Application.Dto;
 /// <param name="Field">Source worksheet field associated with the message.</param>
 /// <param name="Code">Stable machine-readable issue code.</param>
 /// <param name="Message">User-readable explanation.</param>
-public record DataImportIssueDto(int RowNumber, string Field, string Code, string Message);
+/// <param name="IsFailure">Whether the source row failed validation and was not imported.</param>
+public record DataImportIssueDto(
+    int RowNumber,
+    string Field,
+    string Code,
+    string Message,
+    bool IsFailure = false);
 
 /// <summary>Validation and detection summary for one recognized worksheet.</summary>
 /// <param name="WorksheetName">Source worksheet name.</param>
@@ -26,6 +32,9 @@ public record ImportWorksheetPreviewDto(
 {
     /// <summary>Whether this worksheet can be imported without blocking validation errors.</summary>
     public bool CanImport => Errors.Count == 0;
+
+    /// <summary>Number of source rows that failed validation and were not imported.</summary>
+    public int FailedRecordCount => SkippedRows.Count(issue => issue.IsFailure);
 }
 
 /// <summary>Format-neutral preview of the supported content in an uploaded workbook.</summary>
@@ -43,7 +52,8 @@ public record TenantDataImportPreviewDto(
     public bool CanImport =>
         FormatId is not null
         && Worksheets.Count > 0
-        && Worksheets.All(worksheet => worksheet.CanImport);
+        && Worksheets.All(worksheet => worksheet.CanImport)
+        && Worksheets.Sum(worksheet => worksheet.ValidRecordCount) > 0;
 }
 
 /// <summary>Committed result for one imported worksheet/data type.</summary>

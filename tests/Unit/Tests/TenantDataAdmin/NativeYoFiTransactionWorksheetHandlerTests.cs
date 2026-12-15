@@ -106,7 +106,7 @@ public class NativeYoFiTransactionWorksheetHandlerTests
             [ExistingKey.ToString(), new DateTime(2026, 6, 15), "Four", 1m]
         ]);
 
-        var errors = _handler.Preview(workbook.Worksheet("Transactions")).Errors;
+        var errors = _handler.Preview(workbook.Worksheet("Transactions")).SkippedRows;
 
         using (Assert.EnterMultipleScope())
         {
@@ -127,13 +127,34 @@ public class NativeYoFiTransactionWorksheetHandlerTests
         ]);
         workbook.Worksheet("Transactions").Cell(3, 2).FormulaA1 = "\"Formula payee\"";
 
-        var errors = _handler.Preview(workbook.Worksheet("Transactions")).Errors;
+        var errors = _handler.Preview(workbook.Worksheet("Transactions")).SkippedRows;
 
         using (Assert.EnterMultipleScope())
         {
             Assert.That(errors.Any(error => error.RowNumber == 2 && error.Field == "Date"), Is.True);
             Assert.That(errors.Any(error => error.RowNumber == 3 && error.Field == "Payee"), Is.True);
             Assert.That(errors.Any(error => error.RowNumber == 4 && error.Field == "Amount"), Is.True);
+        }
+    }
+
+    [Test]
+    public void Preview_MixedValidAndZeroAmountRowsAllowsValidSubset()
+    {
+        using var workbook = Workbook(["Date", "Payee", "Amount"],
+        [
+            [new DateTime(2026, 6, 15), "Valid Shop", 12m],
+            [new DateTime(2026, 6, 16), "Zero Shop", 0m]
+        ]);
+
+        var preview = _handler.Preview(workbook.Worksheet("Transactions"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.FailedRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Errors, Is.Empty);
+            Assert.That(preview.SkippedRows.Single(issue => issue.IsFailure).RowNumber, Is.EqualTo(3));
+            Assert.That(preview.SkippedRows.Single(issue => issue.IsFailure).Field, Is.EqualTo("Amount"));
         }
     }
 
@@ -152,8 +173,9 @@ public class NativeYoFiTransactionWorksheetHandlerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(preview.ValidRecordCount, Is.Zero);
-            Assert.That(preview.Errors.Single().Field, Is.EqualTo("Date"));
-            Assert.That(preview.Errors.Single().Code, Is.EqualTo("invalid_value"));
+            Assert.That(preview.SkippedRows.Single().Field, Is.EqualTo("Date"));
+            Assert.That(preview.SkippedRows.Single().Code, Is.EqualTo("invalid_value"));
+            Assert.That(preview.SkippedRows.Single().IsFailure, Is.True);
         }
     }
 
@@ -164,7 +186,7 @@ public class NativeYoFiTransactionWorksheetHandlerTests
         [[new DateTime(2026, 6, 15), new string('p', 201), 0m,
           new string('m', 1001), new string('s', 201), new string('e', 101), new string('c', 201)]]);
 
-        var errors = _handler.Preview(workbook.Worksheet("Transactions")).Errors;
+        var errors = _handler.Preview(workbook.Worksheet("Transactions")).SkippedRows;
 
         using (Assert.EnterMultipleScope())
         {

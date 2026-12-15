@@ -36,7 +36,7 @@ public sealed class OriginalYoFiPayeeWorksheetHandler(
             worksheet.Name,
             DataType,
             analysis.Rules.Length,
-            analysis.SkippedRows.Length,
+            analysis.SkippedRows.Count(issue => !issue.IsFailure),
             analysis.IgnoredColumns,
             analysis.Errors,
             analysis.SkippedRows);
@@ -52,7 +52,7 @@ public sealed class OriginalYoFiPayeeWorksheetHandler(
             worksheet.Name,
             DataType,
             analysis.Rules.Length,
-            analysis.SkippedRows.Length,
+            analysis.SkippedRows.Count(issue => !issue.IsFailure),
             analysis.IgnoredColumns,
             analysis.Errors,
             analysis.SkippedRows);
@@ -62,7 +62,13 @@ public sealed class OriginalYoFiPayeeWorksheetHandler(
         }
 
         var created = await dataImportService.CreateRulesAsync(analysis.Rules, cancellationToken);
-        return new ImportWorksheetResultDto(worksheet.Name, DataType, created, analysis.SkippedRows.Length, 0, 0);
+        return new ImportWorksheetResultDto(
+            worksheet.Name,
+            DataType,
+            created,
+            analysis.SkippedRows.Count(issue => !issue.IsFailure),
+            0,
+            analysis.SkippedRows.Count(issue => issue.IsFailure));
     }
 
     private Analysis Analyze(IXLWorksheet worksheet)
@@ -159,7 +165,7 @@ public sealed class OriginalYoFiPayeeWorksheetHandler(
             var field = failure.PropertyName == nameof(PayeeMatchingRuleEditDto.PayeePattern)
                 ? "Name"
                 : "Category";
-            errors.Add(new DataImportIssueDto(rowNumber, field, "invalid_value", failure.ErrorMessage));
+            skippedRows.Add(new DataImportIssueDto(rowNumber, field, "invalid_value", failure.ErrorMessage, true));
         }
 
         return null;
@@ -179,29 +185,29 @@ public sealed class OriginalYoFiPayeeWorksheetHandler(
 
         if (nameCell.HasFormula)
         {
-            errors.Add(new DataImportIssueDto(rowNumber, "Name", "formula_not_allowed",
-                "Formula cells are not supported for Name."));
+            skippedRows.Add(new DataImportIssueDto(rowNumber, "Name", "formula_not_allowed",
+                "Formula cells are not supported for Name.", true));
             return false;
         }
 
         if (categoryCell.HasFormula)
         {
-            errors.Add(new DataImportIssueDto(rowNumber, "Category", "formula_not_allowed",
-                "Formula cells are not supported for Category."));
+            skippedRows.Add(new DataImportIssueDto(rowNumber, "Category", "formula_not_allowed",
+                "Formula cells are not supported for Category.", true));
             return false;
         }
 
         if (!TryReadText(nameCell, out name))
         {
-            errors.Add(new DataImportIssueDto(rowNumber, "Name", "invalid_cell_type",
-                "Name must be a text cell."));
+            skippedRows.Add(new DataImportIssueDto(rowNumber, "Name", "invalid_cell_type",
+                "Name must be a text cell.", true));
             return false;
         }
 
         if (!TryReadText(categoryCell, out category))
         {
-            errors.Add(new DataImportIssueDto(rowNumber, "Category", "invalid_cell_type",
-                "Category must be a text cell."));
+            skippedRows.Add(new DataImportIssueDto(rowNumber, "Category", "invalid_cell_type",
+                "Category must be a text cell.", true));
             return false;
         }
 
@@ -214,7 +220,7 @@ public sealed class OriginalYoFiPayeeWorksheetHandler(
 
         if (string.IsNullOrWhiteSpace(name))
         {
-            errors.Add(new DataImportIssueDto(rowNumber, "Name", "required", "Name is required."));
+            skippedRows.Add(new DataImportIssueDto(rowNumber, "Name", "required", "Name is required.", true));
             return false;
         }
 

@@ -92,7 +92,7 @@ public class OriginalYoFiTransactionWorksheetHandlerTests
             [TransactionTimestamp, new string('p', 201), 2m, new string('c', 201), new string('m', 1001), "ref"]
         ]);
 
-        var errors = _handler.Preview(workbook.Worksheet("Transaction")).Errors;
+        var errors = _handler.Preview(workbook.Worksheet("Transaction")).SkippedRows;
 
         using (Assert.EnterMultipleScope())
         {
@@ -115,7 +115,7 @@ public class OriginalYoFiTransactionWorksheetHandlerTests
         worksheet.Cell(2, 3).Value = 1m;
         worksheet.Row(3).Clear(XLClearOptions.All);
 
-        var error = _handler.Preview(worksheet).Errors.Single();
+        var error = _handler.Preview(worksheet).SkippedRows.Single();
 
         using (Assert.EnterMultipleScope())
         {
@@ -148,8 +148,8 @@ public class OriginalYoFiTransactionWorksheetHandlerTests
         using (Assert.EnterMultipleScope())
         {
             Assert.That(preview.ValidRecordCount, Is.EqualTo(1));
-            Assert.That(preview.Errors.Single().RowNumber, Is.EqualTo(3));
-            Assert.That(preview.Errors.Single().Code, Is.EqualTo("split_sum_mismatch"));
+            Assert.That(preview.SkippedRows.Single().RowNumber, Is.EqualTo(3));
+            Assert.That(preview.SkippedRows.Single().Code, Is.EqualTo("split_sum_mismatch"));
         }
     }
 
