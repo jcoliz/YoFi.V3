@@ -8,8 +8,8 @@ public sealed class TenantDataImportValidationException : ValidationException
 {
     /// <summary>Gets the complete format-neutral preview containing row-level issues.</summary>
     /// <remarks>
-    /// This preview is not currently returned to the caller.
-    /// TODO: Find a way to return this preview to the caller, or stop including it in the exception.
+    /// This preview remains available internally for validation diagnostics and is not returned
+    /// by the exception handler.
     /// </remarks>
     public TenantDataImportPreviewDto Preview { get; }
 

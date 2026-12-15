@@ -24,7 +24,17 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
     private string ImportUrl => $"/api/tenant/{_testTenantKey}/admin/import";
 
     [SetUp]
-    public void SetUp() => SwitchToOwner();
+    public async Task SetUp()
+    {
+        SwitchToOwner();
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Splits.ExecuteDeleteAsync();
+        await db.Transactions.ExecuteDeleteAsync();
+        await db.PayeeMatchingRules.ExecuteDeleteAsync();
+        await db.ImportReviewTransactions.ExecuteDeleteAsync();
+    }
 
     [Test]
     public async Task DeleteAll_AsOwner_DeletesAllTenantDataAndPreservesWorkspaceMembershipAndOtherTenant()
@@ -387,7 +397,122 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
     }
 
     [Test]
-    public async Task PreviewWithWorksheetErrorsSucceedsAndImportFailureReturnsProblemDetailsWithoutPreview()
+    public async Task Import_AsOwnerWithOneInvalidRow_ReturnsPartialSuccessAndPersistsValidRow()
+    {
+        var workbook = CreatePayeeWorkbook(
+            ["Name", "Category"],
+            ["Coffee Shop", "Food"],
+            ["/(?=coffee)/", "Shopping"]);
+        using var previewContent = CreateImportForm(workbook);
+        var previewResponse = await _client.PostAsync(ImportPreviewUrl, previewContent);
+
+        Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var preview = await previewResponse.Content.ReadFromJsonAsync<TenantDataImportPreviewDto>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview!.CanImport, Is.True);
+            Assert.That(preview.Worksheets.Single().ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single().FailedRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single().Errors, Is.Empty);
+        }
+
+        using var importContent = CreateImportForm(workbook, preview!.Sha256);
+        var importResponse = await _client.PostAsync(ImportUrl, importContent);
+
+        Assert.That(importResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var result = await importResponse.Content.ReadFromJsonAsync<TenantDataImportResultDto>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result!.Worksheets.Single().Created, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single().Failed, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single().Skipped, Is.Zero);
+        }
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenant = await db.Tenants.SingleAsync(item => item.Key == _testTenantKey);
+        var rules = await db.PayeeMatchingRules
+            .Where(rule => rule.TenantId == tenant.Id)
+            .ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(rules, Has.Count.EqualTo(1));
+            Assert.That(rules.Single().PayeePattern, Is.EqualTo("Coffee Shop"));
+        }
+    }
+
+    [Test]
+    public async Task Import_WithMissingRequiredHeader_RemainsBlocking()
+    {
+        var workbook = CreateNativeTransactionWorkbookMissingAmount();
+        using var previewContent = CreateImportForm(workbook);
+        var previewResponse = await _client.PostAsync(ImportPreviewUrl, previewContent);
+
+        Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var preview = await previewResponse.Content.ReadFromJsonAsync<TenantDataImportPreviewDto>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview!.CanImport, Is.False);
+            Assert.That(preview.Worksheets.Single().Errors.Any(issue => issue.Code == "missing_header"),
+                Is.True);
+        }
+
+        using var importContent = CreateImportForm(workbook, preview!.Sha256);
+        var importResponse = await _client.PostAsync(ImportUrl, importContent);
+
+        Assert.That(importResponse.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenant = await db.Tenants.SingleAsync(item => item.Key == _testTenantKey);
+        Assert.That(await db.PayeeMatchingRules.CountAsync(rule => rule.TenantId == tenant.Id), Is.Zero);
+    }
+
+    [Test]
+    public async Task Import_AsOwnerWithPartialTransactionSuccess_ReturnsAggregateFailedCount()
+    {
+        var validKey = Guid.NewGuid();
+        var workbook = CreateNativeTransactionWorkbook(
+            [[validKey.ToString("D"), "2026-02-03", "Valid Transaction", 25m, "", "", "", "Food"],
+             [Guid.NewGuid().ToString("D"), "2026-02-04", "Zero Transaction", 0m, "", "", "", "Food"]]);
+        using var previewContent = CreateImportForm(workbook);
+        var previewResponse = await _client.PostAsync(ImportPreviewUrl, previewContent);
+
+        Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var preview = await previewResponse.Content.ReadFromJsonAsync<TenantDataImportPreviewDto>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview!.CanImport, Is.True);
+            Assert.That(preview.Worksheets.Single().WorksheetName, Is.EqualTo("Transactions"));
+            Assert.That(preview.Worksheets.Single().ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single().FailedRecordCount, Is.EqualTo(1));
+        }
+
+        using var importContent = CreateImportForm(workbook, preview!.Sha256);
+        var importResponse = await _client.PostAsync(ImportUrl, importContent);
+
+        Assert.That(importResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var result = await importResponse.Content.ReadFromJsonAsync<TenantDataImportResultDto>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result!.Worksheets.Single().Created, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single().Failed, Is.EqualTo(1));
+        }
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenant = await db.Tenants.SingleAsync(item => item.Key == _testTenantKey);
+        var transactions = await db.Transactions
+            .Where(transaction => transaction.TenantId == tenant.Id)
+            .ToListAsync();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(transactions, Has.Count.EqualTo(1));
+            Assert.That(transactions.Single().Payee, Is.EqualTo("Valid Transaction"));
+        }
+    }
+
+    [Test]
+    public async Task Import_AsOwnerWithOnlyInvalidRows_ReturnsValidationProblem()
     {
         var workbook = CreatePayeeWorkbook(["Name", "Category"], ["", "Food"]);
         using var scope = _factory.Services.CreateScope();
@@ -401,7 +526,8 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var preview = await previewResponse.Content.ReadFromJsonAsync<TenantDataImportPreviewDto>();
         Assert.That(preview!.CanImport, Is.False);
-        Assert.That(preview.Worksheets.Single().Errors, Is.Not.Empty);
+        Assert.That(preview.Worksheets.Single().Errors, Is.Empty);
+        Assert.That(preview.Worksheets.Single().FailedRecordCount, Is.EqualTo(1));
 
         using var importContent = CreateImportForm(workbook, preview.Sha256);
         var importResponse = await _client.PostAsync(ImportUrl, importContent);
@@ -576,5 +702,75 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
+    }
+
+    private static byte[] CreateNativeTransactionWorkbook(params object[][] rows)
+    {
+        using var workbook = new XLWorkbook();
+        var metadata = workbook.Worksheets.Add("Metadata");
+        metadata.Cell(1, 1).Value = "Name";
+        metadata.Cell(1, 2).Value = "Value";
+        metadata.Cell(2, 1).Value = "Format";
+        metadata.Cell(2, 2).Value = "YoFi.V3";
+
+        var worksheet = workbook.Worksheets.Add("Transactions");
+        var headers = new[] { "Key", "Date", "Payee", "Amount", "Source", "ExternalId", "Memo", "Category" };
+        for (var column = 0; column < headers.Length; column++)
+            worksheet.Cell(1, column + 1).Value = headers[column];
+
+        for (var rowIndex = 0; rowIndex < rows.Length; rowIndex++)
+        {
+            for (var column = 0; column < rows[rowIndex].Length; column++)
+                SetNativeCellValue(worksheet.Cell(rowIndex + 2, column + 1), rows[rowIndex][column]);
+        }
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
+    private static byte[] CreateNativeTransactionWorkbookMissingAmount()
+    {
+        using var workbook = new XLWorkbook();
+        var metadata = workbook.Worksheets.Add("Metadata");
+        metadata.Cell(1, 1).Value = "Name";
+        metadata.Cell(1, 2).Value = "Value";
+        metadata.Cell(2, 1).Value = "Format";
+        metadata.Cell(2, 2).Value = "YoFi.V3";
+
+        var worksheet = workbook.Worksheets.Add("Transactions");
+        var headers = new[] { "Key", "Date", "Payee", "Category" };
+        for (var column = 0; column < headers.Length; column++)
+            worksheet.Cell(1, column + 1).Value = headers[column];
+        worksheet.Cell(2, 1).Value = Guid.NewGuid().ToString("D");
+        worksheet.Cell(2, 2).Value = new DateTime(2026, 2, 3);
+        worksheet.Cell(2, 3).Value = "Missing Amount";
+        worksheet.Cell(2, 4).Value = "Food";
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
+    private static void SetNativeCellValue(IXLCell cell, object value)
+    {
+        switch (value)
+        {
+            case string text:
+                cell.Value = text;
+                break;
+            case decimal amount:
+                cell.Value = amount;
+                break;
+            case DateTime date:
+                cell.Value = date;
+                break;
+            case Guid key:
+                cell.Value = key.ToString("D");
+                break;
+            default:
+                cell.Value = value?.ToString() ?? string.Empty;
+                break;
+        }
     }
 }

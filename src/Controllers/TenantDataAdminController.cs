@@ -115,6 +115,7 @@ public partial class TenantDataAdminController(
             preview.Worksheets.Count,
             preview.Worksheets.Sum(worksheet => worksheet.ValidRecordCount),
             preview.Worksheets.Sum(worksheet => worksheet.SkippedRecordCount),
+            preview.Worksheets.Sum(worksheet => worksheet.FailedRecordCount),
             preview.Worksheets.Sum(worksheet => worksheet.Errors.Count),
             preview.IgnoredWorksheets.Count);
         return Ok(preview);
@@ -152,7 +153,8 @@ public partial class TenantDataAdminController(
                 result.Worksheets.Count,
                 result.Worksheets.Sum(worksheet => worksheet.Created),
                 result.Worksheets.Sum(worksheet => worksheet.Skipped),
-                result.Worksheets.Sum(worksheet => worksheet.Updated));
+                result.Worksheets.Sum(worksheet => worksheet.Updated),
+                result.Worksheets.Sum(worksheet => worksheet.Failed));
             succeeded = true;
             return Ok(result);
         }
@@ -230,12 +232,13 @@ public partial class TenantDataAdminController(
     [LoggerMessage(3, LogLevel.Warning, "{Location}: Failed")]
     private partial void LogFailed([CallerMemberName] string? location = null);
 
-    [LoggerMessage(4, LogLevel.Information, "{Location}: Previewed import Format={FormatId} Worksheets={Worksheets} Valid={Valid} Skipped={Skipped} Errors={Errors} Ignored={Ignored}")]
+    [LoggerMessage(4, LogLevel.Information, "{Location}: Previewed import Format={FormatId} Worksheets={Worksheets} Valid={Valid} Skipped={Skipped} Failed={Failed} Errors={Errors} Ignored={Ignored}")]
     private partial void LogPreviewOk(
         string? formatId,
         int worksheets,
         int valid,
         int skipped,
+        int failed,
         int errors,
         int ignored,
         [CallerMemberName] string? location = null);
@@ -243,12 +246,13 @@ public partial class TenantDataAdminController(
     [LoggerMessage(5, LogLevel.Debug, "{Location}: Starting import")]
     private partial void LogImportStarting([CallerMemberName] string? location = null);
 
-    [LoggerMessage(6, LogLevel.Information, "{Location}: Imported Worksheets={Worksheets} Created={Created} Skipped={Skipped} Updated={Updated}")]
+    [LoggerMessage(6, LogLevel.Information, "{Location}: Imported Worksheets={Worksheets} Created={Created} Skipped={Skipped} Updated={Updated} Failed={Failed}")]
     private partial void LogImportOk(
         int worksheets,
         int created,
         int skipped,
         int updated,
+        int failed,
         [CallerMemberName] string? location = null);
 
     [LoggerMessage(7, LogLevel.Warning, "{Location}: Import failed")]
