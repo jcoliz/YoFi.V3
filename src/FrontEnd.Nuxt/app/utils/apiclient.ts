@@ -8059,6 +8059,8 @@ export class ImportWorksheetPreviewDto implements IImportWorksheetPreviewDto {
     skippedRows?: DataImportIssueDto[];
     /** Whether this worksheet can be imported without blocking validation errors. */
     canImport?: boolean;
+    /** Number of source rows that failed validation and were not imported. */
+    failedRecordCount?: number;
 
     constructor(data?: IImportWorksheetPreviewDto) {
         if (data) {
@@ -8091,6 +8093,7 @@ export class ImportWorksheetPreviewDto implements IImportWorksheetPreviewDto {
                     this.skippedRows!.push(DataImportIssueDto.fromJS(item));
             }
             this.canImport = _data["canImport"];
+            this.failedRecordCount = _data["failedRecordCount"];
         }
     }
 
@@ -8123,6 +8126,7 @@ export class ImportWorksheetPreviewDto implements IImportWorksheetPreviewDto {
                 data["skippedRows"].push(item ? item.toJSON() : undefined as any);
         }
         data["canImport"] = this.canImport;
+        data["failedRecordCount"] = this.failedRecordCount;
         return data;
     }
 }
@@ -8145,6 +8149,8 @@ export interface IImportWorksheetPreviewDto {
     skippedRows?: DataImportIssueDto[];
     /** Whether this worksheet can be imported without blocking validation errors. */
     canImport?: boolean;
+    /** Number of source rows that failed validation and were not imported. */
+    failedRecordCount?: number;
 }
 
 /** A row-level validation or skip message from an imported worksheet. */
@@ -8157,6 +8163,8 @@ export class DataImportIssueDto implements IDataImportIssueDto {
     code?: string;
     /** User-readable explanation. */
     message?: string;
+    /** Whether the source row failed validation and was not imported. */
+    isFailure?: boolean;
 
     constructor(data?: IDataImportIssueDto) {
         if (data) {
@@ -8173,6 +8181,7 @@ export class DataImportIssueDto implements IDataImportIssueDto {
             this.field = _data["field"];
             this.code = _data["code"];
             this.message = _data["message"];
+            this.isFailure = _data["isFailure"];
         }
     }
 
@@ -8189,6 +8198,7 @@ export class DataImportIssueDto implements IDataImportIssueDto {
         data["field"] = this.field;
         data["code"] = this.code;
         data["message"] = this.message;
+        data["isFailure"] = this.isFailure;
         return data;
     }
 }
@@ -8203,6 +8213,8 @@ export interface IDataImportIssueDto {
     code?: string;
     /** User-readable explanation. */
     message?: string;
+    /** Whether the source row failed validation and was not imported. */
+    isFailure?: boolean;
 }
 
 /** Committed results for all worksheets in a confirmed import. */
