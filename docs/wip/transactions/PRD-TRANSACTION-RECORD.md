@@ -100,6 +100,14 @@ Behavior rules:
 - Disappears when user changes the field to empty
 - Updates every time user changes the field
 
+**Acceptance Criteria: Scenario 2365 Allow zero-amount transactions**
+
+Currently, transactions fail validation if the overall amount is zero. It's possible to have an administrative transaction which totals to zero and having multiple splits. Therefore we should remove all validation errors when transactions have a zero amount.
+
+- [ ] User can import native or original YoFi transactions with zero amounts
+- [ ] User can create a transaction with zero amount
+- [ ] User can edit transactions to have zero amount
+
 ---
 
 ## Technical Approach (Optional)
