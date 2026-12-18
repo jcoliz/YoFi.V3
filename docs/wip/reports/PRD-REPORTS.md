@@ -56,7 +56,11 @@ mechanism to deliver this insight and understanding
 - [ ] Subtotals are shown at each category level, e.g. there would be a subtotal for "Home:Utilities", and also one for "Home".
 - [ ] Report definition includes a choice of whether uncategorized transactions are included. If the report includes them, they are included as a top-level report item "Uncategorized".
 
-### Category
+**Acceptance Criteria for Scenario 2367:** Reports are shown in whole numbers only (no decimals)
+
+- [ ] All report figures are shown to the nearest whole number (no decimals)
+
+#### Category
 
 Reports expect certain category conventions. The following top-level case-insensitive categories (e.g "Income") category and all subcategories (e.g., "Income:Salary") are treated as described below.
 
@@ -67,7 +71,7 @@ Reports expect certain category conventions. The following top-level case-insens
 
 All other categories are expenses. No special handling for unexpected signs (negative income is shown as negative).
 
-### Reports
+#### Reports
 
 Following are the standard income/expense reports
 
