@@ -43,6 +43,28 @@ function makeReport(id = 'income', detail = false, year = 2040) {
 }
 
 describe('Reports table', () => {
+  it('renders fractional payload amounts and percentages as whole numbers', () => {
+    const report = makeReport('income', false)
+    report.rows![0]!.annualTotal = 120.49
+    report.rows![0]!.monthlyAmounts = Array(12).fill(10.49)
+    report.rows![0]!.percentage = 0.7833
+    report.totals!.annualTotal = 120.49
+    report.totals!.monthlyAmounts = Array(12).fill(10.49)
+    report.totals!.percentage = 0.7833
+
+    const wrapper = mount(ReportsTable, {
+      props: {
+        report,
+        drilldownEnabled: false,
+      },
+    })
+
+    const tableText = wrapper.find('[data-test-id="report-table"]').text()
+    expect(tableText).not.toContain('.49')
+    expect(wrapper.find('[data-test-id="report-grand-total"]').text()).toBe('$120')
+    expect(wrapper.find('[data-test-id="report-grand-percentage"]').text()).toBe('78%')
+  })
+
   it('renders report footer percentages from response metadata', () => {
     const calculated = makeReport('net-income', false)
     calculated.categoryHeader = 'Net Income'
@@ -58,7 +80,7 @@ describe('Reports table', () => {
     })
 
     expect(wrapper.find('[data-test-id="report-grand-percentage-drilldown"]').exists()).toBe(false)
-    expect(wrapper.find('[data-test-id="report-table"] tfoot').text()).toContain('78.33%')
+    expect(wrapper.find('[data-test-id="report-table"] tfoot').text()).toContain('78%')
 
     calculated.totals!.percentage = null as unknown as number
     const zeroDenominator = mount(ReportsTable, {

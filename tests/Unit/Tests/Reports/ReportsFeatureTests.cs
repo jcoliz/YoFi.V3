@@ -331,6 +331,77 @@ public class ReportsFeatureTests
     }
 
     [Test]
+    public async Task GetReportAsync_RoundsDisplayedAmountsAfterExactCategoryAggregation()
+    {
+        AddTransaction(2024, 1, ("Income:Salary", 100.49m));
+        AddTransaction(2024, 2, ("Income:Salary", 20.49m));
+
+        var result = await _feature.GetReportAsync("income-detail", 2024);
+        var row = result.Rows.Single();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(row.MonthlyAmounts![0], Is.EqualTo(100m));
+            Assert.That(row.MonthlyAmounts![1], Is.EqualTo(20m));
+            Assert.That(row.AnnualTotal, Is.EqualTo(121m));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(121m));
+            Assert.That(row.Percentage, Is.EqualTo(1m));
+            Assert.That(result.Totals.Percentage, Is.EqualTo(1m));
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_RoundsPositiveAndNegativeMidpointsAwayFromZero()
+    {
+        AddTransaction(2024, 1,
+            ("Income:Salary", 1.50m),
+            ("Income:Refund", -1.50m));
+
+        var result = await _feature.GetReportAsync("income", 2024);
+
+        Assert.That(
+            result.Rows.Select(row => row.AnnualTotal),
+            Is.EqualTo(new[] { 2m, -2m }));
+    }
+
+    [Test]
+    public async Task GetReportAsync_RoundsRowsWithoutChangingExactOrdering()
+    {
+        AddTransaction(2024, 1,
+            ("Income:Higher", 10.49m),
+            ("Income:Lower", 10.41m));
+
+        var result = await _feature.GetReportAsync("income", 2024);
+
+        Assert.That(
+            result.Rows.Select(row => row.CategoryName),
+            Is.EqualTo(new[] { "Higher", "Lower" }));
+    }
+
+    [Test]
+    public async Task GetSummaryAsync_RoundsAfterCalculatingSignedSectionsFromExactTotals()
+    {
+        AddTransaction(2024, 1,
+            ("Income:Salary", 100.40m),
+            ("Taxes:Federal", -20.60m),
+            ("Food:Groceries", -10.20m));
+
+        var result = await _feature.GetSummaryAsync(2024);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(GetSummarySection(result, "income").Report.Totals.AnnualTotal, Is.EqualTo(100m));
+            Assert.That(GetSummarySection(result, "taxes").Report.Totals.AnnualTotal, Is.EqualTo(-21m));
+            Assert.That(GetSummarySection(result, "net-income").Report.Totals.AnnualTotal, Is.EqualTo(80m));
+            Assert.That(GetSummarySection(result, "expenses").Report.Totals.AnnualTotal, Is.EqualTo(-10m));
+            Assert.That(GetSummarySection(result, "net-savings").Report.Totals.AnnualTotal, Is.EqualTo(70m));
+            Assert.That(
+                GetSummarySection(result, "net-income").Report.Totals.Percentage,
+                Is.EqualTo(79.80m / 100.40m));
+        }
+    }
+
+    [Test]
     public async Task GetReportAsync_LargePositiveDisplayDepthIsLimitedByRealCategoryPaths()
     {
         AddTransaction(2024, 1, ("Home:Utilities:Electric", 10m));

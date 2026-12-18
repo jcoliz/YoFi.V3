@@ -1,5 +1,5 @@
 ---
-status: Draft
+status: Approved
 target_release: V3.0
 prd_document: PRD-REPORTS.md
 parent: Story 2248

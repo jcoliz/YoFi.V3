@@ -100,7 +100,8 @@ public class ReportsFeature(
         var effectiveShowMonths = showMonths ?? definition.HasMonthColumns;
 
         var splits = await GetSplitAmountsAsync(reportYear);
-        return BuildReport(definition, reportYear, effectiveDepth, effectiveShowMonths, splits);
+        var exactReport = BuildReport(definition, reportYear, effectiveDepth, effectiveShowMonths, splits);
+        return RoundReportAmountsForDisplay(exactReport);
     }
 
     /// <summary>
@@ -164,8 +165,48 @@ public class ReportsFeature(
         rightSections.Add(
             BuildSummarySection("net-savings", "Net Savings", null, true, "% of Net Income", netSavings));
 
-        return new ReportSummaryResultDto(reportYear, leftSections, rightSections);
+        var displayedLeftSections = leftSections
+            .Select(section => section with { Report = RoundReportAmountsForDisplay(section.Report) })
+            .ToArray();
+        var displayedRightSections = rightSections
+            .Select(section => section with { Report = RoundReportAmountsForDisplay(section.Report) })
+            .ToArray();
+
+        return new ReportSummaryResultDto(reportYear, displayedLeftSections, displayedRightSections);
     }
+
+    /// <summary>
+    /// Rounds all emitted report amount fields to the nearest whole number without changing
+    /// report metadata or percentage ratios.
+    /// </summary>
+    /// <param name="report">Exact report data before display presentation.</param>
+    /// <returns>A report with whole-number monetary values and unchanged percentage ratios.</returns>
+    private static ReportResultDto RoundReportAmountsForDisplay(ReportResultDto report)
+    {
+        var rows = report.Rows
+            .Select(row => row with
+            {
+                MonthlyAmounts = row.MonthlyAmounts?.Select(RoundReportAmountForDisplay).ToArray(),
+                AnnualTotal = RoundReportAmountForDisplay(row.AnnualTotal)
+            })
+            .ToArray();
+        var totals = report.Totals with
+        {
+            MonthlyAmounts = report.Totals.MonthlyAmounts?
+                .Select(RoundReportAmountForDisplay)
+                .ToArray(),
+            AnnualTotal = RoundReportAmountForDisplay(report.Totals.AnnualTotal)
+        };
+
+        return report with
+        {
+            Rows = rows,
+            Totals = totals
+        };
+    }
+
+    private static decimal RoundReportAmountForDisplay(decimal amount)
+        => decimal.Round(amount, 0, MidpointRounding.AwayFromZero);
 
     private ReportDefinition FindDefinition(string reportId)
     {

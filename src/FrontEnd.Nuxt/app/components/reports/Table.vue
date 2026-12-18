@@ -14,7 +14,7 @@ interface Props {
 }
 
 /**
- * Displays an annual report with optional monthly columns, category hierarchy, and totals.
+ * Displays whole-number annual or monthly report figures with category hierarchy and totals.
  */
 const props = withDefaults(defineProps<Props>(), {
   percentageLabel: '% Total',
@@ -37,8 +37,17 @@ const months = [
   'November',
   'December',
 ]
-const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })
-const percent = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 2 })
+const currency = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+})
+const percent = new Intl.NumberFormat('en-US', {
+  style: 'percent',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+})
 
 function formatAmount(amount: number | undefined) {
   return amount == null ? '\u2014' : currency.format(amount)

@@ -49,9 +49,9 @@ Feature: Reports
 
       Examples:
         | Report          | Category  | Total   | Periods |
-        | Income          | Salary    | 1050.00 | annual  |
-        | Expenses Detail | Groceries | -200.00 | monthly |
-        | Savings Detail  | Bank      | -500.00 | annual  |
+        | Income          | Salary    | 1050 | annual  |
+        | Expenses Detail | Groceries | -200 | monthly |
+        | Savings Detail  | Bank      | -500 | annual  |
 
     @pri:1
     @id:2
@@ -67,7 +67,7 @@ Feature: Reports
         | Food      |
         | Groceries |
         | Dining    |
-      And the report grand total should be -200.00
+      And the report grand total should be -200
 
     @pri:1
     @id:3
@@ -88,7 +88,7 @@ Feature: Reports
         | Savings    |
         | Emergency  |
         | Retirement |
-      And the report grand total should be 350.00
+      And the report grand total should be 350
       And the report should show monthly amounts
 
   @category:story-2249
@@ -107,7 +107,7 @@ Feature: Reports
       And I select the "Income" report
       And I select report year 2024
       Then the report year should be 2024
-      And the report grand total should be 125.00
+      And the report grand total should be 125
 
     @pri:2
     @id:5
@@ -128,7 +128,7 @@ Feature: Reports
       And I reload the reports page
       Then the selected report should be "All Detail"
       And the report year should be 2024
-      And the report grand total should be 115.00
+      And the report grand total should be 115
 
     @id:6
     Scenario: Configure period display and retain the workspace year
@@ -142,7 +142,7 @@ Feature: Reports
       And I select annual-only report display
       Then the report year should be 2024
       And the report should show annual amounts
-      And the report grand total should be 125.00
+      And the report grand total should be 125
 
     @id:7
     Scenario: Configure category depth and preserve hidden roll-ups
@@ -156,7 +156,7 @@ Feature: Reports
       And I select report depth 1
       Then the report should include the category Home
       And the report should not include the category Utilities
-      And the report grand total should be -60.00
+      And the report grand total should be -60
 
     @id:8
     Scenario: Restore report-specific display settings after reload
@@ -293,12 +293,12 @@ Feature: Reports
         | 2025-02-15 | Bank        | -200.00  | Savings:Emergency |
       When user visits the "Financial Summary" page
       And I select report year 2025
-      Then the Income summary total should be 1000.00
-      And the Taxes summary total should be -100.00
-      And the "Net Income" summary total should be 900.00
-      And the Expenses summary total should be -400.00
-      And the Savings summary total should be -200.00
-      And the "Net Savings" summary total should be 500.00
+      Then the Income summary total should be 1000
+      And the Taxes summary total should be -100
+      And the "Net Income" summary total should be 900
+      And the Expenses summary total should be -400
+      And the Savings summary total should be -200
+      And the "Net Savings" summary total should be 500
 
     @pri:1
     @id:2
@@ -323,10 +323,10 @@ Feature: Reports
         | 2025-05-01 | Store       | -600.00 | Home:Supplies  |
       When user visits the "Financial Summary" page
       And I select report year 2025
-      Then the "Net Income" summary total should be "750.00"
-      And the "Net Income" summary percentage should be "75.00%"
-      And the "Net Savings" summary total should be "150.00"
-      And the "Net Savings" summary percentage should be "20.00%"
+      Then the "Net Income" summary total should be "750"
+      And the "Net Income" summary percentage should be "75%"
+      And the "Net Savings" summary total should be "150"
+      And the "Net Savings" summary percentage should be "20%"
 
     @pri:2
     @id:4

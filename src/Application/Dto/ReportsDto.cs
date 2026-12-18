@@ -54,8 +54,8 @@ public record ReportResultDto(
 /// <param name="CategoryName">Local category name for display; ancestor names are provided by parent rows or the report.</param>
 /// <param name="Depth">Displayed depth below the report filter root.</param>
 /// <param name="IsSubtotal">Whether this row includes amounts from descendant categories.</param>
-/// <param name="MonthlyAmounts">Amounts indexed January through December, or null when months are hidden.</param>
-/// <param name="AnnualTotal">Signed annual row amount including descendants.</param>
+/// <param name="MonthlyAmounts">Whole-number amounts indexed January through December, or null when months are hidden.</param>
+/// <param name="AnnualTotal">Signed whole-number annual row amount including descendants.</param>
 /// <param name="Percentage">Signed share of the report annual total, or null when that total is zero.</param>
 public record ReportRowDto(
     string CategoryPath,
@@ -69,8 +69,8 @@ public record ReportRowDto(
 /// <summary>
 /// Grand totals computed from included split amounts, without summing overlapping category rows.
 /// </summary>
-/// <param name="MonthlyAmounts">Grand totals indexed January through December, or null when months are hidden.</param>
-/// <param name="AnnualTotal">Signed annual report total.</param>
+/// <param name="MonthlyAmounts">Whole-number grand totals indexed January through December, or null when months are hidden.</param>
+/// <param name="AnnualTotal">Signed whole-number annual report total.</param>
 /// <param name="Percentage">Signed share of the applicable denominator, or null when that denominator is zero.</param>
 public record ReportTotalsDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal[]? MonthlyAmounts,

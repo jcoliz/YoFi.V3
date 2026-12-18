@@ -184,10 +184,10 @@ public class ReportsControllerTests : AuthenticatedTestBase
             Assert.That(report.Year, Is.EqualTo(2034));
             Assert.That(report.HasMonthColumns, Is.True);
             Assert.That(report.Rows.Single(row => row.CategoryPath == "Income:Controller Test Income").AnnualTotal,
-                Is.EqualTo(125.50m));
+                Is.EqualTo(126m));
             Assert.That(report.Rows.Single(row => row.CategoryPath == "Income:Controller Test Income").CategoryName,
                 Is.EqualTo("Controller Test Income"));
-            Assert.That(report.Totals.AnnualTotal, Is.EqualTo(125.50m));
+            Assert.That(report.Totals.AnnualTotal, Is.EqualTo(126m));
         }
     }
 
@@ -215,7 +215,7 @@ public class ReportsControllerTests : AuthenticatedTestBase
                 Is.EqualTo(new[] { "Income:Controller Override" }));
             Assert.That(report.Rows.All(row => row.MonthlyAmounts is null), Is.True);
             Assert.That(report.Totals.MonthlyAmounts, Is.Null);
-            Assert.That(report.Totals.AnnualTotal, Is.EqualTo(125.50m));
+            Assert.That(report.Totals.AnnualTotal, Is.EqualTo(126m));
         }
     }
 
