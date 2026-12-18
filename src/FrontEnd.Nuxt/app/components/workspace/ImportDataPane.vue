@@ -54,12 +54,18 @@ const hasNativeTransaction = computed(() =>
   worksheets.value.some((worksheet) => worksheet.dataType === 'Transactions'),
 )
 const issues = computed(() =>
-  worksheets.value.flatMap((worksheet) =>
-    [...(worksheet.errors ?? []), ...(worksheet.skippedRows ?? [])].map((issue) => ({
+  worksheets.value.flatMap((worksheet) => [
+    ...(worksheet.errors ?? []).map((issue) => ({
       worksheetName: worksheet.worksheetName ?? 'Unknown worksheet',
+      disposition: 'Blocked' as const,
       issue,
     })),
-  ),
+    ...(worksheet.skippedRows ?? []).map((issue) => ({
+      worksheetName: worksheet.worksheetName ?? 'Unknown worksheet',
+      disposition: issue.isFailure ? ('Failed' as const) : ('Skipped' as const),
+      issue,
+    })),
+  ]),
 )
 const canImport = computed(
   () =>
@@ -92,6 +98,18 @@ function payeeWarning(worksheet: { dataType?: string }): string {
   return isNative.value
     ? 'Native payee matching rules use matching Keys: existing matching Keys are updated, blank or unknown Keys create rules, and omitted rules remain unchanged.'
     : 'Original payees are added as create-only rules. Importing this workbook again creates duplicate rules; existing rules are not changed.'
+}
+
+function worksheetFailedCount(worksheet: {
+  failedRecordCount?: number
+  skippedRows?: Array<{ isFailure?: boolean }>
+}): number {
+  if (worksheet.failedRecordCount !== undefined) return worksheet.failedRecordCount
+  return (worksheet.skippedRows ?? []).filter((issue) => issue.isFailure).length
+}
+
+function recordLabel(count: number): string {
+  return `${count} ${count === 1 ? 'record' : 'records'}`
 }
 
 function showProblem(problem: IProblemDetails) {
@@ -165,22 +183,15 @@ function openConfirm() {
 }
 
 function formatImportResult(result: TenantDataImportResultDto): string {
-  return (result.worksheets ?? [])
-    .map((worksheet) => {
-      const countEntries = (
-        [
-          ['created', worksheet.created],
-          ['skipped', worksheet.skipped],
-          ['updated', worksheet.updated],
-          ['failed', worksheet.failed],
-        ] as const
-      ).filter(([, count]) => (count ?? 0) > 0)
-      const counts = countEntries.map(([label, count]) => `${count} ${label}`)
-
-      return counts.length > 0 ? `${worksheet.worksheetName}: ${counts.join(', ')}` : undefined
-    })
-    .filter((summary): summary is string => !!summary)
-    .join('. ')
+  const imported = (result.worksheets ?? []).reduce(
+    (total, worksheet) => total + (worksheet.created ?? 0) + (worksheet.updated ?? 0),
+    0,
+  )
+  const failed = (result.worksheets ?? []).reduce(
+    (total, worksheet) => total + (worksheet.failed ?? 0),
+    0,
+  )
+  return `${recordLabel(imported)} imported successfully, ${recordLabel(failed)} failed.`
 }
 
 async function importData() {
@@ -233,10 +244,11 @@ function downloadErrorReport() {
   if (issues.value.length === 0) return
 
   const rows = [
-    ['Worksheet', 'Row Number', 'Field', 'Error Code', 'Message'],
-    ...issues.value.map(({ worksheetName, issue }) => [
+    ['Worksheet', 'Row Number', 'Disposition', 'Field', 'Error Code', 'Message'],
+    ...issues.value.map(({ worksheetName, disposition, issue }) => [
       worksheetName,
       issue.rowNumber,
+      disposition,
       issue.field,
       issue.code,
       issue.message,
@@ -349,7 +361,7 @@ function downloadErrorReport() {
             <p class="mb-1">
               {{ worksheet.validRecordCount ?? 0 }} valid,
               {{ worksheet.skippedRecordCount ?? 0 }} skipped,
-              {{ worksheet.errors?.length ?? 0 }} errors.
+              {{ worksheetFailedCount(worksheet) }} failed.
             </p>
             <p
               v-if="payeeWarning(worksheet)"
@@ -387,7 +399,9 @@ function downloadErrorReport() {
               v-for="(entry, index) in issues"
               :key="`${entry.worksheetName}-${index}`"
             >
-              {{ entry.worksheetName }}: Row {{ entry.issue.rowNumber
+              {{ entry.worksheetName }}:
+              <span data-test-id="issue-disposition">{{ entry.disposition }}</span>
+              Row {{ entry.issue.rowNumber
               }}<span v-if="entry.issue.field">, {{ entry.issue.field }}</span
               >: {{ entry.issue.message }}
             </li>
@@ -448,7 +462,8 @@ function downloadErrorReport() {
           :key="worksheet.worksheetName"
         >
           {{ worksheet.worksheetName }}: {{ worksheet.validRecordCount ?? 0 }} records will be
-          considered, {{ worksheet.skippedRecordCount ?? 0 }} skipped.
+          imported, {{ worksheet.skippedRecordCount ?? 0 }} skipped,
+          {{ worksheetFailedCount(worksheet) }} failed; failed rows will not be imported.
         </li>
       </ul>
       <p

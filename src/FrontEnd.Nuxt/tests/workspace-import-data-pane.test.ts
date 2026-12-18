@@ -145,7 +145,7 @@ describe('Workspace ImportDataPane', () => {
     )
     expect(wrapper.emitted('imported')).toHaveLength(1)
     expect(toastSuccess).toHaveBeenCalledWith(
-      'Payee: 2 created, 1 skipped',
+      '2 records imported successfully, 0 records failed.',
       'Import complete',
       'import-result',
     )
@@ -239,7 +239,7 @@ describe('Workspace ImportDataPane', () => {
     await flushPromises()
 
     expect(toastSuccess).toHaveBeenCalledWith(
-      'Transactions: 559 created',
+      '559 records imported successfully, 0 records failed.',
       'Import complete',
       'import-result',
     )
@@ -470,7 +470,7 @@ describe('Workspace ImportDataPane', () => {
     expect(importForm.get('file')).toEqual(file)
     expect(importForm.get('expectedSha256')).toBe('preview-digest')
     expect(toastSuccess).toHaveBeenCalledWith(
-      'Payee: 2 created, 1 skipped',
+      '2 records imported successfully, 0 records failed.',
       'Import complete',
       'import-result',
     )
