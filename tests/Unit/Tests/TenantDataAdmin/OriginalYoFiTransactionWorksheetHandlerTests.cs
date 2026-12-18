@@ -88,7 +88,7 @@ public class OriginalYoFiTransactionWorksheetHandlerTests
         [
             ["invalid-date", "Shop", 1m, "Food", "memo", "ref"],
             [TransactionTimestamp, "Shop", "not-decimal", "Food", "memo", "ref"],
-            [TransactionTimestamp, "Shop", 0m, "Food", "memo", new string('r', 101)],
+            [TransactionTimestamp, "Shop", 1m, "Food", "memo", new string('r', 101)],
             [TransactionTimestamp, new string('p', 201), 2m, new string('c', 201), new string('m', 1001), "ref"]
         ]);
 
@@ -96,12 +96,57 @@ public class OriginalYoFiTransactionWorksheetHandlerTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(errors.Count, Is.GreaterThanOrEqualTo(7));
+            Assert.That(errors.Count, Is.GreaterThanOrEqualTo(6));
             Assert.That(errors.Any(error => error.RowNumber == 2 && error.Field == "Timestamp/Payee/Amount"), Is.True);
             Assert.That(errors.Any(error => error.RowNumber == 3 && error.Field == "Timestamp/Payee/Amount"), Is.True);
-            Assert.That(errors.Any(error => error.RowNumber == 4 && error.Field == "Amount"), Is.True);
+            Assert.That(errors.Any(error => error.RowNumber == 4 && error.Field == "ExternalId"), Is.True);
             Assert.That(errors.Any(error => error.RowNumber == 5 && error.Field == "Payee"), Is.True);
             Assert.That(errors.Any(error => error.RowNumber == 5 && error.Field == "Memo"), Is.True);
+        }
+    }
+
+    [Test]
+    public void Preview_ZeroAmountWithoutSplitWorksheetIsValid()
+    {
+        using var workbook = Workbook(
+            ["ID", "Timestamp", "Payee", "Amount", "Category"],
+            [[12, TransactionTimestamp, "Administrative adjustment", 0m, "Adjustments"]]);
+
+        var preview = _handler.Preview(workbook.Worksheet("Transaction"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.FailedRecordCount, Is.Zero);
+            Assert.That(preview.CanImport, Is.True);
+            Assert.That(preview.SkippedRows, Is.Empty);
+        }
+    }
+
+    [Test]
+    public async Task Import_ZeroAmountCreatesZeroBalancingSplit()
+    {
+        _data.Setup(data => data.Get<Transaction>()).Returns(Array.Empty<Transaction>().AsQueryable());
+        _data.Setup(data => data.ToListAsync(It.IsAny<IQueryable<string?>>()))
+            .ReturnsAsync([]);
+        _data.Setup(data => data.SaveChangesAsync(It.IsAny<CancellationToken>())).ReturnsAsync(1);
+        using var workbook = Workbook(
+            ["ID", "Timestamp", "Payee", "Amount", "Category", "Memo", "BankReference"],
+            [[12, TransactionTimestamp, "Administrative adjustment", 0m, "Adjustments", null, "zero-ref"]]);
+        ((IWorkbookImportContextHandler)_handler).SetWorkbookContext(workbook);
+        List<IModel>? staged = null;
+        _data.Setup(data => data.AddRange(It.IsAny<IEnumerable<IModel>>()))
+            .Callback((IEnumerable<IModel> models) => staged = models.ToList());
+
+        var result = await _handler.ImportAsync(workbook.Worksheet("Transaction"), CancellationToken.None);
+
+        var transaction = staged!.OfType<Transaction>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Created, Is.EqualTo(1));
+            Assert.That(transaction.Amount, Is.Zero);
+            Assert.That(transaction.Splits, Has.Count.EqualTo(1));
+            Assert.That(transaction.Splits.Single().Amount, Is.Zero);
         }
     }
 

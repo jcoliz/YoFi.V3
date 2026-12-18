@@ -90,14 +90,7 @@ internal sealed class TransactionSplitsSeedRequestValidator : AbstractValidator<
 
         RuleFor(request => request.Splits)
             .NotEmpty()
-            .WithMessage("At least one split is required")
-            .Must(splits => splits.Sum(split => split.Amount) != 0)
-            .When(request => request.Amount is null && request.Splits is { Count: > 0 }, ApplyConditionTo.CurrentValidator)
-            .WithMessage("The transaction amount cannot be zero");
-
-        RuleFor(request => request.Amount)
-            .Must(amount => amount is null || amount.Value != 0)
-            .WithMessage("The transaction amount cannot be zero");
+            .WithMessage("At least one split is required");
 
         RuleForEach(request => request.Splits)
             .SetValidator(new SplitEditDtoValidator());

@@ -615,6 +615,65 @@ public class TransactionsControllerTests : AuthenticatedTestBase
     }
 
     [Test]
+    public async Task UpdateTransaction_ToZeroAmount_ReturnsOKAndRebalances()
+    {
+        // Given: User has Editor role and creates a two-split transaction
+        SwitchToEditor();
+        var createDto = new TransactionEditDto(
+            Date: DateOnly.FromDateTime(DateTime.UtcNow),
+            Amount: 100m,
+            Payee: "Administrative transaction",
+            Memo: null,
+            Source: null,
+            ExternalId: null,
+            Category: null
+        );
+        var createResponse = await _client.PostAsJsonAsync(
+            $"/api/tenant/{_testTenantKey}/transactions",
+            createDto);
+        var created = await createResponse.Content.ReadFromJsonAsync<TransactionDetailDto>();
+        Assert.That(created, Is.Not.Null);
+
+        await using var keyScope = _factory.Services.CreateAsyncScope();
+        var dbContext = keyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var entity = await dbContext.Transactions
+            .Include(transaction => transaction.Splits)
+            .SingleAsync(transaction => transaction.Key == created!.Key);
+        entity.Splits.Single().Amount = 60m;
+        entity.Splits.Single().Category = "Income";
+        entity.Splits.Add(new Split
+        {
+            TransactionId = entity.Id,
+            Amount = 40m,
+            Category = "Adjustment",
+            Order = 1
+        });
+        await dbContext.SaveChangesAsync();
+
+        // When: The transaction is changed to zero
+        var updateDto = new TransactionEditDto(
+            Date: created!.Date,
+            Amount: 0m,
+            Payee: created.Payee,
+            Memo: created.Memo,
+            Source: created.Source,
+            ExternalId: created.ExternalId,
+            Category: null
+        );
+        var response = await _client.PutAsJsonAsync(
+            $"/api/tenant/{_testTenantKey}/transactions/{created.Key}",
+            updateDto);
+
+        // Then: The transaction is persisted and balanced at zero
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var updated = await response.Content.ReadFromJsonAsync<TransactionDetailDto>();
+        Assert.That(updated, Is.Not.Null);
+        Assert.That(updated!.Amount, Is.Zero);
+        Assert.That(updated.SplitsTotal, Is.Zero);
+        Assert.That(updated.IsBalanced, Is.True);
+    }
+
+    [Test]
     public async Task UpdateTransaction_AsViewer_ReturnsForbidden()
     {
         // Given: User has Editor role and creates a transaction
@@ -967,12 +1026,12 @@ public class TransactionsControllerTests : AuthenticatedTestBase
     }
 
     [Test]
-    public async Task CreateTransaction_ZeroAmount_Returns400BadRequest()
+    public async Task CreateTransaction_ZeroAmount_ReturnsCreatedAndBalancedGraph()
     {
         // Given: User has Editor role for tenant
         SwitchToEditor();
 
-        // And: Transaction with zero amount (business rule violation)
+        // And: Transaction with zero amount
         var newTransaction = new TransactionEditDto(
             Date: DateOnly.FromDateTime(DateTime.UtcNow),
             Amount: 0m,
@@ -986,8 +1045,26 @@ public class TransactionsControllerTests : AuthenticatedTestBase
         // When: User attempts to create the transaction
         var response = await _client.PostAsJsonAsync($"/api/tenant/{_testTenantKey}/transactions", newTransaction);
 
-        // Then: 400 Bad Request should be returned
-        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        // Then: 201 Created should be returned
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+
+        // And: The detail response contains a balanced zero graph
+        var created = await response.Content.ReadFromJsonAsync<TransactionDetailDto>();
+        Assert.That(created, Is.Not.Null);
+        Assert.That(created!.Amount, Is.Zero);
+        Assert.That(created.SplitsTotal, Is.Zero);
+        Assert.That(created.IsBalanced, Is.True);
+        Assert.That(created.Splits, Is.Empty);
+
+        // And: One zero-amount split is persisted
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var persisted = await dbContext.Transactions
+            .Include(transaction => transaction.Splits)
+            .SingleAsync(transaction => transaction.Key == created.Key);
+        Assert.That(persisted.Amount, Is.Zero);
+        Assert.That(persisted.Splits, Has.Count.EqualTo(1));
+        Assert.That(persisted.Splits.Single().Amount, Is.Zero);
     }
 
     [Test]

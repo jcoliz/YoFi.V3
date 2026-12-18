@@ -45,7 +45,7 @@ Located in [`src/Application/Validation`](../src/Application/Validation). These 
 
 | Validator | Validates |
 | --- | --- |
-| `TransactionEditDtoValidator` | Full transaction create/update (date range, non-zero amount, payee, length limits) |
+| `TransactionEditDtoValidator` | Full transaction create/update (date range, signed decimal amount including zero, payee, length limits) |
 | `TransactionQuickEditDtoValidator` | Lighter subset for inline list edits (payee, memo, category) |
 | `PayeeMatchingRuleEditDtoValidator` | Payee rule rules, including ReDoS-safe regex checking via `IRegexValidationService` |
 | `CollectionRequestValidator<T>` | Generic wrapper that applies an item validator to each element of a bulk `CollectionRequest<T>` |

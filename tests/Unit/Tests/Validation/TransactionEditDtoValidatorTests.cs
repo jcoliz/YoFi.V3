@@ -11,7 +11,7 @@ namespace YoFi.V3.Tests.Unit.Application.Validation;
 /// <remarks>
 /// Tests verify validation rules for transaction creation and updates:
 /// - Date must be within 50 years in the past and 5 years in the future
-/// - Amount must be non-zero (can be negative for credits/refunds)
+/// - Amount may be positive, negative, or zero
 /// - Payee is required, cannot be whitespace, max 200 characters
 /// - Memo, Source, ExternalId, Category are optional with max length constraints
 /// </remarks>
@@ -213,7 +213,7 @@ public class TransactionEditDtoValidatorTests
     }
 
     [Test]
-    public void Validate_ZeroAmount_Fails()
+    public void Validate_ZeroAmount_Passes()
     {
         // Given: DTO with zero amount
         var dto = new TransactionEditDto(
@@ -229,13 +229,10 @@ public class TransactionEditDtoValidatorTests
         // When: DTO is validated
         var result = _validator.Validate(dto);
 
-        // Then: Validation should fail
-        Assert.That(result.IsValid, Is.False);
-
-        // And: Error should mention zero amount
-        Assert.That(result.Errors, Has.Count.EqualTo(1));
-        Assert.That(result.Errors[0].PropertyName, Is.EqualTo(nameof(TransactionEditDto.Amount)));
-        Assert.That(result.Errors[0].ErrorMessage, Does.Contain("zero"));
+        // Then: Validation should pass
+        Assert.That(result.IsValid, Is.True);
+        Assert.That(result.Errors.Any(error =>
+            error.PropertyName == nameof(TransactionEditDto.Amount)), Is.False);
     }
 
     [Test]
@@ -831,10 +828,10 @@ public class TransactionEditDtoValidatorTests
         // Then: Validation should fail
         Assert.That(result.IsValid, Is.False);
 
-        // And: Should have errors for multiple fields
+        // And: Zero should not add an amount error
         Assert.That(result.Errors, Has.Count.GreaterThanOrEqualTo(3));
         Assert.That(result.Errors.Any(e => e.PropertyName == nameof(TransactionEditDto.Date)), Is.True);
-        Assert.That(result.Errors.Any(e => e.PropertyName == nameof(TransactionEditDto.Amount)), Is.True);
+        Assert.That(result.Errors.Any(e => e.PropertyName == nameof(TransactionEditDto.Amount)), Is.False);
         Assert.That(result.Errors.Any(e => e.PropertyName == nameof(TransactionEditDto.Payee)), Is.True);
         Assert.That(result.Errors.Any(e => e.PropertyName == nameof(TransactionEditDto.Memo)), Is.True);
     }

@@ -105,6 +105,29 @@ public class NativeYoFiTransactionWorksheetHandlerTests
     }
 
     [Test]
+    public void Preview_ZeroAmountSplitTransactionRequiresZeroSplitTotal()
+    {
+        var transactionKey = Guid.NewGuid();
+        using var workbook = Workbook(
+            ["Key", "Date", "Payee", "Amount", "Category"],
+            [[transactionKey.ToString("D"), new DateTime(2026, 6, 15), "Administrative fix", 0m, "SPLIT"]]);
+        var splits = workbook.AddWorksheet("Splits");
+        SetRow(splits, 1, ["Key", "TransactionKey", "Amount", "Category", "Memo", "Order"]);
+        SetRow(splits, 2, [Guid.NewGuid().ToString("D"), transactionKey.ToString("D"), 10m, "Income", "", "0"]);
+        SetRow(splits, 3, [Guid.NewGuid().ToString("D"), transactionKey.ToString("D"), -10m, "Adjustment", "", "1"]);
+        ((IWorkbookImportContextHandler)_handler).SetWorkbookContext(workbook);
+
+        var preview = _handler.Preview(workbook.Worksheet("Transactions"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.FailedRecordCount, Is.Zero);
+            Assert.That(preview.CanImport, Is.True);
+        }
+    }
+
+    [Test]
     public void Preview_MissingRequiredHeadersReportsThreeErrors()
     {
         using var workbook = Workbook(["Key", "Source"], []);
@@ -176,7 +199,7 @@ public class NativeYoFiTransactionWorksheetHandlerTests
     }
 
     [Test]
-    public void Preview_MixedValidAndZeroAmountRowsAllowsValidSubset()
+    public void Preview_ZeroAmountRowIsValidAlongsideNonzeroRow()
     {
         using var workbook = Workbook(["Date", "Payee", "Amount"],
         [
@@ -188,11 +211,10 @@ public class NativeYoFiTransactionWorksheetHandlerTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview.ValidRecordCount, Is.EqualTo(1));
-            Assert.That(preview.FailedRecordCount, Is.EqualTo(1));
+            Assert.That(preview.ValidRecordCount, Is.EqualTo(2));
+            Assert.That(preview.FailedRecordCount, Is.Zero);
             Assert.That(preview.Errors, Is.Empty);
-            Assert.That(preview.SkippedRows.Single(issue => issue.IsFailure).RowNumber, Is.EqualTo(3));
-            Assert.That(preview.SkippedRows.Single(issue => issue.IsFailure).Field, Is.EqualTo("Amount"));
+            Assert.That(preview.SkippedRows, Is.Empty);
         }
     }
 
@@ -228,7 +250,7 @@ public class NativeYoFiTransactionWorksheetHandlerTests
 
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(errors.Any(error => error.Field == "Amount"), Is.True);
+            Assert.That(errors.Any(error => error.Field == "Amount"), Is.False);
             Assert.That(errors.Any(error => error.Field == "Payee"), Is.True);
             Assert.That(errors.Any(error => error.Field == "Memo"), Is.True);
             Assert.That(errors.Any(error => error.Field == "Source"), Is.True);

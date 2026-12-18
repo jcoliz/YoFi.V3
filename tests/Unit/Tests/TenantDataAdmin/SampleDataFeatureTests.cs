@@ -346,7 +346,7 @@ public class SampleDataFeatureTests
     {
         var valid = new TransactionEditDto(new(2024, 1, 1), 1, "Store", null, null, null, "Food");
         var dataset = new SampleDataSet(
-            [valid, invalidTransaction ? valid with { Amount = 0 } : valid],
+            [valid, invalidTransaction ? valid with { Payee = "" } : valid],
             [new PayeeMatchingRuleEditDto("Store", false, invalidTransaction ? "Food" : "")]);
         await Assert.ThrowsAsync<ValidationException>(() => _importer.CreateAsync(dataset));
         Assert.That(_staged, Is.Empty);

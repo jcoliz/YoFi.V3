@@ -132,6 +132,21 @@ Feature: Transaction Record Fields
             And I should see a transaction with Payee "Office Depot"
             And it contains the expected list fields
 
+        @category:scenario-2365
+        Scenario: User creates transaction with zero amount
+            Given I am on the transactions page
+            When I click the "Add Transaction" button
+            And I fill in the following transaction fields:
+                | Field       | Value                   |
+                | Date        | 2024-06-15              |
+                | Payee       | Zero Amount             |
+                | Amount      | 0.00                    |
+                | Category    | Office Supplies         |
+            And I click "Save"
+            Then the modal should close
+            And I should see a transaction with Payee "Zero Amount"
+            And it contains the expected list fields
+
         Scenario: Created transaction displays all fields on details page
             Given I am on the transactions page
             When I click the "Add Transaction" button

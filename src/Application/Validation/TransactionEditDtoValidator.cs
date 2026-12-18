@@ -9,7 +9,7 @@ namespace YoFi.V3.Application.Validation;
 /// <remarks>
 /// This validator consolidates all validation rules for transaction creation and updates:
 /// - Date must be within 50 years in the past and 5 years in the future
-/// - Amount must be non-zero (can be negative for credits/refunds)
+/// - Amount may be positive, negative, or zero
 /// - Payee is required, cannot be whitespace, max 200 characters
 /// - Memo, Source, ExternalId, Category are optional with max length constraints
 /// Date limits are evaluated against the current UTC date on every validation.
@@ -25,10 +25,6 @@ public class TransactionEditDtoValidator : AbstractValidator<TransactionEditDto>
         RuleFor(x => x.Date)
             .Must(BeWithinValidRange)
             .WithMessage("Transaction date must be within 50 years in the past and 5 years in the future");
-
-        RuleFor(x => x.Amount)
-            .NotEqual(0)
-            .WithMessage("Transaction amount cannot be zero");
 
         RuleFor(x => x.Payee)
             .NotEmpty()

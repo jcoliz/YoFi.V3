@@ -45,7 +45,7 @@ public class TestControlControllerTests
     }
 
     [TestCase(1, HttpStatusCode.OK)]
-    [TestCase(0, HttpStatusCode.BadRequest)]
+    [TestCase(0, HttpStatusCode.OK)]
     public async Task ValidateTransactions_Anonymous_ValidatesRequest(
         int amount, HttpStatusCode expectedStatus)
     {
@@ -253,6 +253,34 @@ public class TestControlControllerTests
         Assert.That(transaction!.Amount, Is.EqualTo(-100m));
         Assert.That(transaction.SplitsTotal, Is.EqualTo(-95m));
         Assert.That(transaction.IsBalanced, Is.False);
+    }
+
+    [Test]
+    public async Task SeedTransactionWithSplits_ZeroAmount_PersistsBalancedAllocations()
+    {
+        using var factory = new FixedClockWebApplicationFactory();
+        var (username, tenantKey) = await CreateSeedWorkspaceAsync(factory);
+        using var client = CreateControlClient(factory);
+        var path = $"/TestControl/users/{username}/workspaces/{tenantKey}/transactions/seed-with-splits";
+        var request = new
+        {
+            Payee = "Administrative adjustment",
+            Amount = 0m,
+            Splits = new[]
+            {
+                new SplitEditDto(10m, "Income", null),
+                new SplitEditDto(-10m, "Adjustment", null)
+            }
+        };
+
+        using var response = await client.PostAsJsonAsync(path, request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var transaction = await response.Content.ReadFromJsonAsync<TransactionDetailDto>();
+        Assert.That(transaction, Is.Not.Null);
+        Assert.That(transaction!.Amount, Is.Zero);
+        Assert.That(transaction.SplitsTotal, Is.Zero);
+        Assert.That(transaction.IsBalanced, Is.True);
     }
 
     [Test]

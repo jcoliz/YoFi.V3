@@ -817,6 +817,74 @@ public class ImportReviewFeatureTests
     }
 
     [Test]
+    public async Task CompleteReviewAsync_ZeroAmountTransactionCreatesBalancedGraph()
+    {
+        var tenant = new YoFi.V3.Entities.Tenancy.Models.Tenant
+        {
+            Id = 42,
+            Name = "Tenant",
+            Key = Guid.NewGuid()
+        };
+        var tenantProvider = new Mock<ITenantProvider>();
+        tenantProvider.Setup(provider => provider.CurrentTenant).Returns(tenant);
+        var dataProvider = new Mock<IDataProvider>();
+        var selected = new[]
+        {
+            new ImportReviewTransaction
+            {
+                TenantId = 42,
+                Key = Guid.NewGuid(),
+                Date = new(2025, 1, 2),
+                Payee = "Administrative adjustment",
+                Amount = 0m,
+                Category = "Adjustments",
+                Source = "Bank",
+                ExternalId = "fitid-zero",
+                Memo = "Zero-total import",
+                IsSelected = true
+            }
+        };
+        dataProvider.Setup(dp => dp.Get<ImportReviewTransaction>())
+            .Returns(selected.AsQueryable());
+        dataProvider.SetupSequence(dp => dp.CountAsync(It.IsAny<IQueryable<ImportReviewTransaction>>()))
+            .ReturnsAsync(1)
+            .ReturnsAsync(1);
+        dataProvider.Setup(dp => dp.ToListAsync(It.IsAny<IQueryable<ImportReviewTransaction>>()))
+            .Returns((IQueryable<ImportReviewTransaction> query) =>
+                Task.FromResult(query.ToList()));
+        dataProvider.Setup(dp => dp.BulkDeleteAsync(It.IsAny<IQueryable<ImportReviewTransaction>>()))
+            .ReturnsAsync(1);
+        dataProvider.Setup(dp => dp.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        var staged = new List<IModel>();
+        dataProvider.Setup(dp => dp.AddRange(It.IsAny<IEnumerable<IModel>>()))
+            .Callback((IEnumerable<IModel> models) => staged.AddRange(models));
+
+        var transactionsFeature = new TransactionsFeature(tenantProvider.Object, dataProvider.Object);
+        var matching = new Mock<YoFi.V3.Application.Services.IPayeeMatchingService>();
+        var time = new Mock<TimeProvider>();
+        time.Setup(item => item.GetUtcNow())
+            .Returns(new DateTimeOffset(2040, 7, 1, 12, 0, 0, TimeSpan.Zero));
+        var feature = new ImportReviewFeature(
+            tenantProvider.Object,
+            dataProvider.Object,
+            transactionsFeature,
+            matching.Object,
+            time.Object);
+
+        var result = await feature.CompleteReviewAsync();
+
+        var transaction = staged.OfType<Transaction>().Single();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.AcceptedCount, Is.EqualTo(1));
+            Assert.That(transaction.Amount, Is.Zero);
+            Assert.That(transaction.Splits, Has.Count.EqualTo(1));
+            Assert.That(transaction.Splits.Single().Amount, Is.Zero);
+        }
+    }
+
+    [Test]
     public async Task CompleteReviewAsync_AcceptsSelectedAndDeletesAll()
     {
         var tenant = new YoFi.V3.Entities.Tenancy.Models.Tenant
