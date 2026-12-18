@@ -73,7 +73,7 @@ const canImport = computed(
     !!preview.value?.sha256 &&
     preview.value.canImport === true &&
     worksheets.value.length > 0 &&
-    (!hasNativeSplit.value || (isNative.value && hasNativeTransaction.value)) &&
+    (!hasNativeSplit.value || hasNativeTransaction.value) &&
     !busy.value,
 )
 

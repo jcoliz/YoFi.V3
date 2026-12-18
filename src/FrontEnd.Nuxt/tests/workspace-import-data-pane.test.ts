@@ -333,6 +333,76 @@ describe('Workspace ImportDataPane', () => {
     expect(wrapper.find('[data-test-id="import-data-button"]').attributes('disabled')).toBeDefined()
   })
 
+  it('enables confirmation for an original workbook with valid rows and failed rows', async () => {
+    previewImport.mockResolvedValue({
+      formatId: 'original-yofi',
+      sha256: 'partial-original-digest',
+      canImport: true,
+      worksheets: [
+        {
+          worksheetName: 'Transaction',
+          dataType: 'Transactions',
+          validRecordCount: 1297,
+          skippedRecordCount: 0,
+          failedRecordCount: 3,
+          canImport: true,
+          errors: [],
+          skippedRows: [
+            {
+              rowNumber: 4,
+              field: 'Amount',
+              code: 'invalid_value',
+              message: 'Transaction amount cannot be zero',
+              isFailure: true,
+            },
+            {
+              rowNumber: 271,
+              field: 'Amount',
+              code: 'invalid_value',
+              message: 'Transaction amount cannot be zero',
+              isFailure: true,
+            },
+            {
+              rowNumber: 729,
+              field: 'Amount',
+              code: 'invalid_value',
+              message: 'Transaction amount cannot be zero',
+              isFailure: true,
+            },
+          ],
+        },
+        {
+          worksheetName: 'Split',
+          dataType: 'Splits',
+          validRecordCount: 318,
+          skippedRecordCount: 0,
+          failedRecordCount: 0,
+          canImport: true,
+          errors: [],
+          skippedRows: [],
+        },
+      ],
+      ignoredWorksheets: [],
+    })
+
+    const wrapper = mount(ImportDataPane, { props: { workspace }, global: globalConfig })
+    await selectWorkbook(wrapper)
+    await wrapper.find('[data-test-id="preview-import-button"]').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('[data-test-id="import-format"]').text()).toBe('Original YoFi')
+    expect(wrapper.find('[data-test-id="import-worksheet-preview-transactions"]').text()).toContain(
+      '1297 valid',
+    )
+    expect(wrapper.find('[data-test-id="import-worksheet-preview-transactions"]').text()).toContain(
+      '3 failed',
+    )
+    expect(wrapper.find('[data-test-id="import-row-issues"]').text()).toContain('Failed')
+    expect(
+      wrapper.find('[data-test-id="import-data-button"]').attributes('disabled'),
+    ).toBeUndefined()
+  })
+
   it('clears preview and confirmation state when the selected file changes', async () => {
     const wrapper = mount(ImportDataPane, { props: { workspace }, global: globalConfig })
     await selectWorkbook(wrapper)
