@@ -225,7 +225,7 @@ public class TenantDataImportFeatureTests : FeatureTestBase
     [Test]
     public async Task Import_OriginalTransactionsWithInvalidRow_CreatesOnlyValidTenantGraph()
     {
-        // Given: one valid original transaction and one zero-amount transaction in the same workbook
+        // Given: valid original transactions plus one malformed transaction in the same workbook
         var otherTenantTransaction = new Transaction
         {
             TenantId = _otherTenant.Id,
@@ -239,7 +239,8 @@ public class TenantDataImportFeatureTests : FeatureTestBase
         var file = NamedWorkbook(
             ("Transaction", ["ID", "Timestamp", "Payee", "Amount", "Category", "Memo", "BankReference", "ReceiptUrl"],
                 [[101, "2026-02-03 10:30", "Valid Coffee", 12.50m, " food : drinks ", "Morning", "BANK-101", "ignored"],
-                 [102, "2026-02-04 10:30", "Zero Coffee", 0m, "Food", "Invalid", "BANK-102", "ignored"]]));
+                 [102, "2026-02-04 10:30", "Zero Coffee", 0m, "Food", "Administrative", "BANK-102", "ignored"],
+                 [103, "2026-02-05 10:30", "Malformed Coffee", "not-a-decimal", "Food", "Invalid", "BANK-103", "ignored"]]));
 
         // When: preview and confirmed import process the valid subset
         var preview = _service.Preview(file);
@@ -253,13 +254,15 @@ public class TenantDataImportFeatureTests : FeatureTestBase
             .ToListAsync();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview.Worksheets.Single().ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single().ValidRecordCount, Is.EqualTo(2));
             Assert.That(preview.Worksheets.Single().FailedRecordCount, Is.EqualTo(1));
-            Assert.That(result.Worksheets.Single().Created, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single().Created, Is.EqualTo(2));
             Assert.That(result.Worksheets.Single().Failed, Is.EqualTo(1));
-            Assert.That(targetTransactions, Has.Count.EqualTo(1));
-            Assert.That(targetTransactions.Single().Payee, Is.EqualTo("Valid Coffee"));
-            Assert.That(targetTransactions.Single().Splits, Has.Count.EqualTo(1));
+            Assert.That(targetTransactions, Has.Count.EqualTo(2));
+            Assert.That(targetTransactions.Select(item => item.Payee),
+                Is.EquivalentTo(new[] { "Valid Coffee", "Zero Coffee" }));
+            Assert.That(targetTransactions.Single(item => item.Payee == "Zero Coffee").Amount, Is.Zero);
+            Assert.That(targetTransactions.Single(item => item.Payee == "Valid Coffee").Splits, Has.Count.EqualTo(1));
             Assert.That(await _context.Transactions.CountAsync(item => item.TenantId == _otherTenant.Id), Is.EqualTo(1));
             Assert.That(await _context.Transactions
                 .Where(item => item.TenantId == _otherTenant.Id)
@@ -301,7 +304,8 @@ public class TenantDataImportFeatureTests : FeatureTestBase
             ("Metadata", ["Name", "Value"], [["Format", "YoFi.V3"]]),
             ("Transactions", ["Key", "Date", "Payee", "Amount", "Source", "ExternalId", "Memo", "Category"],
                 [[existingKey.ToString("D"), "2026-02-03", "Updated Payee", 25m, "Checking", "EXT-1", "Updated memo", "Old"],
-                 [Guid.NewGuid().ToString("D"), "2026-02-04", "Zero Payee", 0m, "Checking", "ZERO", "", "Food"]]));
+                 [Guid.NewGuid().ToString("D"), "2026-02-04", "Zero Payee", 0m, "Checking", "ZERO", "", "Food"],
+                 [Guid.NewGuid().ToString("D"), "2026-02-05", "Malformed Payee", "not-a-decimal", "Checking", "BAD", "", "Food"]]));
 
         // When: preview and import validate independently
         var preview = _service.Preview(file);
@@ -315,13 +319,14 @@ public class TenantDataImportFeatureTests : FeatureTestBase
             .ToListAsync();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(preview.Worksheets.Single(item => item.WorksheetName == "Transactions").ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single(item => item.WorksheetName == "Transactions").ValidRecordCount, Is.EqualTo(2));
             Assert.That(preview.Worksheets.Single(item => item.WorksheetName == "Transactions").FailedRecordCount, Is.EqualTo(1));
             Assert.That(result.Worksheets.Single(item => item.WorksheetName == "Transactions").Updated, Is.EqualTo(1));
+            Assert.That(result.Worksheets.Single(item => item.WorksheetName == "Transactions").Created, Is.EqualTo(1));
             Assert.That(result.Worksheets.Single(item => item.WorksheetName == "Transactions").Failed, Is.EqualTo(1));
-            Assert.That(targetTransactions, Has.Count.EqualTo(1));
-            Assert.That(targetTransactions.Single().Payee, Is.EqualTo("Updated Payee"));
-            Assert.That(targetTransactions.Single().ExternalId, Is.EqualTo("EXT-1"));
+            Assert.That(targetTransactions, Has.Count.EqualTo(2));
+            Assert.That(targetTransactions.Single(item => item.Payee == "Updated Payee").ExternalId, Is.EqualTo("EXT-1"));
+            Assert.That(targetTransactions.Single(item => item.Payee == "Zero Payee").Amount, Is.Zero);
             Assert.That(await _context.Transactions.CountAsync(item => item.TenantId == _otherTenant.Id), Is.EqualTo(1));
             Assert.That(await _context.Transactions
                 .Where(item => item.TenantId == _otherTenant.Id)
