@@ -473,7 +473,8 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         var validKey = Guid.NewGuid();
         var workbook = CreateNativeTransactionWorkbook(
             [[validKey.ToString("D"), "2026-02-03", "Valid Transaction", 25m, "", "", "", "Food"],
-             [Guid.NewGuid().ToString("D"), "2026-02-04", "Zero Transaction", 0m, "", "", "", "Food"]]);
+             [Guid.NewGuid().ToString("D"), "2026-02-04", "Zero Transaction", 0m, "", "", "", "Food"],
+             [Guid.NewGuid().ToString("D"), "2026-02-05", "Malformed Transaction", "not-a-decimal", "", "", "", "Food"]]);
         using var previewContent = CreateImportForm(workbook);
         var previewResponse = await _client.PostAsync(ImportPreviewUrl, previewContent);
 
@@ -483,7 +484,7 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         {
             Assert.That(preview!.CanImport, Is.True);
             Assert.That(preview.Worksheets.Single().WorksheetName, Is.EqualTo("Transactions"));
-            Assert.That(preview.Worksheets.Single().ValidRecordCount, Is.EqualTo(1));
+            Assert.That(preview.Worksheets.Single().ValidRecordCount, Is.EqualTo(2));
             Assert.That(preview.Worksheets.Single().FailedRecordCount, Is.EqualTo(1));
         }
 
@@ -494,7 +495,7 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         var result = await importResponse.Content.ReadFromJsonAsync<TenantDataImportResultDto>();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(result!.Worksheets.Single().Created, Is.EqualTo(1));
+            Assert.That(result!.Worksheets.Single().Created, Is.EqualTo(2));
             Assert.That(result.Worksheets.Single().Failed, Is.EqualTo(1));
         }
 
@@ -506,8 +507,11 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
             .ToListAsync();
         using (Assert.EnterMultipleScope())
         {
-            Assert.That(transactions, Has.Count.EqualTo(1));
-            Assert.That(transactions.Single().Payee, Is.EqualTo("Valid Transaction"));
+            Assert.That(transactions, Has.Count.EqualTo(2));
+            Assert.That(transactions.Select(transaction => transaction.Payee),
+                Is.EquivalentTo(new[] { "Valid Transaction", "Zero Transaction" }));
+            Assert.That(transactions.Single(transaction => transaction.Payee == "Zero Transaction").Amount,
+                Is.Zero);
         }
     }
 
