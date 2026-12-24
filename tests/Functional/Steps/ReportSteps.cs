@@ -113,6 +113,16 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
+    /// When I reset the report display settings
+    /// </summary>
+    [When("I reset the report display settings")]
+    public async Task IResetTheReportDisplaySettings()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.ResetReportDisplayAsync();
+    }
+
+    /// <summary>
     /// When I select report depth {value1}
     /// </summary>
     [When("I select report depth {value1}")]

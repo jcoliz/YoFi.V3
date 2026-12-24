@@ -407,3 +407,20 @@ Feature: Reports
       And the report year range should be 2023 through 2024
       And the report should show multi-year amounts
       And the report should include the category Power
+
+    @id:4
+    Scenario: Reset restores report definition defaults without changing the workspace year
+      Given editor-user owns a workspace called "Report Years"
+      And The workspace has the following transactions:
+        | Date       | Payee   | Amount | Category      |
+        | 2023-03-15 | Salary  | 100.00 | Income:Salary |
+        | 2024-03-15 | Salary  | 125.00 | Income:Salary |
+      When user visits the "Reports" page
+      And I select the "Report Years" workspace
+      And I select report year 2024
+      And I select the "Income Detail" report
+      And I select multi-year report display
+      And I select report year range 2023 through 2024
+      And I reset the report display settings
+      Then the report year should be 2024
+      And the report should show monthly amounts
