@@ -16,13 +16,22 @@ const reportsClient = useApiClient(ReportsClient)
 const route = useRoute()
 const router = useRouter()
 const reportContext = provideReportContext()
-const { tenantKey, definitions, years, selectedYear, ready } = reportContext
+const {
+  tenantKey,
+  definitions,
+  years,
+  firstTransactionYear,
+  lastTransactionYear,
+  defaultYear,
+  isMultiYear,
+  selectedYear,
+  ready,
+} = reportContext
 
 const authenticatedReady = ref(false)
 const loading = ref(false)
 const error = ref<IProblemDetails>()
 const showError = ref(false)
-const defaultYear = ref<number>()
 let requestVersion = 0
 
 const selectedReportId = computed(() => {
@@ -70,8 +79,11 @@ async function loadWorkspace() {
   const key = tenantKey.value
   definitions.value = []
   years.value = []
+  firstTransactionYear.value = undefined
+  lastTransactionYear.value = undefined
   selectedYear.value = undefined
   defaultYear.value = undefined
+  isMultiYear.value = false
   ready.value = false
   error.value = undefined
   showError.value = false
@@ -104,6 +116,8 @@ async function loadWorkspace() {
 
     definitions.value = available as ReportDefinitionDto[]
     years.value = [...availability.years].sort((left, right) => right - left)
+    firstTransactionYear.value = availability.firstTransactionYear ?? undefined
+    lastTransactionYear.value = availability.lastTransactionYear ?? undefined
     defaultYear.value = availability.defaultYear
     ready.value = true
     resolveEffectiveYear()
@@ -196,6 +210,7 @@ function retryMetadata() {
           :selected-report-id="selectedReportId"
           :definitions="definitions"
           :years="years"
+          :show-year-selector="!isMultiYear"
           :disabled="loading"
           @update:selected-report-id="reportContext.selectReport"
           @update:selected-year="reportContext.selectYear"

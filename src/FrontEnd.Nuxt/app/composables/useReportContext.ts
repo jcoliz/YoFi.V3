@@ -7,7 +7,11 @@ export interface ReportContext {
   tenantKey: ComputedRef<string>
   definitions: Ref<ReportDefinitionDto[]>
   years: Ref<number[]>
+  firstTransactionYear: Ref<number | undefined>
+  lastTransactionYear: Ref<number | undefined>
+  defaultYear: Ref<number | undefined>
   selectedYear: Ref<number | undefined>
+  isMultiYear: Ref<boolean>
   ready: Ref<boolean>
   selectReport: (reportId: string | null) => Promise<void>
   selectYear: (year: number) => Promise<void>
@@ -23,14 +27,22 @@ export function provideReportContext(): ReportContext {
   const tenantKey = computed(() => preferences.getCurrentTenantKey)
   const definitions = ref<ReportDefinitionDto[]>([])
   const years = ref<number[]>([])
+  const firstTransactionYear = ref<number | undefined>()
+  const lastTransactionYear = ref<number | undefined>()
+  const defaultYear = ref<number | undefined>()
   const selectedYear = ref<number | undefined>()
+  const isMultiYear = ref(false)
   const ready = ref(false)
 
   const context: ReportContext = {
     tenantKey,
     definitions,
     years,
+    firstTransactionYear,
+    lastTransactionYear,
+    defaultYear,
     selectedYear,
+    isMultiYear,
     ready,
     selectReport: async (reportId: string | null) => {
       const query = {

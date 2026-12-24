@@ -13,11 +13,16 @@ interface Props {
   selectedReportId: string
   /** Effective shared year. */
   selectedYear: number | undefined
+  /** Whether the shared annual year selector should be visible. */
+  showYearSelector?: boolean
   /** Disables both selectors during metadata refresh. */
   disabled?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), { disabled: false })
+const props = withDefaults(defineProps<Props>(), {
+  disabled: false,
+  showYearSelector: true,
+})
 
 const emit = defineEmits<{
   /** Emitted as the empty string for Summary or a catalog report ID. */
@@ -42,7 +47,7 @@ function updateYear(event: Event) {
     class="row g-3 mb-4"
     data-test-id="report-selection-controls"
   >
-    <div class="col-md-9">
+    <div :class="props.showYearSelector ? 'col-md-9' : 'col-12'">
       <label
         for="report-selection"
         class="form-label"
@@ -66,7 +71,10 @@ function updateYear(event: Event) {
         </option>
       </select>
     </div>
-    <div class="col-md-3">
+    <div
+      v-if="props.showYearSelector"
+      class="col-md-3"
+    >
       <label
         for="report-year-selection"
         class="form-label"

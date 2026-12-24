@@ -7,6 +7,8 @@
 
 import { defineStore } from 'pinia'
 import type { TenantRoleResultDto } from '~/utils/apiclient'
+import type { ReportPeriodMode } from '~/utils/reportDisplay'
+import { isReportPeriodMode } from '~/utils/reportDisplay'
 
 export interface ReportSettings {
   year?: number
@@ -14,7 +16,9 @@ export interface ReportSettings {
 
 export interface ReportDisplaySettings {
   displayDepth?: number
-  showMonths?: boolean
+  periodMode?: ReportPeriodMode
+  startYear?: number
+  endYear?: number
 }
 
 export const useUserPreferencesStore = defineStore('userPreferences', () => {
@@ -129,6 +133,9 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
       const record = settings as Record<string, unknown>
       const displayDepth = record.displayDepth
       const showMonths = record.showMonths
+      const periodMode = record.periodMode
+      const startYear = record.startYear
+      const endYear = record.endYear
       if (
         displayDepth !== undefined &&
         (typeof displayDepth !== 'number' || !Number.isInteger(displayDepth) || displayDepth < 1)
@@ -138,10 +145,36 @@ export const useUserPreferencesStore = defineStore('userPreferences', () => {
       if (showMonths !== undefined && typeof showMonths !== 'boolean') {
         throw new Error('Show months must be a boolean.')
       }
+      if (periodMode !== undefined && !isReportPeriodMode(periodMode)) {
+        throw new Error('Report period mode must be annual, months, or multiYear.')
+      }
+      for (const [name, value] of [
+        ['startYear', startYear],
+        ['endYear', endYear],
+      ] as const) {
+        if (
+          value !== undefined &&
+          (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > 9999)
+        ) {
+          throw new Error(`${name} must be an integer between 1 and 9999.`)
+        }
+      }
+      if (typeof startYear === 'number' && typeof endYear === 'number' && endYear < startYear) {
+        throw new Error('End year must be greater than or equal to start year.')
+      }
 
+      const effectivePeriodMode = isReportPeriodMode(periodMode)
+        ? periodMode
+        : showMonths !== undefined
+          ? showMonths
+            ? 'months'
+            : 'annual'
+          : undefined
       return {
         ...(displayDepth !== undefined ? { displayDepth: displayDepth as number } : {}),
-        ...(showMonths !== undefined ? { showMonths: showMonths as boolean } : {}),
+        ...(effectivePeriodMode !== undefined ? { periodMode: effectivePeriodMode } : {}),
+        ...(typeof startYear === 'number' ? { startYear } : {}),
+        ...(typeof endYear === 'number' ? { endYear } : {}),
       }
     } catch (error) {
       console.error('Failed to parse stored report display settings:', error)

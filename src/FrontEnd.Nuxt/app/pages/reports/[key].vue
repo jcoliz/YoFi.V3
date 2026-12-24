@@ -1,8 +1,17 @@
 <script setup lang="ts">
-import { ReportsClient, type IProblemDetails, type ReportResultDto } from '~/utils/apiclient'
+import {
+  ReportPeriodMode as ApiReportPeriodMode,
+  ReportsClient,
+  type IProblemDetails,
+  type ReportResultDto,
+} from '~/utils/apiclient'
 import { useUserPreferencesStore } from '~/stores/userPreferences'
 import { handleApiError } from '~/utils/errorHandler'
-import { isSupportedReportDisplayDepth } from '~/utils/reportDisplay'
+import {
+  isReportPeriodMode,
+  isSupportedReportDisplayDepth,
+  type ReportPeriodMode as ReportPeriodModeName,
+} from '~/utils/reportDisplay'
 import { useReportContext } from '~/composables/useReportContext'
 
 /**
@@ -16,11 +25,23 @@ definePageMeta({
 const route = useRoute()
 const preferences = useUserPreferencesStore()
 const reportsClient = useApiClient(ReportsClient)
-const { tenantKey, definitions, selectedYear, ready } = useReportContext()
+const {
+  tenantKey,
+  definitions,
+  years,
+  firstTransactionYear,
+  lastTransactionYear,
+  defaultYear,
+  selectedYear,
+  isMultiYear,
+  ready,
+} = useReportContext()
 
 const report = ref<ReportResultDto>()
 const displayDepth = ref(1)
-const showMonths = ref(false)
+const periodMode = ref<ReportPeriodModeName>('annual')
+const startYear = ref(0)
+const endYear = ref(0)
 const loading = ref(false)
 const error = ref<IProblemDetails>()
 const showError = ref(false)
@@ -42,6 +63,7 @@ watch(
 
 onBeforeUnmount(() => {
   requestVersion++
+  isMultiYear.value = false
 })
 
 /** Loads the route-selected report and applies only that report's display preferences. */
@@ -79,10 +101,29 @@ async function loadReport() {
       isSupportedReportDisplayDepth(savedDisplay.displayDepth)
         ? savedDisplay.displayDepth
         : (definition.defaultDepth ?? 1)
-    showMonths.value =
-      savedDisplay.showMonths !== undefined
-        ? savedDisplay.showMonths
-        : (definition.hasMonthColumns ?? false)
+    periodMode.value = isReportPeriodMode(savedDisplay.periodMode)
+      ? savedDisplay.periodMode
+      : definition.hasMonthColumns
+        ? 'months'
+        : 'annual'
+
+    if (periodMode.value === 'multiYear') {
+      const effectiveStart =
+        savedDisplay.startYear ??
+        firstTransactionYear.value ??
+        defaultYear.value ??
+        selectedYear.value
+      const effectiveEnd =
+        savedDisplay.endYear ?? lastTransactionYear.value ?? defaultYear.value ?? selectedYear.value
+      startYear.value = effectiveStart ?? 1
+      endYear.value = effectiveEnd ?? startYear.value
+      if (endYear.value < startYear.value) endYear.value = startYear.value
+      isMultiYear.value = true
+    } else {
+      startYear.value = 0
+      endYear.value = 0
+      isMultiYear.value = false
+    }
   } catch (err) {
     if (version !== requestVersion) return
     error.value = handleApiError(err, 'Persistence Failed', 'Failed to read report preferences')
@@ -92,17 +133,53 @@ async function loadReport() {
   }
 
   try {
+    preferences.updateReportDisplaySettings(key, id, {
+      displayDepth: displayDepth.value,
+      periodMode: periodMode.value,
+      ...(periodMode.value === 'multiYear'
+        ? { startYear: startYear.value, endYear: endYear.value }
+        : {}),
+    })
+  } catch (err) {
+    if (version !== requestVersion) return
+    error.value = handleApiError(err, 'Persistence Failed', 'Failed to save report preferences')
+    showError.value = true
+    loading.value = false
+    return
+  }
+
+  try {
+    const apiPeriodMode =
+      periodMode.value === 'annual'
+        ? ApiReportPeriodMode.Annual
+        : periodMode.value === 'months'
+          ? ApiReportPeriodMode.Months
+          : ApiReportPeriodMode.MultiYear
     const result = await reportsClient.getReport(
       id,
-      year,
+      periodMode.value === 'multiYear' ? null : year,
       displayDepth.value,
-      showMonths.value,
-      null,
-      null,
-      null,
+      periodMode.value === 'annual' ? false : periodMode.value === 'months' ? true : null,
+      apiPeriodMode,
+      periodMode.value === 'multiYear' ? startYear.value : null,
+      periodMode.value === 'multiYear' ? endYear.value : null,
       key,
     )
-    if (version === requestVersion) report.value = result
+    if (version === requestVersion) {
+      report.value = result
+      if (result.periodMode === ApiReportPeriodMode.MultiYear) {
+        periodMode.value = 'multiYear'
+        startYear.value = result.startYear ?? startYear.value
+        endYear.value = result.endYear ?? endYear.value
+        isMultiYear.value = true
+      } else if (result.periodMode === ApiReportPeriodMode.Months) {
+        periodMode.value = 'months'
+        isMultiYear.value = false
+      } else {
+        periodMode.value = 'annual'
+        isMultiYear.value = false
+      }
+    }
   } catch (err) {
     if (version !== requestVersion) return
     error.value = handleApiError(err, 'Load Failed', 'Failed to load the selected report')
@@ -128,19 +205,69 @@ function updateDisplayDepth(depth: number) {
   void loadReport()
 }
 
-/** Persists and applies the annual/monthly display override. */
-function updateShowMonths(show: boolean) {
+/** Persists and applies the report period mode. */
+function updatePeriodMode(mode: ReportPeriodModeName) {
   const key = tenantKey.value
   const id = reportId.value
   if (!key || !id) return
   try {
-    preferences.updateReportDisplaySettings(key, id, { showMonths: show })
+    preferences.updateReportDisplaySettings(key, id, {
+      periodMode: mode,
+      ...(mode === 'multiYear'
+        ? {
+            startYear: startYear.value || firstTransactionYear.value || defaultYear.value,
+            endYear: endYear.value || lastTransactionYear.value || defaultYear.value,
+          }
+        : {}),
+    })
   } catch (err) {
     error.value = handleApiError(err, 'Persistence Failed', 'Failed to save report preferences')
     showError.value = true
     return
   }
-  showMonths.value = show
+  periodMode.value = mode
+  if (mode === 'multiYear') {
+    if (!startYear.value) {
+      startYear.value = firstTransactionYear.value ?? defaultYear.value ?? selectedYear.value ?? 1
+    }
+    if (!endYear.value) {
+      endYear.value =
+        lastTransactionYear.value ?? defaultYear.value ?? selectedYear.value ?? startYear.value
+    }
+    if (endYear.value < startYear.value) endYear.value = startYear.value
+  }
+  void loadReport()
+}
+
+/** Persists and applies the inclusive start year. */
+function updateStartYear(year: number) {
+  startYear.value = year
+  if (endYear.value < year) endYear.value = year
+  persistRangeAndReload()
+}
+
+/** Persists and applies the inclusive end year. */
+function updateEndYear(year: number) {
+  endYear.value = year
+  if (startYear.value > year) startYear.value = year
+  persistRangeAndReload()
+}
+
+function persistRangeAndReload() {
+  const key = tenantKey.value
+  const id = reportId.value
+  if (!key || !id) return
+  try {
+    preferences.updateReportDisplaySettings(key, id, {
+      periodMode: 'multiYear',
+      startYear: startYear.value,
+      endYear: endYear.value,
+    })
+  } catch (err) {
+    error.value = handleApiError(err, 'Persistence Failed', 'Failed to save report preferences')
+    showError.value = true
+    return
+  }
   void loadReport()
 }
 
@@ -158,7 +285,9 @@ function resetDisplaySettings() {
     return
   }
   displayDepth.value = definition.defaultDepth ?? 1
-  showMonths.value = definition.hasMonthColumns ?? false
+  periodMode.value = definition.hasMonthColumns ? 'months' : 'annual'
+  startYear.value = 0
+  endYear.value = 0
   void loadReport()
 }
 
@@ -172,10 +301,15 @@ function retry() {
   <section>
     <ReportsDisplayControls
       v-model:display-depth="displayDepth"
-      v-model:show-months="showMonths"
+      v-model:period-mode="periodMode"
+      v-model:start-year="startYear"
+      v-model:end-year="endYear"
+      :years="years"
       :disabled="loading"
       @update:display-depth="updateDisplayDepth"
-      @update:show-months="updateShowMonths"
+      @update:period-mode="updatePeriodMode"
+      @update:start-year="updateStartYear"
+      @update:end-year="updateEndYear"
       @reset="resetDisplaySettings"
     />
 
@@ -203,7 +337,12 @@ function retry() {
         id="report-heading"
         class="h4 mb-3"
       >
-        {{ report.name }} &mdash; {{ report.year }}
+        {{ report.name }} &mdash;
+        {{
+          report.periodMode === ApiReportPeriodMode.MultiYear && report.startYear && report.endYear
+            ? `${report.startYear}\u2013${report.endYear}`
+            : report.year
+        }}
       </h2>
       <div class="card">
         <ReportsTable :report="report" />

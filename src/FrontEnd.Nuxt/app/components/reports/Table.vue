@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ReportResultDto } from '~/utils/apiclient'
+import { ReportPeriodMode, type ReportResultDto } from '~/utils/apiclient'
 import { buildReportDrilldownHref } from '~/utils/reportDrilldown'
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 }
 
 /**
- * Displays whole-number annual or monthly report figures with category hierarchy and totals.
+ * Displays whole-number annual, monthly, or multi-year report figures with category hierarchy and totals.
  */
 const props = withDefaults(defineProps<Props>(), {
   percentageLabel: '% Total',
@@ -22,6 +22,8 @@ const props = withDefaults(defineProps<Props>(), {
   drilldownEnabled: true,
 })
 const report = computed(() => props.report)
+const isMultiYear = computed(() => report.value.periodMode === ReportPeriodMode.MultiYear)
+const yearColumns = computed(() => report.value.yearColumns ?? [])
 
 const months = [
   'January',
@@ -66,19 +68,19 @@ function getRowHeaderLevelClass(depth: number, displayDepth: number): string {
 }
 
 function reportLink(
-  scope: { categoryPath?: string; uncategorized?: boolean; month?: number } = {},
+  scope: { categoryPath?: string; uncategorized?: boolean; month?: number; year?: number } = {},
 ) {
   return buildReportDrilldownHref(report.value, scope)
 }
 
-function rowLink(categoryPath: string | undefined, month?: number) {
+function rowLink(categoryPath: string | undefined, month?: number, year?: number) {
   if (categoryPath === 'Uncategorized') {
-    return reportLink({ uncategorized: true, month })
+    return reportLink({ uncategorized: true, month, year })
   }
   if (categoryPath) {
-    return reportLink({ categoryPath, month })
+    return reportLink({ categoryPath, month, year })
   }
-  return reportLink({ month })
+  return reportLink({ month, year })
 }
 </script>
 
@@ -94,7 +96,9 @@ function rowLink(categoryPath: string | undefined, month?: number) {
         }}
         for
         {{
-          report.year
+          isMultiYear && report.startYear && report.endYear
+            ? `${report.startYear}-${report.endYear}`
+            : report.year
         }}
       </caption>
       <thead>
@@ -120,6 +124,26 @@ function rowLink(categoryPath: string | undefined, month?: number) {
               <template v-else>{{ month }}</template>
             </th>
           </template>
+          <template v-else-if="isMultiYear">
+            <th
+              v-for="columnYear in yearColumns"
+              :key="columnYear"
+              scope="col"
+              class="text-end"
+            >
+              <a
+                v-if="props.drilldownEnabled"
+                class="report-drilldown-link"
+                :href="reportLink({ year: columnYear })"
+                target="_blank"
+                rel="noopener"
+                data-test-id="report-year-heading-drilldown"
+                :aria-label="`Investigate ${columnYear} for all categories in ${report.name}`"
+                >{{ columnYear }}</a
+              >
+              <template v-else>{{ columnYear }}</template>
+            </th>
+          </template>
           <th
             scope="col"
             class="text-end"
@@ -138,10 +162,14 @@ function rowLink(categoryPath: string | undefined, month?: number) {
       <tbody>
         <tr v-if="!report.rows?.length">
           <td
-            :colspan="report.hasMonthColumns ? 15 : 3"
+            :colspan="report.hasMonthColumns ? 15 : isMultiYear ? yearColumns.length + 3 : 3"
             class="text-center py-4"
           >
-            No data for this report and year.
+            {{
+              isMultiYear
+                ? 'No data for this report and year range.'
+                : 'No data for this report and year.'
+            }}
           </td>
         </tr>
         <tr
@@ -183,6 +211,25 @@ function rowLink(categoryPath: string | undefined, month?: number) {
                 >{{ formatAmount(row.monthlyAmounts?.[month]) }}</a
               >
               <template v-else>{{ formatAmount(row.monthlyAmounts?.[month]) }}</template>
+            </td>
+          </template>
+          <template v-else-if="isMultiYear">
+            <td
+              v-for="(columnYear, yearIndex) in yearColumns"
+              :key="columnYear"
+              class="text-end text-nowrap"
+            >
+              <a
+                v-if="props.drilldownEnabled && row.yearlyAmounts?.[yearIndex] != null"
+                class="report-drilldown-link"
+                :href="rowLink(row.categoryPath, undefined, columnYear)"
+                target="_blank"
+                rel="noopener"
+                data-test-id="report-year-drilldown"
+                :aria-label="`Investigate ${columnYear} transactions for ${row.categoryName}`"
+                >{{ formatAmount(row.yearlyAmounts?.[yearIndex]) }}</a
+              >
+              <template v-else>{{ formatAmount(row.yearlyAmounts?.[yearIndex]) }}</template>
             </td>
           </template>
 
@@ -246,6 +293,27 @@ function rowLink(categoryPath: string | undefined, month?: number) {
                 >{{ formatAmount(report.totals?.monthlyAmounts?.[month]) }}</a
               >
               <template v-else>{{ formatAmount(report.totals?.monthlyAmounts?.[month]) }}</template>
+            </td>
+          </template>
+          <template v-else-if="isMultiYear">
+            <td
+              v-for="(footerYear, yearIndex) in yearColumns"
+              :key="footerYear"
+              class="text-end text-nowrap"
+            >
+              <a
+                v-if="props.drilldownEnabled"
+                class="report-drilldown-link"
+                :href="reportLink({ year: footerYear })"
+                target="_blank"
+                rel="noopener"
+                data-test-id="report-year-total-drilldown"
+                :aria-label="`Investigate ${footerYear} grand-total transactions`"
+                >{{ formatAmount(report.totals?.yearlyAmounts?.[yearIndex]) }}</a
+              >
+              <template v-else>{{
+                formatAmount(report.totals?.yearlyAmounts?.[yearIndex])
+              }}</template>
             </td>
           </template>
           <td
