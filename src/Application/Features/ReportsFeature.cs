@@ -9,7 +9,7 @@ namespace YoFi.V3.Application.Features;
 /// <summary>
 /// A split amount grouped by exact category and calendar month after the tenant/year query.
 /// </summary>
-internal sealed record ReportSplitAmount(string Category, int Month, decimal Amount);
+internal sealed record ReportSplitAmount(string Category, int Year, int Month, decimal Amount);
 
 /// <summary>
 /// Provides the built-in report catalog and tenant-scoped yearly report data.
@@ -69,13 +69,15 @@ public class ReportsFeature(
             .Distinct();
 
         var transactionYears = await dataProvider.ToListAsync(query);
+        var firstTransactionYear = transactionYears.Count == 0 ? (int?)null : transactionYears.Min();
+        var lastTransactionYear = transactionYears.Count == 0 ? (int?)null : transactionYears.Max();
         var years = transactionYears
             .Append(currentYear)
             .Distinct()
             .OrderDescending()
             .ToArray();
 
-        return new ReportYearsDto(years, currentYear);
+        return new ReportYearsDto(years, currentYear, firstTransactionYear, lastTransactionYear);
     }
 
     /// <summary>
@@ -85,22 +87,49 @@ public class ReportsFeature(
     /// <param name="year">Calendar year, or the current UTC year when omitted.</param>
     /// <param name="displayDepth">Category levels below the report filter root, or the definition default when omitted.</param>
     /// <param name="showMonths">Whether monthly amounts are included, or the definition default when omitted.</param>
+    /// <param name="periodMode">Annual, monthly, or inclusive multi-year period granularity.</param>
+    /// <param name="startYear">Inclusive first year for a multi-year report.</param>
+    /// <param name="endYear">Inclusive last year for a multi-year report.</param>
     /// <exception cref="KeyNotFoundException">The report ID is not in the built-in catalog.</exception>
     /// <exception cref="ValidationException">The year or display depth is outside the supported range.</exception>
     public async Task<ReportResultDto> GetReportAsync(
         string reportId,
         int? year = null,
         int? displayDepth = null,
-        bool? showMonths = null)
+        bool? showMonths = null,
+        ReportPeriodMode? periodMode = null,
+        int? startYear = null,
+        int? endYear = null)
     {
         var definition = FindDefinition(reportId);
-        var reportYear = ResolveReportYear(year);
         ValidateDisplayDepth(displayDepth);
         var effectiveDepth = displayDepth ?? definition.DefaultDepth;
-        var effectiveShowMonths = showMonths ?? definition.HasMonthColumns;
+        var effectivePeriodMode = ResolvePeriodMode(definition, showMonths, periodMode);
+        ValidatePeriodArguments(effectivePeriodMode, showMonths, startYear, endYear);
 
+        if (effectivePeriodMode == ReportPeriodMode.MultiYear)
+        {
+            var (effectiveStartYear, effectiveEndYear) =
+                await ResolveMultiYearRangeAsync(startYear, endYear);
+            var rangeSplits = await GetSplitAmountsAsync(effectiveStartYear, effectiveEndYear);
+            var rangeReport = BuildMultiYearReport(
+                definition,
+                effectiveDepth,
+                effectiveStartYear,
+                effectiveEndYear,
+                rangeSplits);
+            return RoundReportAmountsForDisplay(rangeReport);
+        }
+
+        var reportYear = ResolveReportYear(year);
+        var effectiveShowMonths = effectivePeriodMode == ReportPeriodMode.Months;
         var splits = await GetSplitAmountsAsync(reportYear);
-        var exactReport = BuildReport(definition, reportYear, effectiveDepth, effectiveShowMonths, splits);
+        var exactReport = BuildReport(
+            definition,
+            reportYear,
+            effectiveDepth,
+            effectiveShowMonths,
+            splits);
         return RoundReportAmountsForDisplay(exactReport);
     }
 
@@ -187,12 +216,16 @@ public class ReportsFeature(
             .Select(row => row with
             {
                 MonthlyAmounts = row.MonthlyAmounts?.Select(RoundReportAmountForDisplay).ToArray(),
+                YearlyAmounts = row.YearlyAmounts?.Select(RoundReportAmountForDisplay).ToArray(),
                 AnnualTotal = RoundReportAmountForDisplay(row.AnnualTotal)
             })
             .ToArray();
         var totals = report.Totals with
         {
             MonthlyAmounts = report.Totals.MonthlyAmounts?
+                .Select(RoundReportAmountForDisplay)
+                .ToArray(),
+            YearlyAmounts = report.Totals.YearlyAmounts?
                 .Select(RoundReportAmountForDisplay)
                 .ToArray(),
             AnnualTotal = RoundReportAmountForDisplay(report.Totals.AnnualTotal)
@@ -226,6 +259,116 @@ public class ReportsFeature(
         return reportYear;
     }
 
+    private static ReportPeriodMode ResolvePeriodMode(
+        ReportDefinition definition,
+        bool? showMonths,
+        ReportPeriodMode? periodMode)
+    {
+        if (periodMode is not null)
+        {
+            return periodMode.Value;
+        }
+
+        if (showMonths is not null)
+        {
+            return showMonths.Value ? ReportPeriodMode.Months : ReportPeriodMode.Annual;
+        }
+
+        return definition.HasMonthColumns
+            ? ReportPeriodMode.Months
+            : ReportPeriodMode.Annual;
+    }
+
+    private static void ValidatePeriodArguments(
+        ReportPeriodMode periodMode,
+        bool? showMonths,
+        int? startYear,
+        int? endYear)
+    {
+        if (showMonths is not null)
+        {
+            var consistent = periodMode switch
+            {
+                ReportPeriodMode.Months => showMonths.Value,
+                ReportPeriodMode.Annual => !showMonths.Value,
+                _ => true
+            };
+            if (!consistent)
+            {
+                throw new ValidationException("showMonths", "showMonths conflicts with periodMode.");
+            }
+        }
+
+        if (periodMode == ReportPeriodMode.MultiYear)
+        {
+            ValidateCalendarYear(startYear, "startYear");
+            ValidateCalendarYear(endYear, "endYear");
+            return;
+        }
+
+        if (startYear is not null)
+        {
+            throw new ValidationException("startYear", "Start year is only valid for multi-year reports.");
+        }
+        if (endYear is not null)
+        {
+            throw new ValidationException("endYear", "End year is only valid for multi-year reports.");
+        }
+    }
+
+    private async Task<(int StartYear, int EndYear)> ResolveMultiYearRangeAsync(
+        int? startYear,
+        int? endYear)
+    {
+        if (startYear is not null && endYear is not null)
+        {
+            return ValidateAndReturnRange(startYear.Value, endYear.Value);
+        }
+
+        var knownBounds = await GetTransactionYearBoundsAsync();
+        var effectiveStart = startYear ?? knownBounds.StartYear;
+        var effectiveEnd = endYear ?? knownBounds.EndYear;
+        return ValidateAndReturnRange(effectiveStart, effectiveEnd);
+    }
+
+    private async Task<(int StartYear, int EndYear)> GetTransactionYearBoundsAsync()
+    {
+        var query = dataProvider.Get<Transaction>()
+            .Where(transaction => transaction.TenantId == tenantProvider.CurrentTenant.Id)
+            .Select(transaction => transaction.Date.Year)
+            .Distinct();
+        var transactionYears = await dataProvider.ToListAsync(query);
+        if (transactionYears.Count == 0)
+        {
+            var currentYear = timeProvider.GetUtcNow().Year;
+            return (currentYear, currentYear);
+        }
+
+        return (transactionYears.Min(), transactionYears.Max());
+    }
+
+    private static (int StartYear, int EndYear) ValidateAndReturnRange(
+        int startYear,
+        int endYear)
+    {
+        if (endYear < startYear)
+        {
+            throw new ValidationException(
+                "endYear",
+                "End year must be greater than or equal to start year.");
+        }
+
+        return (startYear, endYear);
+    }
+
+    private static void ValidateCalendarYear(int? year, string parameterName)
+    {
+        if (year is < 1 or > 9999)
+        {
+            throw new ValidationException(parameterName, "Year must be between 1 and 9999.");
+        }
+    }
+
     private static void ValidateDisplayDepth(int? displayDepth)
     {
         if (displayDepth is < 1)
@@ -247,8 +390,22 @@ public class ReportsFeature(
             throw new ValidationException(nameof(year), "Year must be between 1 and 9999.");
         }
 
-        var startDate = new DateOnly(year, 1, 1);
-        var endDate = new DateOnly(year, 12, 31);
+        return await GetSplitAmountsAsync(year, year);
+    }
+
+    private async Task<List<ReportSplitAmount>> GetSplitAmountsAsync(int startYear, int endYear)
+    {
+        ValidateCalendarYear(startYear, "startYear");
+        ValidateCalendarYear(endYear, "endYear");
+        if (endYear < startYear)
+        {
+            throw new ValidationException(
+                "endYear",
+                "End year must be greater than or equal to start year.");
+        }
+
+        var startDate = new DateOnly(startYear, 1, 1);
+        var endDate = new DateOnly(endYear, 12, 31);
         return await dataProvider.ToListNoTrackingAsync(BuildSplitQuery(startDate, endDate));
     }
 
@@ -260,10 +417,17 @@ public class ReportsFeature(
                 && transaction.Date >= startDate
                 && transaction.Date <= endDate)
             .SelectMany(transaction => transaction.Splits.Select(split =>
-                new { split.Category, Month = transaction.Date.Month, split.Amount }))
-            .GroupBy(split => new { split.Category, split.Month })
+                new
+                {
+                    split.Category,
+                    Year = transaction.Date.Year,
+                    Month = transaction.Date.Month,
+                    split.Amount
+                }))
+            .GroupBy(split => new { split.Category, split.Year, split.Month })
             .Select(group => new ReportSplitAmount(
                 group.Key.Category,
+                group.Key.Year,
                 group.Key.Month,
                 group.Sum(split => split.Amount)));
     }
@@ -315,10 +479,229 @@ public class ReportsFeature(
             rows,
             new ReportTotalsDto(
                 showMonths ? grandTotals : null,
+                null,
                 grandTotal,
                 grandTotal == 0 ? null : 1),
-            definition.TransactionCategoryFilter);
+            definition.TransactionCategoryFilter,
+            showMonths ? ReportPeriodMode.Months : ReportPeriodMode.Annual);
     }
+
+    private static ReportResultDto BuildMultiYearReport(
+        ReportDefinition definition,
+        int displayDepth,
+        int startYear,
+        int endYear,
+        IEnumerable<ReportSplitAmount> splits)
+    {
+        var matchingSplits = splits
+            .Where(split => IsIncluded(definition, split.Category))
+            .ToArray();
+        var yearColumns = Enumerable.Range(startYear, endYear - startYear + 1).ToArray();
+        var yearIndex = yearColumns
+            .Select((year, index) => (Year: year, Index: index))
+            .ToDictionary(item => item.Year, item => item.Index);
+
+        var exactCategoryAmounts = new Dictionary<string, decimal[]>(
+            StringComparer.Ordinal);
+        foreach (var split in matchingSplits)
+        {
+            if (!yearIndex.TryGetValue(split.Year, out var index))
+            {
+                continue;
+            }
+
+            if (!exactCategoryAmounts.TryGetValue(split.Category, out var amounts))
+            {
+                amounts = new decimal[yearColumns.Length];
+                exactCategoryAmounts.Add(split.Category, amounts);
+            }
+            amounts[index] += split.Amount;
+        }
+
+        var grandTotals = new decimal[yearColumns.Length];
+        foreach (var amounts in exactCategoryAmounts.Values)
+        {
+            AddAmounts(grandTotals, amounts);
+        }
+
+        var grandTotal = grandTotals.Sum();
+        var roots = BuildMultiYearCategoryTree(definition, exactCategoryAmounts, yearColumns.Length);
+        var rows = BuildMultiYearRows(
+            definition,
+            displayDepth,
+            grandTotal,
+            roots);
+
+        return new ReportResultDto(
+            definition.Id,
+            definition.Name,
+            definition.CategoryRoot,
+            definition.CategoryColumnHeader,
+            endYear,
+            displayDepth,
+            false,
+            rows,
+            new ReportTotalsDto(
+                null,
+                grandTotals,
+                grandTotal,
+                grandTotal == 0 ? null : 1),
+            definition.TransactionCategoryFilter,
+            ReportPeriodMode.MultiYear,
+            startYear,
+            endYear,
+            yearColumns);
+    }
+
+    private static List<MultiYearCategoryNode> BuildMultiYearCategoryTree(
+        ReportDefinition definition,
+        IReadOnlyDictionary<string, decimal[]> exactCategoryAmounts,
+        int yearCount)
+    {
+        var roots = new List<MultiYearCategoryNode>();
+        foreach (var (category, amounts) in exactCategoryAmounts)
+        {
+            AddMultiYearCategoryAmounts(definition, roots, category, amounts, yearCount);
+        }
+
+        foreach (var root in roots)
+        {
+            CalculateMultiYearTotals(root);
+        }
+
+        return roots;
+    }
+
+    private static void AddMultiYearCategoryAmounts(
+        ReportDefinition definition,
+        ICollection<MultiYearCategoryNode> roots,
+        string category,
+        decimal[] amounts,
+        int yearCount)
+    {
+        if (category.Length == 0)
+        {
+            var uncategorized = new MultiYearCategoryNode(
+                "Uncategorized",
+                "Uncategorized",
+                yearCount);
+            AddAmounts(uncategorized.DirectAmounts, amounts);
+            roots.Add(uncategorized);
+            return;
+        }
+
+        var segments = category.Split(':');
+        var firstDisplayedSegment = definition.CategoryRoot is null ? 0 : 1;
+        if (firstDisplayedSegment == segments.Length)
+        {
+            return;
+        }
+
+        var nodes = (ICollection<MultiYearCategoryNode>)roots;
+        MultiYearCategoryNode? node = null;
+        for (var index = firstDisplayedSegment; index < segments.Length; index++)
+        {
+            var segment = segments[index];
+            var path = string.Join(":", segments.Take(index + 1));
+            node = FindOrCreateMultiYearNode(nodes, segment, path, yearCount);
+            nodes = node.Children;
+        }
+
+        AddAmounts(node!.DirectAmounts, amounts);
+    }
+
+    private static MultiYearCategoryNode FindOrCreateMultiYearNode(
+        ICollection<MultiYearCategoryNode> nodes,
+        string name,
+        string path,
+        int yearCount)
+    {
+        var node = nodes.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, name, StringComparison.Ordinal));
+        if (node is not null)
+        {
+            return node;
+        }
+
+        node = new MultiYearCategoryNode(name, path, yearCount);
+        nodes.Add(node);
+        return node;
+    }
+
+    private static void CalculateMultiYearTotals(MultiYearCategoryNode node)
+    {
+        AddAmounts(node.TotalAmounts, node.DirectAmounts);
+        foreach (var child in node.Children)
+        {
+            CalculateMultiYearTotals(child);
+            AddAmounts(node.TotalAmounts, child.TotalAmounts);
+        }
+        node.AnnualTotal = node.TotalAmounts.Sum();
+    }
+
+    private static List<ReportRowDto> BuildMultiYearRows(
+        ReportDefinition definition,
+        int displayDepth,
+        decimal grandTotal,
+        IReadOnlyCollection<MultiYearCategoryNode> roots)
+    {
+        var rows = new List<ReportRowDto>();
+        foreach (var root in OrderMultiYearSiblings(roots, definition))
+        {
+            AppendMultiYearRows(
+                root,
+                1,
+                definition,
+                displayDepth,
+                grandTotal,
+                rows);
+        }
+        return rows;
+    }
+
+    private static void AppendMultiYearRows(
+        MultiYearCategoryNode node,
+        int depth,
+        ReportDefinition definition,
+        int displayDepth,
+        decimal grandTotal,
+        ICollection<ReportRowDto> rows)
+    {
+        rows.Add(new ReportRowDto(
+            node.Path,
+            node.Name,
+            depth,
+            depth < displayDepth && node.Children.Count > 0,
+            null,
+            node.TotalAmounts,
+            node.AnnualTotal,
+            grandTotal == 0 ? null : node.AnnualTotal / grandTotal));
+
+        if (depth >= displayDepth)
+        {
+            return;
+        }
+
+        foreach (var child in OrderMultiYearSiblings(node.Children, definition))
+        {
+            AppendMultiYearRows(
+                child,
+                depth + 1,
+                definition,
+                displayDepth,
+                grandTotal,
+                rows);
+        }
+    }
+
+    private static IOrderedEnumerable<MultiYearCategoryNode> OrderMultiYearSiblings(
+        IEnumerable<MultiYearCategoryNode> nodes,
+        ReportDefinition definition)
+        => (definition.SortDescending
+                ? nodes.OrderByDescending(node => node.AnnualTotal)
+                : nodes.OrderBy(node => node.AnnualTotal))
+            .ThenBy(node => node.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(node => node.Name, StringComparer.Ordinal);
 
     private static ReportSummarySectionDto BuildSummarySection(
         string id,
@@ -347,6 +730,7 @@ public class ReportsFeature(
                 1,
                 false,
                 null,
+                null,
                 source.Total,
                 denominator == 0 ? null : source.Total / denominator))
             .ToArray();
@@ -362,9 +746,11 @@ public class ReportsFeature(
             rows,
             new ReportTotalsDto(
                 null,
+                null,
                 total,
                 denominator == 0 ? null : total / denominator),
-            null);
+            null,
+            ReportPeriodMode.Annual);
     }
 
     /// <summary>
@@ -542,6 +928,7 @@ public class ReportsFeature(
             depth,
             depth < displayDepth && node.Children.Count > 0,
             showMonths ? node.TotalAmounts : null,
+            null,
             node.AnnualTotal,
             grandTotal == 0 ? null : node.AnnualTotal / grandTotal));
 
@@ -601,6 +988,23 @@ public class ReportsFeature(
         public decimal[] TotalAmounts { get; } = new decimal[12];
         public decimal AnnualTotal { get; set; }
         public List<CategoryNode> Children { get; } = [];
+    }
+
+    /// <summary>
+    /// In-memory category node retaining direct and descendant totals across an
+    /// inclusive year range.
+    /// </summary>
+    private sealed class MultiYearCategoryNode(
+        string name,
+        string path,
+        int yearCount)
+    {
+        public string Name { get; } = name;
+        public string Path { get; } = path;
+        public decimal[] DirectAmounts { get; } = new decimal[yearCount];
+        public decimal[] TotalAmounts { get; } = new decimal[yearCount];
+        public decimal AnnualTotal { get; set; }
+        public List<MultiYearCategoryNode> Children { get; } = [];
     }
 
     /// <summary>

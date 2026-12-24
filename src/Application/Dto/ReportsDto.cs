@@ -18,9 +18,34 @@ public record ReportDefinitionDto(
 /// </summary>
 /// <param name="Years">Distinct transaction years plus the current UTC year, sorted newest first.</param>
 /// <param name="DefaultYear">The current UTC year, always included in <paramref name="Years"/>.</param>
+/// <param name="FirstTransactionYear">Earliest committed transaction year, or null when the tenant has no transactions.</param>
+/// <param name="LastTransactionYear">Latest committed transaction year, or null when the tenant has no transactions.</param>
 public sealed record ReportYearsDto(
     [property: Required] IReadOnlyList<int> Years,
-    [property: Required] int DefaultYear);
+    [property: Required] int DefaultYear,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? FirstTransactionYear = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? LastTransactionYear = null);
+
+/// <summary>
+/// Period granularity used to shape a built-in report.
+/// </summary>
+[JsonConverter(typeof(JsonStringEnumConverter<ReportPeriodMode>))]
+public enum ReportPeriodMode
+{
+    /// <summary>Shows one signed annual total per category.</summary>
+    [JsonStringEnumMemberName("annual")]
+    Annual,
+
+    /// <summary>Shows one January-through-December amount matrix.</summary>
+    [JsonStringEnumMemberName("months")]
+    Months,
+
+    /// <summary>Shows one column for each calendar year in an inclusive range.</summary>
+    [JsonStringEnumMemberName("multiYear")]
+    MultiYear
+}
 
 /// <summary>
 /// Annual report data with category rows and explicit report totals.
@@ -35,6 +60,10 @@ public sealed record ReportYearsDto(
 /// <param name="Rows">Category rows included in the report.</param>
 /// <param name="Totals">Overall and category totals for the report.</param>
 /// <param name="TransactionCategoryFilter">Category token for report-wide transaction drilldown, or null when all categories are included.</param>
+/// <param name="PeriodMode">Annual, monthly, or multi-year period granularity.</param>
+/// <param name="StartYear">Inclusive first year for multi-year reports, or null for annual/monthly reports.</param>
+/// <param name="EndYear">Inclusive last year for multi-year reports, or null for annual/monthly reports.</param>
+/// <param name="YearColumns">Ascending year headings for a multi-year report, or null for annual/monthly reports.</param>
 public record ReportResultDto(
     string Id,
     string Name,
@@ -45,7 +74,14 @@ public record ReportResultDto(
     bool HasMonthColumns,
     IReadOnlyList<ReportRowDto> Rows,
     ReportTotalsDto Totals,
-    string? TransactionCategoryFilter);
+    string? TransactionCategoryFilter,
+    ReportPeriodMode PeriodMode,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? StartYear = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    int? EndYear = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    IReadOnlyList<int>? YearColumns = null);
 
 /// <summary>
 /// One category's annual amount and optional January-to-December amounts.
@@ -55,6 +91,7 @@ public record ReportResultDto(
 /// <param name="Depth">Displayed depth below the report filter root.</param>
 /// <param name="IsSubtotal">Whether this row includes amounts from descendant categories.</param>
 /// <param name="MonthlyAmounts">Whole-number amounts indexed January through December, or null when months are hidden.</param>
+/// <param name="YearlyAmounts">Whole-number amounts aligned with the report's year columns, or null outside multi-year mode.</param>
 /// <param name="AnnualTotal">Signed whole-number annual row amount including descendants.</param>
 /// <param name="Percentage">Signed share of the report annual total, or null when that total is zero.</param>
 public record ReportRowDto(
@@ -63,6 +100,7 @@ public record ReportRowDto(
     int Depth,
     bool IsSubtotal,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal[]? MonthlyAmounts,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal[]? YearlyAmounts,
     decimal AnnualTotal,
     decimal? Percentage);
 
@@ -70,10 +108,12 @@ public record ReportRowDto(
 /// Grand totals computed from included split amounts, without summing overlapping category rows.
 /// </summary>
 /// <param name="MonthlyAmounts">Whole-number grand totals indexed January through December, or null when months are hidden.</param>
+/// <param name="YearlyAmounts">Whole-number grand totals aligned with the report's year columns, or null outside multi-year mode.</param>
 /// <param name="AnnualTotal">Signed whole-number annual report total.</param>
 /// <param name="Percentage">Signed share of the applicable denominator, or null when that denominator is zero.</param>
 public record ReportTotalsDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal[]? MonthlyAmounts,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal[]? YearlyAmounts,
     decimal AnnualTotal,
     decimal? Percentage);
 

@@ -93,6 +93,8 @@ public class ReportsFeatureTests
         {
             Assert.That(result.Years, Is.EqualTo(new[] { 2040 }));
             Assert.That(result.DefaultYear, Is.EqualTo(2040));
+            Assert.That(result.FirstTransactionYear, Is.Null);
+            Assert.That(result.LastTransactionYear, Is.Null);
         }
         _timeProvider.Verify(time => time.GetUtcNow(), Times.Once);
     }
@@ -122,6 +124,8 @@ public class ReportsFeatureTests
         {
             Assert.That(result.Years, Is.EqualTo(new[] { 2042, 2040, 2038, 2035 }));
             Assert.That(result.DefaultYear, Is.EqualTo(2040));
+            Assert.That(result.FirstTransactionYear, Is.EqualTo(2035));
+            Assert.That(result.LastTransactionYear, Is.EqualTo(2042));
         }
         _timeProvider.Verify(time => time.GetUtcNow(), Times.Once);
     }
@@ -133,6 +137,198 @@ public class ReportsFeatureTests
             .ThrowsAsync(new InvalidOperationException("Query failed."));
 
         await Assert.ThrowsAsync<InvalidOperationException>(() => _feature.GetAvailableYearsAsync());
+    }
+
+    [Test]
+    public async Task GetReportAsync_MultiYearDefaultsToTransactionBoundsAndReturnsAlignedYearAmounts()
+    {
+        AddTransaction(2022, 1, ("Income:Salary", 100m));
+        AddTransaction(2024, 6, ("Income:Salary", 200m));
+
+        var result = await _feature.GetReportAsync(
+            "income",
+            periodMode: ReportPeriodMode.MultiYear);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.PeriodMode, Is.EqualTo(ReportPeriodMode.MultiYear));
+            Assert.That(result.StartYear, Is.EqualTo(2022));
+            Assert.That(result.EndYear, Is.EqualTo(2024));
+            Assert.That(result.Year, Is.EqualTo(2024));
+            Assert.That(result.YearColumns, Is.EqualTo(new[] { 2022, 2023, 2024 }));
+            Assert.That(result.HasMonthColumns, Is.False);
+            Assert.That(result.Rows.Single().YearlyAmounts,
+                Is.EqualTo(new[] { 100m, 0m, 200m }));
+            Assert.That(result.Totals.YearlyAmounts,
+                Is.EqualTo(new[] { 100m, 0m, 200m }));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(300m));
+            Assert.That(result.Rows.Single().AnnualTotal, Is.EqualTo(300m));
+            Assert.That(result.Rows.Single().Percentage, Is.EqualTo(1m));
+            Assert.That(result.Totals.MonthlyAmounts, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_MultiYearUsesExplicitRangeAndHiddenDescendantRollups()
+    {
+        AddTransaction(2023, 3, ("Home:Utilities:Power", -30m));
+        AddTransaction(2024, 4, ("Home:Utilities:Power", -40m));
+        AddTransaction(2025, 1, ("Home:Utilities:Power", -500m));
+
+        var result = await _feature.GetReportAsync(
+            "expenses-detail",
+            displayDepth: 1,
+            periodMode: ReportPeriodMode.MultiYear,
+            startYear: 2023,
+            endYear: 2024);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.YearColumns, Is.EqualTo(new[] { 2023, 2024 }));
+            Assert.That(result.Rows.Select(row => row.CategoryPath),
+                Is.EqualTo(new[] { "Home" }));
+            Assert.That(result.Rows.Single().YearlyAmounts,
+                Is.EqualTo(new[] { -30m, -40m }));
+            Assert.That(result.Rows.Single().AnnualTotal, Is.EqualTo(-70m));
+            Assert.That(result.Totals.YearlyAmounts,
+                Is.EqualTo(new[] { -30m, -40m }));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(-70m));
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_MultiYearEmptyRangeUsesCurrentUtcYearAndZeroColumns()
+    {
+        var result = await _feature.GetReportAsync(
+            "all",
+            periodMode: ReportPeriodMode.MultiYear);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.StartYear, Is.EqualTo(2040));
+            Assert.That(result.EndYear, Is.EqualTo(2040));
+            Assert.That(result.YearColumns, Is.EqualTo(new[] { 2040 }));
+            Assert.That(result.Rows, Is.Empty);
+            Assert.That(result.Totals.YearlyAmounts, Is.EqualTo(new[] { 0m }));
+            Assert.That(result.Totals.AnnualTotal, Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_MultiYearRejectsInvertedRange()
+    {
+        var exception = await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.ValidationException>(
+            () => _feature.GetReportAsync(
+                "all",
+                periodMode: ReportPeriodMode.MultiYear,
+                startYear: 2024,
+                endYear: 2023));
+
+        Assert.That(exception!.ParameterName, Is.EqualTo("endYear"));
+        Assert.That(exception.Message,
+            Is.EqualTo("End year must be greater than or equal to start year."));
+    }
+
+    [TestCase(0)]
+    [TestCase(10000)]
+    public async Task GetReportAsync_MultiYearRejectsCalendarYearsOutsideRange(int year)
+    {
+        var exception = await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.ValidationException>(
+            () => _feature.GetReportAsync(
+                "all",
+                periodMode: ReportPeriodMode.MultiYear,
+                startYear: year,
+                endYear: year));
+
+        Assert.That(exception!.ParameterName, Is.EqualTo("startYear"));
+    }
+
+    [Test]
+    public async Task GetReportAsync_MonthModeRejectsRangeArguments()
+    {
+        var exception = await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.ValidationException>(
+            () => _feature.GetReportAsync(
+                "all-detail",
+                periodMode: ReportPeriodMode.Months,
+                startYear: 2023));
+
+        Assert.That(exception!.ParameterName, Is.EqualTo("startYear"));
+    }
+
+    [Test]
+    public async Task GetReportAsync_MultiYearUsesKnownTransactionEndWhenOnlyStartIsSupplied()
+    {
+        AddTransaction(2022, 1, ("Income:Salary", 100m));
+        AddTransaction(2024, 12, ("Income:Salary", 200m));
+
+        var result = await _feature.GetReportAsync(
+            "income",
+            periodMode: ReportPeriodMode.MultiYear,
+            startYear: 2023);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.StartYear, Is.EqualTo(2023));
+            Assert.That(result.EndYear, Is.EqualTo(2024));
+            Assert.That(result.YearColumns, Is.EqualTo(new[] { 2023, 2024 }));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(200m));
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_MultiYearUsesKnownTransactionStartWhenOnlyEndIsSupplied()
+    {
+        AddTransaction(2022, 1, ("Income:Salary", 100m));
+        AddTransaction(2024, 12, ("Income:Salary", 200m));
+
+        var result = await _feature.GetReportAsync(
+            "income",
+            periodMode: ReportPeriodMode.MultiYear,
+            endYear: 2023);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.StartYear, Is.EqualTo(2022));
+            Assert.That(result.EndYear, Is.EqualTo(2023));
+            Assert.That(result.YearColumns, Is.EqualTo(new[] { 2022, 2023 }));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(100m));
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_LegacyShowMonthsAndExplicitPeriodModeMustAgree()
+    {
+        var annualConflict = await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.ValidationException>(
+            () => _feature.GetReportAsync(
+                "income",
+                periodMode: ReportPeriodMode.Annual,
+                showMonths: true));
+        var monthConflict = await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.ValidationException>(
+            () => _feature.GetReportAsync(
+                "income-detail",
+                periodMode: ReportPeriodMode.Months,
+                showMonths: false));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(annualConflict!.ParameterName, Is.EqualTo("showMonths"));
+            Assert.That(monthConflict!.ParameterName, Is.EqualTo("showMonths"));
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_LegacyShowMonthsReturnsMatchingPeriodMetadata()
+    {
+        var annual = await _feature.GetReportAsync("income-detail", 2024, showMonths: false);
+        var monthly = await _feature.GetReportAsync("income", 2024, showMonths: true);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(annual.PeriodMode, Is.EqualTo(ReportPeriodMode.Annual));
+            Assert.That(annual.HasMonthColumns, Is.False);
+            Assert.That(monthly.PeriodMode, Is.EqualTo(ReportPeriodMode.Months));
+            Assert.That(monthly.HasMonthColumns, Is.True);
+        }
     }
 
     [Test]
