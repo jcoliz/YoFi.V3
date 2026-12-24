@@ -1,7 +1,7 @@
 ---
-status: Draft
-target_release: V3.0
-ado: Story 2345
+status: Approved
+target_release: Beta 2
+ado: User Story 2345
 parent: Feature 2207 Reports
 prd: PRD-REPORTS.md
 ---
@@ -58,7 +58,7 @@ measure and optimize the SQL/EF plan before adding schema or caching.
 
 | Decision | Alternatives considered | Rationale |
 | --- | --- | --- |
-| Add a `periodMode` parameter with `annual`, `months`, and `multiYear` values while retaining `showMonths` | Replace `showMonths` with an enum-only request; reinterpret `showMonths=true` as multi-year | Retaining the existing parameter preserves the currently deployed frontend. New clients use the unambiguous mode. |
+| Represent period mode as a `ReportPeriodMode` enum in C# while retaining the nullable `showMonths` request parameter | Use an unvalidated string parameter; replace `showMonths` immediately | The enum removes invalid Application states and publishes a finite OpenAPI contract. The legacy boolean remains optional for the currently deployed frontend. |
 | Add nullable `YearlyAmounts`, `YearColumns`, `StartYear`, and `EndYear` response fields rather than changing `MonthlyAmounts` or `AnnualTotal` | Replace the matrix shape with a generic period array; return a separate endpoint/DTO | Additive fields keep existing annual/monthly consumers valid. `AnnualTotal` retains its serialized name for compatibility but represents the total of the effective selected period. |
 | Store multi-year ranges in the existing per-report/per-tenant display settings; leave the workspace-wide `year` unchanged | Store the range beside the workspace year; derive it from the annual selector | Multi-year is a display mode belonging to one report. Returning to annual/monthly restores the previously saved workspace year without changing it. |
 | Default the range from committed transaction years and include every year between the endpoints | Use the year-discovery list, including the synthetic current year; display only years with transactions | “All known time” means the inclusive transaction timeframe. Gap years are real report columns with zero values, while an empty workspace uses the backend's current-year default. |
@@ -129,6 +129,30 @@ Update
 
 ### Report request and result contract
 
+Add this public enum to
+[`ReportsDto.cs`](../../../src/Application/Dto/ReportsDto.cs):
+
+```csharp
+[JsonConverter(typeof(JsonStringEnumConverter<ReportPeriodMode>))]
+public enum ReportPeriodMode
+{
+    [JsonStringEnumMemberName("annual")]
+    Annual,
+
+    [JsonStringEnumMemberName("months")]
+    Months,
+
+    [JsonStringEnumMemberName("multiYear")]
+    MultiYear
+}
+```
+
+Summary: selects an annual total, twelve monthly columns, or an inclusive
+multi-year matrix. The enum is serialized as the documented string values rather
+than numeric JSON values. ASP.NET Core binds query values to the enum
+case-insensitively, so `periodMode=multiYear` reaches the Feature as
+`ReportPeriodMode.MultiYear`.
+
 Change the public report method to:
 
 ```csharp
@@ -137,7 +161,7 @@ Task<ReportResultDto> GetReportAsync(
     int? year = null,
     int? displayDepth = null,
     bool? showMonths = null,
-    string? periodMode = null,
+    ReportPeriodMode? periodMode = null,
     int? startYear = null,
     int? endYear = null);
 ```
@@ -145,8 +169,9 @@ Task<ReportResultDto> GetReportAsync(
 Summary: gets a tenant's built-in report for one calendar year, for twelve months,
 or for an inclusive multi-year range. Parameters `reportId` and `displayDepth`
 retain their existing meanings. `year` applies only to annual/monthly modes.
-`periodMode` accepts exact case-insensitive values `annual`, `months`, and
-`multiYear`. `startYear` and `endYear` apply only to multi-year mode.
+`periodMode` is the enum-defined annual, monthly, or multi-year mode. Unknown
+query values are rejected by MVC model binding before the Feature executes.
+`startYear` and `endYear` apply only to multi-year mode.
 
 Resolution rules:
 
@@ -165,8 +190,6 @@ Resolution rules:
 Exceptions:
 
 - `KeyNotFoundException`: `reportId` is not in the built-in catalog.
-- `ValidationException("periodMode", "Report period mode must be annual, months, or multiYear.")`:
-  the mode is not recognized.
 - `ValidationException("startYear" | "endYear", "Year must be between 1 and 9999.")`:
   a range endpoint is outside the calendar range.
 - `ValidationException("endYear", "End year must be greater than or equal to start year.")`:
@@ -190,7 +213,7 @@ public record ReportResultDto(
     IReadOnlyList<ReportRowDto> Rows,
     ReportTotalsDto Totals,
     string? TransactionCategoryFilter,
-    string PeriodMode,
+    ReportPeriodMode PeriodMode,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     int? StartYear = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -281,8 +304,12 @@ Update the existing GET endpoint:
 
 The report action summary becomes: “Gets the selected built-in report for an
 annual, monthly, or inclusive multi-year period with optional display
-overrides.” XMLdoc for each new parameter describes the accepted value and mode.
-The years action summary adds that it includes the committed transaction range.
+overrides.” Its `periodMode` parameter uses `ReportPeriodMode?`; the API/OpenAPI
+contract therefore publishes the allowed string values rather than accepting an
+arbitrary string. An unknown enum value is a model-binding 400 with the
+`periodMode` field in `ProblemDetails`; it does not enter `ReportsFeature`.
+XMLdoc for each new parameter describes the accepted value and mode. The years
+action summary adds that it includes the committed transaction range.
 
 Do not add logging events. The controller's existing `[LoggerMessage]` partial
 methods log request start and safe counts only; do not log ranges, report category
@@ -310,7 +337,8 @@ Extend
 | --- | --- |
 | `GetReport_AsViewer_ReturnsMultiYearColumnsAndRangeTotals` | “Returns additive multi-year response metadata and year-aligned amount arrays.” Seed 2034/2036 splits in a Viewer-accessible tenant and call `GET /api/tenant/{tenantKey:guid}/reports/all-detail?periodMode=multiYear&startYear=2034&endYear=2036&displayDepth=2`. Expect 200 JSON, `periodMode=multiYear`, ascending `[2034,2035,2036]` columns, aligned row/totals arrays with a zero middle year, `hasMonthColumns=false`, null monthly arrays, and a whole-report range total. |
 | `GetReport_WithoutRangeDefaultsToTenantTransactionBounds` | “Defaults a multi-year report to the committed transaction timeframe.” Seed 2032 and 2035 transactions and call the route with only `periodMode=multiYear`. Expect 2032/2035 bounds and columns 2032 through 2035. |
-| `GetReport_InvalidMultiYearRange_Returns400ProblemDetails` | “Rejects invalid multi-year request combinations as structured validation errors.” Parameterize inverted endpoints, unsupported `periodMode`, years outside 1–9999, a `months` request with a range, and a conflicting `showMonths`/mode pair. Expect 400 `ProblemDetails` with the documented field error. |
+| `GetReport_InvalidMultiYearRange_Returns400ProblemDetails` | “Rejects invalid multi-year request combinations as structured validation errors.” Parameterize inverted endpoints, years outside 1–9999, a `months` request with a range, and a conflicting `showMonths`/mode pair. Expect 400 `ProblemDetails` with the documented field error. |
+| `GetReport_UnsupportedPeriodMode_Returns400ProblemDetails` | “Rejects an unsupported report period mode during enum model binding.” Call `GET ...?periodMode=quarterly`. Expect 400 `ProblemDetails` with a `periodMode` model-state entry; verify the Feature is not reached. |
 | `GetAvailableYears_WithTransactions_ReturnsRangeSeparateFromDefaultYear` | “Returns transaction-only range metadata alongside the existing year list.” Seed transactions outside the current year. Expect 200 with `years`, `defaultYear`, `firstTransactionYear`, and `lastTransactionYear`; verify the transaction range does not gain the synthetic current year. |
 | `GetReport_LegacyShowMonthsRequest_RemainsCompatible` | “Preserves the existing showMonths request contract.” Call `GET ...?year=2034&displayDepth=2&showMonths=true` and expect 200 with the existing twelve monthly values, no yearly values, and `periodMode=months`. Existing Viewer/Editor/Owner, unauthenticated, forbidden, unknown-report, and binding tests continue to cover the unchanged endpoint. |
 
