@@ -365,3 +365,24 @@ Feature: Reports
         | 2023 |
         | 2024 |
       And the report grand total should be 300
+
+    @id:2
+    Scenario: User chooses a narrower year range
+      Given editor-user owns a workspace called "Report Years"
+      And The workspace has the following transactions:
+        | Date       | Payee         | Amount | Category       |
+        | 2022-06-15 | Old groceries | -20.00 | Food:Groceries |
+        | 2023-06-15 | Groceries     | -30.00 | Food:Groceries |
+        | 2024-06-15 | New groceries | -40.00 | Food:Groceries |
+      When user visits the "Reports" page
+      And I select the "Report Years" workspace
+      And I select the "Expenses" report
+      And I select multi-year report display
+      And I select report year range 2023 through 2024
+      Then the report year range should be 2023 through 2024
+      And the report should show multi-year amounts
+      And the report should show year columns:
+        | Year |
+        | 2023 |
+        | 2024 |
+      And the report grand total should be -70

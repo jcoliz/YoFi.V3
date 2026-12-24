@@ -101,6 +101,18 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
+    /// When I select report year range {StartYear} through {EndYear}
+    /// </summary>
+    [When("I select report year range {StartYear} through {EndYear}")]
+    [Provides(ObjectStoreKeys.SelectedReportGranularity)]
+    public async Task ISelectReportYearRange(int StartYear, int EndYear)
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.SelectReportRangeAsync(StartYear, EndYear);
+        _context.ObjectStore.Add(ObjectStoreKeys.SelectedReportGranularity, "multi-year");
+    }
+
+    /// <summary>
     /// When I select report depth {value1}
     /// </summary>
     [When("I select report depth {value1}")]
