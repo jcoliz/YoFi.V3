@@ -1627,7 +1627,7 @@
           },
           "amount": {
             "type": "number",
-            "description": "Transaction amount (can be negative for credits/refunds)",
+            "description": "Transaction amount (can be positive, negative, or zero)",
             "format": "decimal"
           },
           "payee": {

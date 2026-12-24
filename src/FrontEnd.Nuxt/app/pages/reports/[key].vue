@@ -97,6 +97,9 @@ async function loadReport() {
       year,
       displayDepth.value,
       showMonths.value,
+      null,
+      null,
+      null,
       key,
     )
     if (version === requestVersion) report.value = result

@@ -1722,8 +1722,11 @@ export class ReportsClient {
      * @param year (optional) Calendar year to report, defaulting to the current UTC year.
      * @param displayDepth (optional) Number of category levels below the report filter root.
      * @param showMonths (optional) Whether monthly amounts and month columns are included.
+     * @param periodMode (optional) Annual, monthly, or inclusive multi-year report period.
+     * @param startYear (optional) Inclusive first year for a multi-year report.
+     * @param endYear (optional) Inclusive last year for a multi-year report.
      */
-    getReport(reportId: string, year: number | null | undefined, displayDepth: number | null | undefined, showMonths: boolean | null | undefined, tenantKey: string): Promise<ReportResultDto> {
+    getReport(reportId: string, year: number | null | undefined, displayDepth: number | null | undefined, showMonths: boolean | null | undefined, periodMode: ReportPeriodMode | null | undefined, startYear: number | null | undefined, endYear: number | null | undefined, tenantKey: string): Promise<ReportResultDto> {
         let url_ = this.baseUrl + "/api/tenant/{tenantKey}/reports/{reportId}?";
         if (reportId === undefined || reportId === null)
             throw new globalThis.Error("The parameter 'reportId' must be defined.");
@@ -1737,6 +1740,12 @@ export class ReportsClient {
             url_ += "displayDepth=" + encodeURIComponent("" + displayDepth) + "&";
         if (showMonths !== undefined && showMonths !== null)
             url_ += "showMonths=" + encodeURIComponent("" + showMonths) + "&";
+        if (periodMode !== undefined && periodMode !== null)
+            url_ += "periodMode=" + encodeURIComponent("" + periodMode) + "&";
+        if (startYear !== undefined && startYear !== null)
+            url_ += "startYear=" + encodeURIComponent("" + startYear) + "&";
+        if (endYear !== undefined && endYear !== null)
+            url_ += "endYear=" + encodeURIComponent("" + endYear) + "&";
         url_ = url_.replace(/[?&]$/, "");
 
         let options_: RequestInit = {
@@ -7144,6 +7153,10 @@ export class ReportYearsDto implements IReportYearsDto {
     years!: number[];
     /** The current UTC year, always included in Years. */
     defaultYear!: number;
+    /** Earliest committed transaction year, or null when the tenant has no transactions. */
+    firstTransactionYear?: number | undefined;
+    /** Latest committed transaction year, or null when the tenant has no transactions. */
+    lastTransactionYear?: number | undefined;
 
     constructor(data?: IReportYearsDto) {
         if (data) {
@@ -7165,6 +7178,8 @@ export class ReportYearsDto implements IReportYearsDto {
                     this.years!.push(item);
             }
             this.defaultYear = _data["defaultYear"];
+            this.firstTransactionYear = _data["firstTransactionYear"];
+            this.lastTransactionYear = _data["lastTransactionYear"];
         }
     }
 
@@ -7183,6 +7198,8 @@ export class ReportYearsDto implements IReportYearsDto {
                 data["years"].push(item);
         }
         data["defaultYear"] = this.defaultYear;
+        data["firstTransactionYear"] = this.firstTransactionYear;
+        data["lastTransactionYear"] = this.lastTransactionYear;
         return data;
     }
 }
@@ -7193,6 +7210,10 @@ export interface IReportYearsDto {
     years: number[];
     /** The current UTC year, always included in Years. */
     defaultYear: number;
+    /** Earliest committed transaction year, or null when the tenant has no transactions. */
+    firstTransactionYear?: number | undefined;
+    /** Latest committed transaction year, or null when the tenant has no transactions. */
+    lastTransactionYear?: number | undefined;
 }
 
 /** An annual financial summary grouped into the left and right presentation columns. */
@@ -7337,6 +7358,14 @@ export class ReportResultDto implements IReportResultDto {
     totals?: ReportTotalsDto;
     /** Category token for report-wide transaction drilldown, or null when all categories are included. */
     transactionCategoryFilter?: string | undefined;
+    /** Annual, monthly, or multi-year period granularity. */
+    periodMode?: ReportPeriodMode;
+    /** Inclusive first year for multi-year reports, or null for annual/monthly reports. */
+    startYear?: number | undefined;
+    /** Inclusive last year for multi-year reports, or null for annual/monthly reports. */
+    endYear?: number | undefined;
+    /** Ascending year headings for a multi-year report, or null for annual/monthly reports. */
+    yearColumns?: number[] | undefined;
 
     constructor(data?: IReportResultDto) {
         if (data) {
@@ -7363,6 +7392,14 @@ export class ReportResultDto implements IReportResultDto {
             }
             this.totals = _data["totals"] ? ReportTotalsDto.fromJS(_data["totals"]) : undefined as any;
             this.transactionCategoryFilter = _data["transactionCategoryFilter"];
+            this.periodMode = _data["periodMode"];
+            this.startYear = _data["startYear"];
+            this.endYear = _data["endYear"];
+            if (Array.isArray(_data["yearColumns"])) {
+                this.yearColumns = [] as any;
+                for (let item of _data["yearColumns"])
+                    this.yearColumns!.push(item);
+            }
         }
     }
 
@@ -7389,6 +7426,14 @@ export class ReportResultDto implements IReportResultDto {
         }
         data["totals"] = this.totals ? this.totals.toJSON() : undefined as any;
         data["transactionCategoryFilter"] = this.transactionCategoryFilter;
+        data["periodMode"] = this.periodMode;
+        data["startYear"] = this.startYear;
+        data["endYear"] = this.endYear;
+        if (Array.isArray(this.yearColumns)) {
+            data["yearColumns"] = [];
+            for (let item of this.yearColumns)
+                data["yearColumns"].push(item);
+        }
         return data;
     }
 }
@@ -7415,6 +7460,14 @@ export interface IReportResultDto {
     totals?: ReportTotalsDto;
     /** Category token for report-wide transaction drilldown, or null when all categories are included. */
     transactionCategoryFilter?: string | undefined;
+    /** Annual, monthly, or multi-year period granularity. */
+    periodMode?: ReportPeriodMode;
+    /** Inclusive first year for multi-year reports, or null for annual/monthly reports. */
+    startYear?: number | undefined;
+    /** Inclusive last year for multi-year reports, or null for annual/monthly reports. */
+    endYear?: number | undefined;
+    /** Ascending year headings for a multi-year report, or null for annual/monthly reports. */
+    yearColumns?: number[] | undefined;
 }
 
 /** One category's annual amount and optional January-to-December amounts. */
@@ -7427,9 +7480,11 @@ export class ReportRowDto implements IReportRowDto {
     depth?: number;
     /** Whether this row includes amounts from descendant categories. */
     isSubtotal?: boolean;
-    /** Amounts indexed January through December, or null when months are hidden. */
+    /** Whole-number amounts indexed January through December, or null when months are hidden. */
     monthlyAmounts?: number[] | undefined;
-    /** Signed annual row amount including descendants. */
+    /** Whole-number amounts aligned with the report's year columns, or null outside multi-year mode. */
+    yearlyAmounts?: number[] | undefined;
+    /** Signed whole-number annual row amount including descendants. */
     annualTotal?: number;
     /** Signed share of the report annual total, or null when that total is zero. */
     percentage?: number | undefined;
@@ -7454,6 +7509,11 @@ export class ReportRowDto implements IReportRowDto {
                 for (let item of _data["monthlyAmounts"])
                     this.monthlyAmounts!.push(item);
             }
+            if (Array.isArray(_data["yearlyAmounts"])) {
+                this.yearlyAmounts = [] as any;
+                for (let item of _data["yearlyAmounts"])
+                    this.yearlyAmounts!.push(item);
+            }
             this.annualTotal = _data["annualTotal"];
             this.percentage = _data["percentage"];
         }
@@ -7477,6 +7537,11 @@ export class ReportRowDto implements IReportRowDto {
             for (let item of this.monthlyAmounts)
                 data["monthlyAmounts"].push(item);
         }
+        if (Array.isArray(this.yearlyAmounts)) {
+            data["yearlyAmounts"] = [];
+            for (let item of this.yearlyAmounts)
+                data["yearlyAmounts"].push(item);
+        }
         data["annualTotal"] = this.annualTotal;
         data["percentage"] = this.percentage;
         return data;
@@ -7493,9 +7558,11 @@ export interface IReportRowDto {
     depth?: number;
     /** Whether this row includes amounts from descendant categories. */
     isSubtotal?: boolean;
-    /** Amounts indexed January through December, or null when months are hidden. */
+    /** Whole-number amounts indexed January through December, or null when months are hidden. */
     monthlyAmounts?: number[] | undefined;
-    /** Signed annual row amount including descendants. */
+    /** Whole-number amounts aligned with the report's year columns, or null outside multi-year mode. */
+    yearlyAmounts?: number[] | undefined;
+    /** Signed whole-number annual row amount including descendants. */
     annualTotal?: number;
     /** Signed share of the report annual total, or null when that total is zero. */
     percentage?: number | undefined;
@@ -7503,9 +7570,11 @@ export interface IReportRowDto {
 
 /** Grand totals computed from included split amounts, without summing overlapping category rows. */
 export class ReportTotalsDto implements IReportTotalsDto {
-    /** Grand totals indexed January through December, or null when months are hidden. */
+    /** Whole-number grand totals indexed January through December, or null when months are hidden. */
     monthlyAmounts?: number[] | undefined;
-    /** Signed annual report total. */
+    /** Whole-number grand totals aligned with the report's year columns, or null outside multi-year mode. */
+    yearlyAmounts?: number[] | undefined;
+    /** Signed whole-number annual report total. */
     annualTotal?: number;
     /** Signed share of the applicable denominator, or null when that denominator is zero. */
     percentage?: number | undefined;
@@ -7526,6 +7595,11 @@ export class ReportTotalsDto implements IReportTotalsDto {
                 for (let item of _data["monthlyAmounts"])
                     this.monthlyAmounts!.push(item);
             }
+            if (Array.isArray(_data["yearlyAmounts"])) {
+                this.yearlyAmounts = [] as any;
+                for (let item of _data["yearlyAmounts"])
+                    this.yearlyAmounts!.push(item);
+            }
             this.annualTotal = _data["annualTotal"];
             this.percentage = _data["percentage"];
         }
@@ -7545,6 +7619,11 @@ export class ReportTotalsDto implements IReportTotalsDto {
             for (let item of this.monthlyAmounts)
                 data["monthlyAmounts"].push(item);
         }
+        if (Array.isArray(this.yearlyAmounts)) {
+            data["yearlyAmounts"] = [];
+            for (let item of this.yearlyAmounts)
+                data["yearlyAmounts"].push(item);
+        }
         data["annualTotal"] = this.annualTotal;
         data["percentage"] = this.percentage;
         return data;
@@ -7553,12 +7632,21 @@ export class ReportTotalsDto implements IReportTotalsDto {
 
 /** Grand totals computed from included split amounts, without summing overlapping category rows. */
 export interface IReportTotalsDto {
-    /** Grand totals indexed January through December, or null when months are hidden. */
+    /** Whole-number grand totals indexed January through December, or null when months are hidden. */
     monthlyAmounts?: number[] | undefined;
-    /** Signed annual report total. */
+    /** Whole-number grand totals aligned with the report's year columns, or null outside multi-year mode. */
+    yearlyAmounts?: number[] | undefined;
+    /** Signed whole-number annual report total. */
     annualTotal?: number;
     /** Signed share of the applicable denominator, or null when that denominator is zero. */
     percentage?: number | undefined;
+}
+
+/** Period granularity used to shape a built-in report. */
+export enum ReportPeriodMode {
+    Annual = "annual",
+    Months = "months",
+    MultiYear = "multiYear",
 }
 
 /** Display metadata and supported entity types for a bundled sample scenario. */
@@ -8785,7 +8873,7 @@ export interface ITransactionSplitDto {
 export class TransactionEditDto implements ITransactionEditDto {
     /** Date the transaction occurred */
     date?: Date;
-    /** Transaction amount (can be negative for credits/refunds) */
+    /** Transaction amount (can be positive, negative, or zero) */
     amount?: number;
     /** Recipient or payee of the transaction */
     payee?: string;
@@ -8843,7 +8931,7 @@ export class TransactionEditDto implements ITransactionEditDto {
 export interface ITransactionEditDto {
     /** Date the transaction occurred */
     date?: Date;
-    /** Transaction amount (can be negative for credits/refunds) */
+    /** Transaction amount (can be positive, negative, or zero) */
     amount?: number;
     /** Recipient or payee of the transaction */
     payee?: string;
