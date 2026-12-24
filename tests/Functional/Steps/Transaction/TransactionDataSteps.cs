@@ -97,6 +97,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     /// </remarks>
     [Given("I have a workspace with a transaction:")]
     [Given("I have a workspace with the following transactions:")]
+    [Given("The workspace has the following transactions:")]
     [Given("I have a transaction:")]
     [Requires(ObjectStoreKeys.LoggedInAs)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]

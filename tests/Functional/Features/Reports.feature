@@ -341,3 +341,27 @@ Feature: Reports
       And I select report year 2025
       Then the "Net Income" summary percentage should be unavailable
       And the "Net Savings" summary percentage should be unavailable
+
+  @category:story-2345
+  @category:report-years
+  Rule: [User Can] View complete history of income/expenses over multiple years
+
+    @id:1
+    Scenario: Multi-year report defaults to the known transaction timeframe
+      Given editor-user owns a workspace called "Report Years"
+      And The workspace has the following transactions:
+        | Date       | Payee        | Amount | Category      |
+        | 2022-01-01 | Old salary   | 100.00 | Income:Salary |
+        | 2024-12-31 | New salary   | 200.00 | Income:Salary |
+      When user visits the "Reports" page
+      And I select the "Report Years" workspace
+      And I select the "Income" report
+      And I select multi-year report display
+      Then the report year range should be 2022 through 2024
+      And the report should show multi-year amounts
+      And the report should show year columns:
+        | Year |
+        | 2022 |
+        | 2023 |
+        | 2024 |
+      And the report grand total should be 300

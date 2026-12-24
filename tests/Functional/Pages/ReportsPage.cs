@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.Playwright;
+using YoFi.V3.Tests.Functional.Components;
 
 namespace YoFi.V3.Tests.Functional.Pages;
 
@@ -9,6 +10,7 @@ namespace YoFi.V3.Tests.Functional.Pages;
 /// </summary>
 public class ReportsPage(IPage page) : BasePage(page)
 {
+    public WorkspaceSelector WorkspaceSelector => new(Page.Locator("body"));
     private ILocator ReportSelector => Page.GetByTestId("report-selector");
     private ILocator YearSelector => Page.GetByTestId("report-year-selector");
     private ILocator ReportResult => Page.GetByTestId("report-result");
@@ -57,6 +59,19 @@ public class ReportsPage(IPage page) : BasePage(page)
     {
         await Page.ReloadAsync();
         await ReportTable.WaitForAsync(new() { State = WaitForSelectorState.Visible });
+    }
+
+    /// <summary>
+    /// Persists the selected workspace and reloads Reports with its tenant context.
+    /// </summary>
+    public async Task PersistAndReloadWorkspaceAsync(Guid workspaceKey, string workspaceName)
+    {
+        await Page.EvaluateAsync(
+            "(tenant) => localStorage.setItem('userPreferences:tenant', JSON.stringify(tenant))",
+            new { key = workspaceKey, name = workspaceName, role = "Owner" });
+        await Page.ReloadAsync();
+        await ReportSelector.WaitForAsync(new()
+            { State = WaitForSelectorState.Visible, Timeout = 10000 });
     }
 
     /// <summary>
@@ -188,6 +203,36 @@ public class ReportsPage(IPage page) : BasePage(page)
 
         await Assertions.Expect(ReportHeading).ToHaveTextAsync(new Regex($@"\u2014\s+{year}$"));
         await Assertions.Expect(ReportTable).ToBeVisibleAsync();
+    }
+
+    /// <summary>
+    /// Verifies the inclusive start/end year controls and loaded report heading.
+    /// </summary>
+    public async Task ExpectReportRangeAsync(int startYear, int endYear)
+    {
+        await Assertions.Expect(ReportStartYearSelector).ToHaveValueAsync(
+            startYear.ToString(CultureInfo.InvariantCulture));
+        await Assertions.Expect(ReportEndYearSelector).ToHaveValueAsync(
+            endYear.ToString(CultureInfo.InvariantCulture));
+        await Assertions.Expect(ReportHeading).ToHaveTextAsync(
+            new Regex($@"\u2014\s+{startYear}\u2013{endYear}$"));
+        await Assertions.Expect(ReportTable).ToBeVisibleAsync();
+    }
+
+    /// <summary>
+    /// Verifies the exact ordered year-column headings.
+    /// </summary>
+    public async Task ExpectYearColumnsAsync(IReadOnlyCollection<string> years)
+    {
+        var headings = ReportTable.GetByTestId("report-year-heading-drilldown");
+        await Assertions.Expect(headings).ToHaveCountAsync(years.Count);
+
+        var index = 0;
+        foreach (var year in years)
+        {
+            await Assertions.Expect(headings.Nth(index)).ToHaveTextAsync(year);
+            index++;
+        }
     }
 
     /// <summary>

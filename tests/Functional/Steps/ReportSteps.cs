@@ -27,6 +27,22 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
+    /// When I select the {WorkspaceName} workspace
+    /// </summary>
+    [When("I select the {WorkspaceName} workspace")]
+    public async Task ISelectTheWorkspace(string WorkspaceName)
+    {
+        var fullWorkspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
+        Assert.That(fullWorkspaceName, Does.EndWith(WorkspaceName));
+        var workspaceKey = _context.GetWorkspaceKey(fullWorkspaceName);
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.WorkspaceSelector.SelectWorkspaceAsync(fullWorkspaceName);
+        await page.PersistAndReloadWorkspaceAsync(
+            workspaceKey,
+            fullWorkspaceName);
+    }
+
+    /// <summary>
     /// When I select report year {Year}
     /// </summary>
     [When("I select report year {Year}")]
@@ -70,6 +86,18 @@ public class ReportSteps(ITestContext _context)
         var page = _context.GetOrCreatePage<ReportsPage>();
         await page.SelectReportPeriodAsync("months");
         _context.ObjectStore.Add(ObjectStoreKeys.SelectedReportGranularity, "monthly");
+    }
+
+    /// <summary>
+    /// When I select multi-year report display
+    /// </summary>
+    [When("I select multi-year report display")]
+    [Provides(ObjectStoreKeys.SelectedReportGranularity)]
+    public async Task ISelectMultiYearReportDisplay()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.SelectReportPeriodAsync("multiYear");
+        _context.ObjectStore.Add(ObjectStoreKeys.SelectedReportGranularity, "multi-year");
     }
 
     /// <summary>
@@ -136,6 +164,16 @@ public class ReportSteps(ITestContext _context)
     {
         var page = _context.GetOrCreatePage<ReportsPage>();
         await page.ExpectYearAsync(Year);
+    }
+
+    /// <summary>
+    /// Then the report year range should be {StartYear} through {EndYear}
+    /// </summary>
+    [Then("the report year range should be {StartYear} through {EndYear}")]
+    public async Task TheReportYearRangeShouldBe(int StartYear, int EndYear)
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.ExpectReportRangeAsync(StartYear, EndYear);
     }
 
     /// <summary>
@@ -273,6 +311,19 @@ public class ReportSteps(ITestContext _context)
         {
             await page.ExpectCategoryAsync(row.GetRequired("Category"));
         }
+    }
+
+    /// <summary>
+    /// Then the report should show year columns:
+    /// </summary>
+    [Then("the report should show year columns:")]
+    public async Task TheReportShouldShowYearColumns(DataTable table)
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        var years = table.Rows
+            .Select(row => row.GetRequired("Year"))
+            .ToArray();
+        await page.ExpectYearColumnsAsync(years);
     }
 
     /// <summary>

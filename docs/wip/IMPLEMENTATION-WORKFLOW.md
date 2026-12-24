@@ -337,7 +337,8 @@ in priority order.
 - [ ] Run the existing functional suite once: `.\scripts\Run-Tests.ps1 -Functional`. Fix any regression
       caused by the new frontend before adding scenarios.
 - [ ] Never run `Stop-Container.ps1` or a compose-down command.
-- [ ]This workflow does not use hot reload. After every frontend-only change, rebuild and restart the app containers with: `.\scripts\Refresh-Container.ps1`
+- [ ] This workflow does not use hot reload. After every frontend-only change, verify phase completeness by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`. **do not** run `pnpm` verification commands directly. This will also restart the containers to pick up the change in the system under test.
+
 
 Do not use Aspire hot reload or assume local source changes are live in the running containers.
 
