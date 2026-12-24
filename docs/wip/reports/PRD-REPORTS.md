@@ -38,7 +38,7 @@ mechanism to deliver this insight and understanding
 
 ## User Stories
 
-### Story 2248: User - Views a built-in income/expense report
+### Story 2248: User - Views a built-in income/expense report [DONE]
 
 **Detailed Design:** [DESIGN-REPORTS-STORY-2248.md](DESIGN-REPORTS-STORY-2248.md)
 
@@ -48,17 +48,17 @@ mechanism to deliver this insight and understanding
 
 **Acceptance Criteria**:
 
-- [ ] User can select from a set of pre-defined income and/or expense reports
-- [ ] User's choice of report filters which categories are included or excluded
-- [ ] A grand total is shown at the end of each row if there are month columns
-- [ ] A percentage is shown at the far end of each row, after the grand total, giving the percentage of that row out of the whole report grand total
-- [ ] A grand total is shown at the bottom of each column, including all included categories
-- [ ] Subtotals are shown at each category level, e.g. there would be a subtotal for "Home:Utilities", and also one for "Home".
-- [ ] Report definition includes a choice of whether uncategorized transactions are included. If the report includes them, they are included as a top-level report item "Uncategorized".
+- [X] User can select from a set of pre-defined income and/or expense reports
+- [X] User's choice of report filters which categories are included or excluded
+- [X] A grand total is shown at the end of each row if there are month columns
+- [X] A percentage is shown at the far end of each row, after the grand total, giving the percentage of that row out of the whole report grand total
+- [X] A grand total is shown at the bottom of each column, including all included categories
+- [X] Subtotals are shown at each category level, e.g. there would be a subtotal for "Home:Utilities", and also one for "Home".
+- [X] Report definition includes a choice of whether uncategorized transactions are included. If the report includes them, they are included as a top-level report item "Uncategorized".
 
 **Acceptance Criteria for Scenario 2367:** Reports are shown in whole numbers only (no decimals)
 
-- [ ] All report figures are shown to the nearest whole number (no decimals)
+- [X] All report figures are shown to the nearest whole number (no decimals)
 
 #### Category
 
@@ -115,7 +115,7 @@ Following are the standard income/expense reports
   two is highlighted, and level one is highlighted more strongly. Deeper levels
   are not planned because the visual hierarchy stops making sense.
 
-### Story 2249: User - Configures report display (report-config)
+### Story 2249: User - Configures report display (report-config) [DONE]
 
 **As a** user
 **I want** customize how the report is shown to me
@@ -123,13 +123,13 @@ Following are the standard income/expense reports
 
 **Acceptance Criteria**:
 
-- [ ] User can choose whether to show independent month values with a row total, or show whole year only. The default is an aspect of report definition.
-- [ ] User can choose how many levels deep of categories to show. The default level is an aspect of the report definition.
-- [ ] Settings auto-save whenever changed
-- [ ] Display settings are persisted per-report, per-tenant in browser localStorage
-- [ ] User can click "Reset" to clear display settings for that specific report and restore definition defaults, without changing the workspace's selected year
+- [X] User can choose whether to show independent month values with a row total, or show whole year only. The default is an aspect of report definition.
+- [X] User can choose how many levels deep of categories to show. The default level is an aspect of the report definition.
+- [X] Settings auto-save whenever changed
+- [X] Display settings are persisted per-report, per-tenant in browser localStorage
+- [X] User can click "Reset" to clear display settings for that specific report and restore definition defaults, without changing the workspace's selected year
 
-#### Scenario 2228: User can select report year
+#### Scenario 2228: User can select report year [DONE]
 
 **Detailed Design:** [DESIGN-REPORT-YEAR.md](DESIGN-REPORT-YEAR.md)
 
@@ -156,7 +156,7 @@ Following are the standard income/expense reports
 - [ ] No accessibility requirements for charts
 - [ ] Choice of whether to view with a chart or not is persisted per-report, per-tenant in browser localStorage
 
-### Story 2344: User - Views a report summarizing their financial situation (report-summary)
+### Story 2344: User - Views a report summarizing their financial situation (report-summary) [DONE]
 
 **As a** user
 **I want** to view a top-level summary of my entire income/expense picture
@@ -179,8 +179,8 @@ This is an "income statement" made easier to use for lay users. The sections are
 
 **Acceptance Criteria**:
 
-- [ ] Summary report includes a collection of high-level report sections
-- [ ] From each section which is backed by an underlying report, there is an affordance for me to drill into that and directly view a dedicated report at a lower level of detail.
+- [X] Summary report includes a collection of high-level report sections
+- [X] From each section which is backed by an underlying report, there is an affordance for me to drill into that and directly view a dedicated report at a lower level of detail.
 
 **Technical Approach**:
 
@@ -232,7 +232,9 @@ This is an "income statement" made easier to use for lay users. The sections are
 - [ ] Parent categories without direct budgets automatically show rolled-up values from children
 - [ ] Users can adjust report hierarchy depth to drill into subcategories (follows existing report depth control from Story 2)
 
-### Story 2345: User - Views complete history of income/expenses over multiple years
+### Story 2345: User - Views complete history of income/expenses over multiple years (report-years)
+
+**Detailed Design:** [DESIGN-REPORT-YEARS.md](DESIGN-REPORT-YEARS.md)
 
 **As a** user
 **I want** to see how my income/expenses compare over all known time
@@ -246,7 +248,7 @@ This is an "income statement" made easier to use for lay users. The sections are
 - [ ] User can choose year range (start, end). Defaults to timeframe covered by all known transactions
 - [ ] User cannot view a chart for this report
 
-### Story 2346: User - Investigates transactions comprising a row, column, or cell in a report (report-drilldown)
+### Story 2346: User - Investigates transactions comprising a row, column, or cell in a report (report-drilldown) [DONE]
 
 **As a** User
 **I want** discover which transactions exactly comprise one of the numbers shown on a report
@@ -254,28 +256,28 @@ This is an "income statement" made easier to use for lay users. The sections are
 
 **Acceptance Criteria**:
 
-- [ ] User can select any number on a report and drill in, opening the Transactions page in a new browser tab
-- [ ] Clicking a monthly cell (e.g., "Home:Utilities" for March) applies category AND month filters
-- [ ] Clicking anywhere on a row OTHER than a monthly cell (e.g. row header or row total) applies category filter for the entire year
-- [ ] Clicking a column header or column total will filter to that month for all categories included in the report (e.g., Income report shows 'Income' and all 'Income:*' categories)
-- [ ] Clicking subtotal rows (e.g., "Home") filters to all subcategories using special category matching mode described below.
-- [ ] Filters are visible and editable on the transactions page
+- [X] User can select any number on a report and drill in, opening the Transactions page in a new browser tab
+- [X] Clicking a monthly cell (e.g., "Home:Utilities" for March) applies category AND month filters
+- [X] Clicking anywhere on a row OTHER than a monthly cell (e.g. row header or row total) applies category filter for the entire year
+- [X] Clicking a column header or column total will filter to that month for all categories included in the report (e.g., Income report shows 'Income' and all 'Income:*' categories)
+- [X] Clicking subtotal rows (e.g., "Home") filters to all subcategories using special category matching mode described below.
+- [X] Filters are visible and editable on the transactions page
 
 #### Interaction with Transaction Filtering
 
 The requirements we will have on filtering:
 
-- [ ] Reports can specify a date range
-- [ ] Reports can (and almost always will) specify *both* a date range and a category.
-- [ ] Reports can use special "Expenses" moniker to mean "all transactions not in Income, Taxes, Savings, or Transfer" top level categories
+- [X] Reports can specify a date range
+- [X] Reports can (and almost always will) specify *both* a date range and a category.
+- [X] Reports can use special "Expenses" moniker to mean "all transactions not in Income, Taxes, Savings, or Transfer" top level categories
   - This moniker will not be used in conjunction with sub categories, e.g. we would not ask for "Expenses:Home". We would just send "Home"
 
-- [ ] Reports can specify a special matching model for categories
+- [X] Reports can specify a special matching model for categories
   - "Some:Thing" should not match "Many:Some:Things", which it would today if we didn't change anything.
   - "Some:Thing" should match "Some:Thing:Else" and (of course) "Some:Thing" directly, but not "Some:Things"
   - This matching mode will be indicated with a special character on the search, e.g. "^Some:Thing"
 
-### Story 2280: User - Defines a custom report
+### Story 2280: User - Defines a custom report (custom-report)
 
 **As a** user
 **I want** define my own report
@@ -283,6 +285,7 @@ The requirements we will have on filtering:
 
 **Acceptance Criteria**:
 
+- [ ] Custom reports are scoped to the workspace
 - [ ] User with "Editor" workspace permission can create a custom report
 - [ ] User with "Reader" workspace permission can view custom reports
 - [ ] User can customize any of the existing built-in report parameters
@@ -290,7 +293,22 @@ The requirements we will have on filtering:
 - [ ] Custom report definitions are included in tenant data export
 - [ ] Custom report definitions can be imported using tenant data import
 
-**NOTE** This is included here for future vision. Remainder of PRD does not include further consideration of this
+**Technical Approach (UX Flow)**:
+
+1. User chooses "Custom..." from the reports picker.
+2. This exposes a custom report pane, which contains inputs for all the report definition items.
+3. User can choose "Preview" to see the report live.
+4. Sometimes this is enough, we just want to SEE the custom report, we don't need to save it.
+5. User can choose "Save" to save the report. User must provide a name, whose default is "{Category Root} Custom Report".
+6. Once saved, user can choose the new report from the report picker
+7. When a custom report is selected from the report picker, its contents are shown. User can choose "Edit" to re-open the custom report pane and make update.
+8. When editing, user can "Save" to commit the changes, including renaming the report, "Revert" to return to the original definition, "Preview" to see the changes without saving, or "Delete" to delete the whole report (with confirmation).
+
+**Technical Approach (UX Flow)**:
+
+This will add an tenant-scoped entity for custom reports. As noted in "Acceptance Criteria", above, this entity
+fully participates in tenant data administration: Data deletion, export, and native import. (There are no
+corresponding Original YoFi custom reports.)
 
 ---
 
