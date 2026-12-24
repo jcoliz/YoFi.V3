@@ -386,3 +386,24 @@ Feature: Reports
         | 2023 |
         | 2024 |
       And the report grand total should be -70
+
+    @id:3
+    Scenario: Multi-year range and category depth are report-specific
+      Given editor-user owns a workspace called "Report Years"
+      And The workspace has the following transactions:
+        | Date       | Payee   | Amount | Category             |
+        | 2023-03-15 | Utility | -30.00 | Home:Utilities:Power |
+        | 2024-03-15 | Utility | -40.00 | Home:Utilities:Power |
+      When user visits the "Reports" page
+      And I select the "Report Years" workspace
+      And I select the "Expenses Detail" report
+      And I select multi-year report display
+      And I select report year range 2023 through 2024
+      And I select report depth 3
+      And I select the "Income" report
+      And I select the "Expenses Detail" report
+      And I reload the reports page
+      Then the report configuration should match what I set earlier
+      And the report year range should be 2023 through 2024
+      And the report should show multi-year amounts
+      And the report should include the category Power

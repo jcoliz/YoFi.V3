@@ -352,7 +352,6 @@ public class ReportSteps(ITestContext _context)
     [Then("the report configuration should match what I set earlier")]
     [Requires(ObjectStoreKeys.SelectedReportDepth)]
     [Requires(ObjectStoreKeys.SelectedReportGranularity)]
-    [Requires(ObjectStoreKeys.SelectedReportYear)]
     public async Task TheReportConfigurationShouldMatchWhatISetEarlier()
     {
         var page = _context.GetOrCreatePage<ReportsPage>();
@@ -361,7 +360,14 @@ public class ReportSteps(ITestContext _context)
         await page.ExpectDepthAsync(selectedReportDepth);
 
         var selectedReportGranularity = _context.ObjectStore.Get<string>(ObjectStoreKeys.SelectedReportGranularity);
-        Assert.That(selectedReportGranularity, Is.AnyOf("annual", "monthly"), "Unsupported report granularity.");
+        Assert.That(selectedReportGranularity, Is.AnyOf("annual", "monthly", "multi-year"), "Unsupported report granularity.");
+
+        if (selectedReportGranularity == "multi-year")
+        {
+            await page.ExpectReportPeriodAsync(selectedReportGranularity);
+            return;
+        }
+
         await page.ExpectMonthlyAmountsAsync(selectedReportGranularity == "monthly");
 
         var selectedReportYear = int.Parse(_context.ObjectStore.Get<string>(ObjectStoreKeys.SelectedReportYear), CultureInfo.InvariantCulture);
