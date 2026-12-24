@@ -1,4 +1,5 @@
 using YoFi.V3.Application.Features;
+using YoFi.V3.Application.Dto;
 using YoFi.V3.Entities.Models;
 using YoFi.V3.Entities.Tenancy.Models;
 using YoFi.V3.Entities.Tenancy.Providers;
@@ -31,6 +32,147 @@ public class ReportsFeatureTests : FeatureTestBase
         {
             Assert.That(result.Years, Is.EqualTo(new[] { 2042, 2040, 2038, 2035 }));
             Assert.That(result.DefaultYear, Is.EqualTo(2040));
+            Assert.That(result.FirstTransactionYear, Is.EqualTo(2035));
+            Assert.That(result.LastTransactionYear, Is.EqualTo(2042));
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_MultiYearGroupsTenantScopedInclusiveRangeAndEveryYear()
+    {
+        // Given: two tenants and transactions on both range boundaries, one gap year, and one out-of-range transaction
+        var currentTenant = await CreateTenantAsync("Multi-year range tenant");
+        var otherTenant = await CreateTenantAsync("Other multi-year range tenant");
+        var feature = new ReportsFeature(
+            new FixedTenantProvider(currentTenant),
+            _dataProvider,
+            TimeProvider.System);
+
+        _context.Transactions.AddRange(
+            CreateTransaction(currentTenant.Id, new DateOnly(2034, 12, 31),
+                ("Home:OutsideBefore", 1000m)),
+            CreateTransaction(currentTenant.Id, new DateOnly(2035, 1, 1),
+                ("Home:Food", 10m)),
+            CreateTransaction(currentTenant.Id, new DateOnly(2038, 12, 31),
+                ("Income:Salary", 20m)),
+            CreateTransaction(currentTenant.Id, new DateOnly(2039, 1, 1),
+                ("Income:OutsideAfter", 1000m)),
+            CreateTransaction(otherTenant.Id, new DateOnly(2036, 6, 15),
+                ("Home:OtherTenant", 500m)));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: aggregating an inclusive range spanning a year with no transactions
+        var result = await feature.GetReportAsync(
+            "all-detail",
+            displayDepth: 2,
+            periodMode: ReportPeriodMode.MultiYear,
+            startYear: 2035,
+            endYear: 2038);
+
+        // Then: PostgreSQL grouping returns aligned tenant-only columns and includes the zero gap year
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.PeriodMode, Is.EqualTo(ReportPeriodMode.MultiYear));
+            Assert.That(result.StartYear, Is.EqualTo(2035));
+            Assert.That(result.EndYear, Is.EqualTo(2038));
+            Assert.That(result.Year, Is.EqualTo(2038));
+            Assert.That(result.YearColumns, Is.EqualTo(new[] { 2035, 2036, 2037, 2038 }));
+            Assert.That(result.HasMonthColumns, Is.False);
+            Assert.That(result.Rows.Single(row => row.CategoryPath == "Home:Food").YearlyAmounts,
+                Is.EqualTo(new[] { 10m, 0m, 0m, 0m }));
+            Assert.That(result.Rows.Single(row => row.CategoryPath == "Income:Salary").YearlyAmounts,
+                Is.EqualTo(new[] { 0m, 0m, 0m, 20m }));
+            Assert.That(result.Totals.YearlyAmounts,
+                Is.EqualTo(new[] { 10m, 0m, 0m, 20m }));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(30m));
+            Assert.That(result.Totals.MonthlyAmounts, Is.Null);
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_MultiYearUsesRangeTotalForHierarchyOrderingAndRollups()
+    {
+        // Given: parent and descendant amounts whose hierarchy and signed range totals share a real provider query
+        var currentTenant = await CreateTenantAsync("Multi-year hierarchy tenant");
+        var feature = new ReportsFeature(
+            new FixedTenantProvider(currentTenant),
+            _dataProvider,
+            TimeProvider.System);
+
+        _context.Transactions.AddRange(
+            CreateTransaction(currentTenant.Id, new DateOnly(2035, 1, 15),
+                ("Home", 10m),
+                ("Home:Utilities:Power", 20m),
+                ("Food:Dining", -100m)),
+            CreateTransaction(currentTenant.Id, new DateOnly(2036, 6, 15),
+                ("Home:Utilities:Power", -5m),
+                ("Food:Dining", -20m)),
+            CreateTransaction(currentTenant.Id, new DateOnly(2037, 12, 31),
+                ("Home:Repairs", 15m),
+                ("Food:Dining", 5m)));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: requesting depth one and the complete range
+        var result = await feature.GetReportAsync(
+            "all",
+            displayDepth: 1,
+            periodMode: ReportPeriodMode.MultiYear,
+            startYear: 2035,
+            endYear: 2037);
+
+        // Then: hidden descendants roll into their parent and range totals never double count exact categories
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.YearColumns, Is.EqualTo(new[] { 2035, 2036, 2037 }));
+            Assert.That(result.Rows.Select(row => row.CategoryPath),
+                Is.EqualTo(new[] { "Food", "Home" }));
+            Assert.That(result.Rows.Single(row => row.CategoryPath == "Home").YearlyAmounts,
+                Is.EqualTo(new[] { 30m, -5m, 15m }));
+            Assert.That(result.Rows.Single(row => row.CategoryPath == "Home").AnnualTotal,
+                Is.EqualTo(40m));
+            Assert.That(result.Rows.Single(row => row.CategoryPath == "Food").YearlyAmounts,
+                Is.EqualTo(new[] { -100m, -20m, 5m }));
+            Assert.That(result.Rows.Single(row => row.CategoryPath == "Food").AnnualTotal,
+                Is.EqualTo(-115m));
+            Assert.That(result.Totals.YearlyAmounts,
+                Is.EqualTo(new[] { -70m, -25m, 20m }));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(-75m));
+        }
+    }
+
+    [Test]
+    public async Task GetAvailableYearsAsync_ReturnsTransactionBoundsSeparateFromCurrentYearDefault()
+    {
+        // Given: tenant and other-tenant transactions with gaps and future dates
+        var currentTenant = await CreateTenantAsync("Year bounds tenant");
+        var otherTenant = await CreateTenantAsync("Other year bounds tenant");
+        var feature = new ReportsFeature(
+            new FixedTenantProvider(currentTenant),
+            _dataProvider,
+            new FixedTimeProvider());
+
+        _context.Transactions.AddRange(
+            CreateTransaction(currentTenant.Id, new DateOnly(2032, 1, 1),
+                ("Income:Salary", 10m)),
+            CreateTransaction(currentTenant.Id, new DateOnly(2035, 12, 31),
+                ("Income:Salary", 20m)),
+            CreateTransaction(otherTenant.Id, new DateOnly(2028, 6, 15),
+                ("Income:OtherTenant", 100m)));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: reading current-tenant year availability
+        var result = await feature.GetAvailableYearsAsync();
+
+        // Then: transaction bounds exclude gaps and synthetic current/other-tenant years
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Years, Is.EqualTo(new[] { 2040, 2035, 2032 }));
+            Assert.That(result.DefaultYear, Is.EqualTo(2040));
+            Assert.That(result.FirstTransactionYear, Is.EqualTo(2032));
+            Assert.That(result.LastTransactionYear, Is.EqualTo(2035));
         }
     }
 
