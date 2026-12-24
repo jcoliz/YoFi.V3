@@ -56,7 +56,7 @@ public class ReportSteps(ITestContext _context)
     public async Task ISelectAnnualOnlyReportDisplay()
     {
         var page = _context.GetOrCreatePage<ReportsPage>();
-        await page.SelectReportPeriod(false);
+        await page.SelectReportPeriodAsync("annual");
         _context.ObjectStore.Add(ObjectStoreKeys.SelectedReportGranularity, "annual");
     }
 
@@ -68,7 +68,7 @@ public class ReportSteps(ITestContext _context)
     public async Task ISelectMonthlyReportDisplay()
     {
         var page = _context.GetOrCreatePage<ReportsPage>();
-        await page.SelectReportPeriod(true);
+        await page.SelectReportPeriodAsync("months");
         _context.ObjectStore.Add(ObjectStoreKeys.SelectedReportGranularity, "monthly");
     }
 
@@ -254,9 +254,12 @@ public class ReportSteps(ITestContext _context)
     [Then("the report should show {Periods} amounts")]
     public async Task TheReportShouldShowAmounts(string Periods)
     {
-        Assert.That(Periods, Is.AnyOf("annual", "monthly"), "Unsupported report period.");
+        Assert.That(
+            Periods,
+            Is.AnyOf("annual", "monthly", "multi-year"),
+            "Unsupported report period.");
         var page = _context.GetOrCreatePage<ReportsPage>();
-        await page.ExpectMonthlyAmountsAsync(Periods == "monthly");
+        await page.ExpectReportPeriodAsync(Periods);
     }
 
     /// <summary>

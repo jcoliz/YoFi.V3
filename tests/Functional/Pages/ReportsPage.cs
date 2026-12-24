@@ -28,6 +28,9 @@ public class ReportsPage(IPage page) : BasePage(page)
     private ILocator ReportDisplayControls => Page.GetByTestId("report-display-controls");
     private ILocator ReportPeriodSelector => ReportDisplayControls.GetByTestId("report-period-selector");
     private ILocator ReportDepthSelector => ReportDisplayControls.GetByTestId("report-depth-selector");
+    private ILocator ReportStartYearSelector => ReportDisplayControls.GetByTestId("report-start-year-selector");
+    private ILocator ReportEndYearSelector => ReportDisplayControls.GetByTestId("report-end-year-selector");
+    private ILocator ReportResetButton => ReportDisplayControls.GetByTestId("report-reset");
     private ILocator CategoryRowDrilldowns => ReportTable.GetByTestId("report-row-drilldown");
     private string CategoryMonthDrilldownSelector => "[data-test-id='report-month-drilldown']";
     private ILocator MonthHeadingDrilldowns => ReportTable.GetByTestId("report-month-heading-drilldown");
@@ -105,13 +108,59 @@ public class ReportsPage(IPage page) : BasePage(page)
     }
 
     /// <summary>
-    /// Selects the report display period (monthly or annual) and waits for the report to update.
+    /// Selects the report display period and waits for the report to update.
     /// </summary>
-    /// <param name="monthly">True for monthly report display, false for annual-only display</param>
+    /// <param name="periodMode">One of annual, months, or multiYear.</param>
     /// <returns></returns>
-    public async Task SelectReportPeriod(bool monthly)
+    public async Task SelectReportPeriodAsync(string periodMode)
     {
-        await ReportPeriodSelector.SelectOptionAsync(monthly.ToString().ToLowerInvariant());
+        if (periodMode is not ("annual" or "months" or "multiYear"))
+        {
+            throw new ArgumentException(
+                $"Unsupported report period mode '{periodMode}'.",
+                nameof(periodMode));
+        }
+
+        await ReportPeriodSelector.WaitForAsync(new()
+            { State = WaitForSelectorState.Visible });
+        await Assertions.Expect(ReportPeriodSelector).ToBeEnabledAsync();
+        await ReportPeriodSelector.SelectOptionAsync(periodMode);
+        await Assertions.Expect(ReportPeriodSelector).ToHaveValueAsync(periodMode);
+        await Assertions.Expect(ReportTable).ToBeVisibleAsync();
+        await Assertions.Expect(ReportPeriodSelector).ToBeEnabledAsync();
+    }
+
+    /// <summary>
+    /// Selects an inclusive multi-year range and waits for the report result to update.
+    /// </summary>
+    public async Task SelectReportRangeAsync(int startYear, int endYear)
+    {
+        await ReportStartYearSelector.WaitForAsync(new()
+            { State = WaitForSelectorState.Visible });
+        await Assertions.Expect(ReportStartYearSelector).ToBeEnabledAsync();
+        await ReportStartYearSelector.SelectOptionAsync(startYear.ToString(CultureInfo.InvariantCulture));
+        await Assertions.Expect(ReportStartYearSelector).ToHaveValueAsync(
+            startYear.ToString(CultureInfo.InvariantCulture));
+
+        await Assertions.Expect(ReportEndYearSelector).ToBeEnabledAsync();
+        await ReportEndYearSelector.SelectOptionAsync(endYear.ToString(CultureInfo.InvariantCulture));
+        await Assertions.Expect(ReportEndYearSelector).ToHaveValueAsync(
+            endYear.ToString(CultureInfo.InvariantCulture));
+        await Assertions.Expect(ReportTable).ToBeVisibleAsync();
+        await Assertions.Expect(ReportPeriodSelector).ToBeEnabledAsync();
+    }
+
+    /// <summary>
+    /// Resets report-specific display settings and waits for the report to update.
+    /// </summary>
+    public async Task ResetReportDisplayAsync()
+    {
+        await ReportResetButton.WaitForAsync(new()
+            { State = WaitForSelectorState.Visible });
+        await Assertions.Expect(ReportResetButton).ToBeEnabledAsync();
+        await ReportResetButton.ClickAsync();
+        await Assertions.Expect(ReportTable).ToBeVisibleAsync();
+        await Assertions.Expect(ReportResetButton).ToBeEnabledAsync();
     }
 
     /// <summary>
@@ -248,7 +297,8 @@ public class ReportsPage(IPage page) : BasePage(page)
     public async Task ExpectDisplayedReportAsync(string name)
     {
         await Assertions.Expect(ReportHeading)
-            .ToHaveTextAsync(new Regex($@"^{Regex.Escape(name)}\s+\u2014\s+\d{{4}}$"));
+            .ToHaveTextAsync(new Regex(
+                $@"^{Regex.Escape(name)}\s+\u2014\s+\d{{4}}(?:\u2013\d{{4}})?$"));
         await Assertions.Expect(ReportTable).ToBeVisibleAsync();
     }
 
@@ -293,6 +343,44 @@ public class ReportsPage(IPage page) : BasePage(page)
                 await Assertions.Expect(header).ToHaveCountAsync(0);
             }
         }
+    }
+
+    /// <summary>
+    /// Verifies the report's period columns and excludes unsupported month/year matrices.
+    /// </summary>
+    public async Task ExpectReportPeriodAsync(string periodMode)
+    {
+        await ReportPeriodSelector.WaitForAsync(new()
+            { State = WaitForSelectorState.Visible });
+
+        if (periodMode == "annual")
+        {
+            await Assertions.Expect(ReportPeriodSelector).ToHaveValueAsync("annual");
+            await Assertions.Expect(JanuaryHeader).ToHaveCountAsync(0);
+            await Assertions.Expect(DecemberHeader).ToHaveCountAsync(0);
+            return;
+        }
+
+        if (periodMode == "monthly")
+        {
+            await Assertions.Expect(ReportPeriodSelector).ToHaveValueAsync("months");
+            await ExpectMonthlyAmountsAsync(true);
+            return;
+        }
+
+        if (periodMode == "multi-year")
+        {
+            await Assertions.Expect(ReportPeriodSelector).ToHaveValueAsync("multiYear");
+            await Assertions.Expect(JanuaryHeader).ToHaveCountAsync(0);
+            await Assertions.Expect(DecemberHeader).ToHaveCountAsync(0);
+            await Assertions.Expect(ReportTable.GetByTestId("report-year-heading-drilldown").First)
+                .ToBeVisibleAsync();
+            return;
+        }
+
+        throw new ArgumentException(
+            $"Unsupported report period '{periodMode}'.",
+            nameof(periodMode));
     }
 
     /// <summary>
