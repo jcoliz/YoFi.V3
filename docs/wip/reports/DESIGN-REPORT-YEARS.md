@@ -548,14 +548,90 @@ Extend
 
 ## Functional Tests
 
-The existing step catalog is generated at
-`tests/Functional/bin/Debug/net10.0/YoFi.V3.Tests.Functional.StepCatalog.md` and
-was not present at design time. Therefore every phrase not already present in
-[`tests/Functional/Features/Reports.feature`](../../../tests/Functional/Features/Reports.feature)
-is marked `# NEW`.
+Use the existing phrases in the generated
+[`YoFi.V3.Tests.Functional.StepCatalog.md`](../../../tests/Functional/bin/Debug/net10.0/YoFi.V3.Tests.Functional.StepCatalog.md)
+and follow the arrange/action/assertion patterns in
+[`tests/Functional/Features/Reports.feature`](../../../tests/Functional/Features/Reports.feature).
+In the scenarios below, catalog phrases are reused for navigation, precise
+transaction seeding, report selection, annual-year selection, depth, reload,
+configuration restoration, category checks, period visibility, and report
+totals. The generic existing step `the report should show {Periods} amounts`
+accepts `multi-year` after the Step definition's allowed-period assertion is
+extended. Only phrases absent from the catalog are marked `# NEW`.
 
 Add these scenarios in priority order to the Reports feature under a
 `@category:story-2345` rule:
+
+### Update Existing Functional Test Support
+
+Update and verify the existing report functional-test support before adding any
+multi-year scenarios. The existing period selector currently serializes a
+boolean (`"true"` for months and `"false"` for annual-only), while the new UI
+serializes `annual`, `months`, or `multiYear`. Keeping the old page-object
+calling convention would make all existing annual/monthly scenarios fail before
+they exercise the intended assertion.
+
+Update
+[`tests/Functional/Pages/ReportsPage.cs`](../../../tests/Functional/Pages/ReportsPage.cs):
+
+- Keep the existing `ReportPeriodSelector` locator on
+  `report-period-selector`; do not change the locator contract for the existing
+  tests.
+- Replace `SelectReportPeriod(bool monthly)` with
+  `SelectReportPeriodAsync(string periodMode)`. It selects the exact values
+  `annual`, `months`, or `multiYear` and validates that the requested mode was
+  applied before returning.
+- Preserve `SelectReportDepthAsync`, `SelectYearAsync`, `ReloadAsync`, category
+  lookup, and grand-total methods. Their public behavior does not change.
+- Split the current `ExpectMonthlyAmountsAsync(bool)` into a period-state
+  assertion (or make it delegate to one) so annual mode verifies that January
+  and December are absent, monthly mode verifies both are present, and
+  multi-year mode verifies year headings while monthly headings remain absent.
+- Update `ExpectDisplayedReportAsync` so its heading matcher accepts either
+  the existing `Report — YYYY` format or `Report — YYYY–YYYY`; existing
+  annual/monthly scenarios continue to use the single-year form.
+- Add locators for `report-start-year-selector`,
+  `report-end-year-selector`, `report-reset`, and the multi-year heading links
+  only for the new methods described below. Do not require the annual
+  `report-year-selector` in multi-year navigation or reload waits, because that
+  control is hidden in this mode.
+
+Update
+[`tests/Functional/Steps/ReportSteps.cs`](../../../tests/Functional/Steps/ReportSteps.cs)
+without changing the existing Gherkin phrases:
+
+- `I select annual-only report display` calls
+  `SelectReportPeriodAsync("annual")` and continues to store `annual` in the
+  object store.
+- `I select monthly report display` calls
+  `SelectReportPeriodAsync("months")` and continues to store the existing
+  `monthly` semantic value used by assertions. This wording remains compatible
+  with the step catalog and current `Reports.feature` scenarios.
+- `the report should show {Periods} amounts` keeps `annual` and `monthly`
+  support and adds `multi-year`; it must not silently treat every non-monthly
+  value as annual.
+- `the report configuration should match what I set earlier` retains the
+  existing annual-year, depth, and monthly/annual checks for today's scenarios.
+  Add range-aware branches only when a multi-year value is present in the
+  object store.
+
+Run the existing report scenarios before adding the new Gherkin:
+
+| Existing scenario | Compatibility to verify |
+| --- | --- |
+| Representative report / `Income`, `Expenses Detail`, `Savings Detail` | Annual and monthly modes still select and render correctly through the new enum-valued control. |
+| Select a historical report year | The annual Year selector and explicit workspace year continue to work. |
+| Keep workspace year when switching reports and reloading | Multi-valued period storage does not change the workspace-wide year preference. |
+| Configure period display and retain workspace year | Existing step wording selects `annual`, not boolean `"false"`. |
+| Configure category depth and preserve hidden roll-ups | Depth controls and report reload remain unaffected by period migration. |
+| Restore report-specific display settings after reload | Legacy annual/monthly stored values migrate and the existing configuration assertion still passes. |
+
+Do not modify the existing scenarios merely to accommodate the new option.
+Their current Gherkin remains the regression baseline; page-object and step
+implementation changes must preserve it. Once those scenarios pass, add the
+following story scenarios.
+
+### New Multi-Year Scenarios
 
 ```gherkin
 Scenario: Multi-year report defaults to the known transaction timeframe
@@ -567,6 +643,7 @@ Scenario: Multi-year report defaults to the known transaction timeframe
   And I select the "Income" report
   And I select multi-year report display # NEW
   Then the report year range should be 2022 through 2024 # NEW
+  And the report should show multi-year amounts
   And the report should show year columns: # NEW
     | Year |
     | 2022 |
@@ -587,6 +664,7 @@ Scenario: User chooses a narrower year range
   And I select multi-year report display # NEW
   And I select report year range 2023 through 2024 # NEW
   Then the report year range should be 2023 through 2024 # NEW
+  And the report should show multi-year amounts
   And the report should show year columns: # NEW
     | Year |
     | 2023 |
@@ -610,6 +688,7 @@ Scenario: Multi-year range and category depth are report-specific
   And I reload the reports page
   Then the report configuration should match what I set earlier
   And the report year range should be 2023 through 2024 # NEW
+  And the report should show multi-year amounts
   And the report should include the category Power
 ```
 
