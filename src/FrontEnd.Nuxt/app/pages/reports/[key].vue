@@ -31,7 +31,6 @@ const {
   years,
   firstTransactionYear,
   lastTransactionYear,
-  defaultYear,
   selectedYear,
   isMultiYear,
   ready,
@@ -108,16 +107,13 @@ async function loadReport() {
         : 'annual'
 
     if (periodMode.value === 'multiYear') {
-      const effectiveStart =
-        savedDisplay.startYear ??
-        firstTransactionYear.value ??
-        defaultYear.value ??
-        selectedYear.value
-      const effectiveEnd =
-        savedDisplay.endYear ?? lastTransactionYear.value ?? defaultYear.value ?? selectedYear.value
-      startYear.value = effectiveStart ?? 1
-      endYear.value = effectiveEnd ?? startYear.value
-      if (endYear.value < startYear.value) endYear.value = startYear.value
+      const effectiveStart = savedDisplay.startYear ?? firstTransactionYear.value ?? null
+      const effectiveEnd = savedDisplay.endYear ?? lastTransactionYear.value ?? null
+      startYear.value = effectiveStart ?? 0
+      endYear.value = effectiveEnd ?? 0
+      if (startYear.value > 0 && endYear.value > 0 && endYear.value < startYear.value) {
+        endYear.value = startYear.value
+      }
       isMultiYear.value = true
     } else {
       startYear.value = 0
@@ -136,7 +132,7 @@ async function loadReport() {
     preferences.updateReportDisplaySettings(key, id, {
       displayDepth: displayDepth.value,
       periodMode: periodMode.value,
-      ...(periodMode.value === 'multiYear'
+      ...(periodMode.value === 'multiYear' && startYear.value > 0 && endYear.value > 0
         ? { startYear: startYear.value, endYear: endYear.value }
         : {}),
     })
@@ -161,8 +157,8 @@ async function loadReport() {
       displayDepth.value,
       periodMode.value === 'annual' ? false : periodMode.value === 'months' ? true : null,
       apiPeriodMode,
-      periodMode.value === 'multiYear' ? startYear.value : null,
-      periodMode.value === 'multiYear' ? endYear.value : null,
+      periodMode.value === 'multiYear' && startYear.value > 0 ? startYear.value : null,
+      periodMode.value === 'multiYear' && endYear.value > 0 ? endYear.value : null,
       key,
     )
     if (version === requestVersion) {
@@ -213,11 +209,8 @@ function updatePeriodMode(mode: ReportPeriodModeName) {
   try {
     preferences.updateReportDisplaySettings(key, id, {
       periodMode: mode,
-      ...(mode === 'multiYear'
-        ? {
-            startYear: startYear.value || firstTransactionYear.value || defaultYear.value,
-            endYear: endYear.value || lastTransactionYear.value || defaultYear.value,
-          }
+      ...(mode === 'multiYear' && startYear.value > 0 && endYear.value > 0
+        ? { startYear: startYear.value, endYear: endYear.value }
         : {}),
     })
   } catch (err) {
@@ -228,13 +221,14 @@ function updatePeriodMode(mode: ReportPeriodModeName) {
   periodMode.value = mode
   if (mode === 'multiYear') {
     if (!startYear.value) {
-      startYear.value = firstTransactionYear.value ?? defaultYear.value ?? selectedYear.value ?? 1
+      startYear.value = firstTransactionYear.value ?? 0
     }
     if (!endYear.value) {
-      endYear.value =
-        lastTransactionYear.value ?? defaultYear.value ?? selectedYear.value ?? startYear.value
+      endYear.value = lastTransactionYear.value ?? 0
     }
-    if (endYear.value < startYear.value) endYear.value = startYear.value
+    if (startYear.value > 0 && endYear.value > 0 && endYear.value < startYear.value) {
+      endYear.value = startYear.value
+    }
   }
   void loadReport()
 }
