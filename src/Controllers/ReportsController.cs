@@ -81,8 +81,11 @@ public partial class ReportsController(
     /// <param name="year">Calendar year to report, defaulting to the current UTC year.</param>
     /// <param name="displayDepth">Number of category levels below the report filter root.</param>
     /// <param name="showMonths">Whether monthly amounts and month columns are included.</param>
+    /// <param name="periodMode">Annual, monthly, or inclusive multi-year report period.</param>
+    /// <param name="startYear">Inclusive first year for a multi-year report.</param>
+    /// <param name="endYear">Inclusive last year for a multi-year report.</param>
     /// <exception cref="KeyNotFoundException">The report identifier is not in the built-in catalog.</exception>
-    /// <exception cref="YoFi.V3.Entities.Exceptions.ValidationException">The year or display depth is outside the supported range.</exception>
+    /// <exception cref="YoFi.V3.Entities.Exceptions.ValidationException">The year, range, display depth, or period arguments are outside the supported range.</exception>
     [HttpGet("{reportId}")]
     [RequireTenantRole(TenantRole.Viewer)]
     [ProducesResponseType(typeof(ReportResultDto), StatusCodes.Status200OK)]
@@ -92,11 +95,21 @@ public partial class ReportsController(
         string reportId,
         [FromQuery] int? year = null,
         [FromQuery] int? displayDepth = null,
-        [FromQuery] bool? showMonths = null)
+        [FromQuery] bool? showMonths = null,
+        [FromQuery] ReportPeriodMode? periodMode = null,
+        [FromQuery] int? startYear = null,
+        [FromQuery] int? endYear = null)
     {
         LogStartingReport(reportId);
 
-        var result = await reportsFeature.GetReportAsync(reportId, year, displayDepth, showMonths);
+        var result = await reportsFeature.GetReportAsync(
+            reportId,
+            year,
+            displayDepth,
+            showMonths,
+            periodMode,
+            startYear,
+            endYear);
 
         LogOkReport(reportId, result.Rows.Count);
         return Ok(result);

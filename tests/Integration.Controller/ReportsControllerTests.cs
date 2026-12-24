@@ -64,6 +64,30 @@ public class ReportsControllerTests : AuthenticatedTestBase
     }
 
     [Test]
+    public async Task GetAvailableYears_WithTransactions_ReturnsRangeSeparateFromDefaultYear()
+    {
+        var tenantKey = await CreateTestTenantAsync("Report year bounds contract");
+        using var client = CreateMultiTenantClient((tenantKey, TenantRole.Viewer));
+        await AddReportSplitAsync(2032, "Income:Salary", 100m, tenantKey);
+        await AddReportSplitAsync(2035, "Income:Salary", 200m, tenantKey);
+
+        var response = await client.GetAsync($"/api/tenant/{tenantKey}/reports/years");
+        var result = await response.Content.ReadFromJsonAsync<ReportYearsDto>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result, Is.Not.Null);
+            Assert.That(result!.FirstTransactionYear, Is.EqualTo(2032));
+            Assert.That(result!.LastTransactionYear, Is.EqualTo(2035));
+            Assert.That(result.Years, Is.EqualTo(result.Years.OrderDescending()));
+            Assert.That(result.Years, Does.Contain(2032));
+            Assert.That(result.Years, Does.Contain(2035));
+            Assert.That(result.Years, Does.Contain(result.DefaultYear));
+        }
+    }
+
+    [Test]
     public async Task GetAvailableReports_AsViewer_ReturnsBuiltInCatalog()
     {
         SwitchToViewer();
@@ -216,6 +240,127 @@ public class ReportsControllerTests : AuthenticatedTestBase
             Assert.That(report.Rows.All(row => row.MonthlyAmounts is null), Is.True);
             Assert.That(report.Totals.MonthlyAmounts, Is.Null);
             Assert.That(report.Totals.AnnualTotal, Is.EqualTo(126m));
+            Assert.That(report.PeriodMode, Is.EqualTo(ReportPeriodMode.Annual));
+        }
+    }
+
+    [Test]
+    public async Task GetReport_AsViewer_ReturnsMultiYearColumnsAndRangeTotals()
+    {
+        var tenantKey = await CreateTestTenantAsync("Multi-year report controller tenant");
+        using var client = CreateMultiTenantClient((tenantKey, TenantRole.Viewer));
+        await AddReportSplitAsync(2034, "Home:Food", 10m, tenantKey);
+        await AddReportSplitAsync(2036, "Income:Salary", 20m, tenantKey);
+
+        var response = await client.GetAsync(
+            $"/api/tenant/{tenantKey}/reports/all-detail" +
+            "?periodMode=multiYear&startYear=2034&endYear=2036&displayDepth=2");
+        var report = await response.Content.ReadFromJsonAsync<ReportResultDto>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(report, Is.Not.Null);
+            Assert.That(report!.PeriodMode, Is.EqualTo(ReportPeriodMode.MultiYear));
+            Assert.That(report.StartYear, Is.EqualTo(2034));
+            Assert.That(report.EndYear, Is.EqualTo(2036));
+            Assert.That(report.Year, Is.EqualTo(2036));
+            Assert.That(report.YearColumns, Is.EqualTo(new[] { 2034, 2035, 2036 }));
+            Assert.That(report.HasMonthColumns, Is.False);
+            Assert.That(report.Rows.All(row => row.MonthlyAmounts is null), Is.True);
+            Assert.That(report.Totals.MonthlyAmounts, Is.Null);
+            Assert.That(report.Totals.YearlyAmounts,
+                Is.EqualTo(new[] { 10m, 0m, 20m }));
+            Assert.That(report.Totals.AnnualTotal, Is.EqualTo(30m));
+        }
+    }
+
+    [Test]
+    public async Task GetReport_WithoutRangeDefaultsToTenantTransactionBounds()
+    {
+        var tenantKey = await CreateTestTenantAsync("Default multi-year range tenant");
+        using var client = CreateMultiTenantClient((tenantKey, TenantRole.Viewer));
+        await AddReportSplitAsync(2032, "Income:Salary", 100m, tenantKey);
+        await AddReportSplitAsync(2035, "Income:Salary", 200m, tenantKey);
+
+        var response = await client.GetAsync(
+            $"/api/tenant/{tenantKey}/reports/income" +
+            "?periodMode=multiYear");
+        var report = await response.Content.ReadFromJsonAsync<ReportResultDto>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(report, Is.Not.Null);
+            Assert.That(report!.StartYear, Is.EqualTo(2032));
+            Assert.That(report.EndYear, Is.EqualTo(2035));
+            Assert.That(report.YearColumns,
+                Is.EqualTo(new[] { 2032, 2033, 2034, 2035 }));
+            Assert.That(report.Totals.YearlyAmounts,
+                Is.EqualTo(new[] { 100m, 0m, 0m, 200m }));
+            Assert.That(report.Totals.AnnualTotal, Is.EqualTo(300m));
+        }
+    }
+
+    [TestCase("periodMode=quarterly")]
+    [TestCase("startYear=2024&endYear=2023&periodMode=multiYear")]
+    [TestCase("startYear=0&endYear=2024&periodMode=multiYear")]
+    [TestCase("startYear=2024&periodMode=months")]
+    [TestCase("periodMode=annual&showMonths=true")]
+    [TestCase("periodMode=months&showMonths=false")]
+    public async Task GetReport_InvalidMultiYearRange_Returns400ProblemDetails(string query)
+    {
+        SwitchToViewer();
+
+        var response = await _client.GetAsync(
+            $"/api/tenant/{_testTenantKey}/reports/all?{query}");
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(problem, Is.Not.Null);
+            Assert.That(problem!.Errors, Is.Not.Empty);
+        }
+    }
+
+    [Test]
+    public async Task GetReport_UnsupportedPeriodMode_Returns400ProblemDetails()
+    {
+        SwitchToViewer();
+
+        var response = await _client.GetAsync(
+            $"/api/tenant/{_testTenantKey}/reports/all?periodMode=quarterly");
+        var problem = await response.Content.ReadFromJsonAsync<ValidationProblemDetails>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+            Assert.That(problem, Is.Not.Null);
+            Assert.That(problem!.Errors, Does.ContainKey("periodMode"));
+        }
+    }
+
+    [Test]
+    public async Task GetReport_LegacyShowMonthsRequest_RemainsCompatible()
+    {
+        var tenantKey = await CreateTestTenantAsync("Legacy report request tenant");
+        using var client = CreateMultiTenantClient((tenantKey, TenantRole.Viewer));
+        await AddIncomeSplitAsync(2034, "Controller Legacy", 125.50m, tenantKey);
+
+        var response = await client.GetAsync(
+            $"/api/tenant/{tenantKey}/reports/income-detail" +
+            "?year=2034&displayDepth=2&showMonths=true");
+        var report = await response.Content.ReadFromJsonAsync<ReportResultDto>();
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(report, Is.Not.Null);
+            Assert.That(report!.PeriodMode, Is.EqualTo(ReportPeriodMode.Months));
+            Assert.That(report.HasMonthColumns, Is.True);
+            Assert.That(report.Totals.MonthlyAmounts, Has.Length.EqualTo(12));
+            Assert.That(report.Totals.YearlyAmounts, Is.Null);
         }
     }
 
