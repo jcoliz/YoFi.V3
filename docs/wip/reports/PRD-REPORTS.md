@@ -148,11 +148,19 @@ Following are the standard income/expense reports
 
 **Acceptance Criteria**:
 
-- [ ] For any report I an shown the data in an easy-to-understand chart form as well as tabular form.
-- [ ] Month-by-month reports and multi-year reports display as line charts showing top-level categories only. The chart is positioned above the report.
-- [ ] Annual-only reports reports display as donut charts. The chart is positioned to the left of the report on sufficiently large screens, else above the report on smaller screens.
-- [ ] Charts are not interactive (no drill-down from charts)
-- [ ] No accessibility requirements for charts
+- [ ] Each dedicated built-in report is shown in chart form as well as tabular form. The Summary report is excluded.
+- [ ] Month-by-month and multi-year reports display line charts showing top-level categories only. The chart is positioned above the table.
+- [ ] Annual-only reports display donut charts when all non-zero charted top-level values have the same sign. Donut slice proportions use the absolute magnitude of those values. When the top-level values contain both positive and negative amounts, the annual chart is a signed vertical bar chart instead.
+- [ ] Annual charts are positioned to the left of the table on sufficiently large screens and above the table on smaller screens. The landscape viewport of an iPad Mini 6th generation is considered sufficiently large; its portrait viewport is not. Technical design will select the nearest Bootstrap breakpoint that satisfies these examples.
+- [ ] Charts show at most six named top-level categories. Any remaining non-zero categories are combined into one entry named "Others", colored #7A918D .
+- [ ] For line charts, "Others" is summed independently at each month or year. For donut and bar charts, it is the signed sum of the remaining category totals for the selected period.
+- [ ] The category order and color assignment follow report table order: the first category uses #540D6E, the second #EE4266, the third #FFD23F, the fourth #875D5A, the fifth #FFD3DA, and the sixth #8EE3EF . Child rows are never charted separately from their parent row.
+- [ ] Categories whose complete chart series is zero are omitted from the chart. If there are no chartable categories, the chart is omitted and the table remains visible.
+- [ ] Chart values and tooltips use the same whole-number, signed amounts as the report table, while donut geometry uses their absolute magnitudes. Line and bar charts show a zero baseline and automatically scale the currency axis.
+- [ ] Chart legends are shown. Hovering a point, bar, or slice displays a tooltip with the series or category name, value, and color.
+- [ ] Charts do not support drill-down or other click actions and do not repeat the report title.
+- [ ] Budget reports and their budget/actual chart are excluded from this story.
+- [ ] No accessibility enhancements beyond existing browser and chart-library behavior are required for this story; the accompanying table remains the complete data presentation.
 
 **Technical Approach**:
 
@@ -382,96 +390,6 @@ current behavior and revisit this parity gap only if experience warrants it.
 ## Open Questions
 
 **All questions have been resolved and integrated into the appropriate sections above.**
-
-### Blocking design decisions for Story 2343 (report-charts)
-
-1. **Does “any report” include the Summary report?**
-   - The `chart story` says any report, but the annual Summary contains multiple calculated tables rather than one ordinary report.
-   - Should each Summary section receive its own donut, or should charts appear only on dedicated reports? The latter appears intended.
-
-> No, the summary report is not included.
-
-2. **Should multi-year reports have charts?**
-   - The PRD requires a line chart for multi-year reports.
-   - The implemented multi-year design explicitly excludes charts in `DESIGN-REPORT-YEARS.md`.
-   - Confirm whether Story 2343 supersedes that exclusion.
-
-> Yes, multi-year reports should (now) have charts. That's an update since multi-year charts were designed.
-
-3. **How should donut charts represent negative or mixed-sign totals?**
-   - Donuts cannot meaningfully display negative slices. This especially affects the **All** report, which combines income, expenses, taxes, savings, and transfers.
-   - Options include excluding negative categories, charting absolute values, omitting the chart for mixed-sign reports, or defining different handling per report type.
-
-> Aha, I see that in Original YoFi, when a donut chart would have mixed signs at the top level, we shift to a bar chart instead.
-
-4. **What exactly constitutes “Others”?**
-   - The screenshots and palette imply six leading top-level categories plus one aggregated **Others** series/slice.
-   - Confirm that selection is based on signed report total across the complete displayed period, with ties following existing table ordering.
-   - Also confirm whether zero-total categories are excluded.
-
-> Others was only shown in the examples for Donut charts, but we should add them to line charts now too. "Others" is the sum of all categories not explicitly shown as a series.
->
-> Sure, let's exclude categories whose entire series would be zero.
-
-1. **How should “Others” be calculated?**
-   - For donut charts: sum the remaining category totals.
-   - For line charts: presumably sum the remaining top-level categories independently for each month/year.
-   - Confirm that child rows are never separately plotted, even when the table depth is greater than one.
-
-> For donut charts, that's right. For line charts, sum ENTIRELY for the whole chart. The idea overall is that the first color is reserved for the TOP category on the chart. So categories 7 through the remainder are summed together as "other"
-
-2. **How should line-chart colors be assigned?**
-   - Is the palette assigned by rank for each rendered report, so the top category is always purple?
-   - Or should a category retain its color across reports and period changes? The six-color requirement is simpler if rank determines color, as the screenshots suggest.
-
-> Right, the palette order should match the tabular report. So the FIRST item in the tabular report is always purple. Second is red, etc.
-
-### Important UX clarifications
-
-7. **What breakpoint means “sufficiently large”?**
-   - The screenshots use side-by-side chart and table for annual reports, while monthly charts are above the table.
-   - Confirm whether the annual layout switches from side-by-side to stacked at Bootstrap `lg`, or another defined breakpoint.
-
-> Consider iPad Mini 6th generation with viewport 744x1133. Landscape is sufficiently large, portrait is not.
-
-8. **What should appear when there is no chartable data?**
-   - Recommended behavior: retain the table, hide the chart, and show a concise “No chart data” state within the chart region.
-   - Confirm whether all-zero, fully negative, or entirely “Others” results are handled identically.
-
-> Simply omit the chart as if we never implemented this feature.
-
-9. **Are hover tooltips considered interactive?**
-   - “Charts are not interactive (no drill-down from charts)” permits two interpretations:
-     - no clicks, but tooltips remain enabled;
-     - completely static rendering.
-   - The screenshots likely originated from default Chart.js tooltip behavior.
-
-> It looks like when we hover over a data point (or slice), we get a tool tip showing the series name, the value, and the color.
-
-10. **Should chart titles be included?**
-    - The screenshots show the report title and period above the chart, while the V3 page already displays a report heading.
-    - Confirm that the chart should not duplicate the report title unless useful for identifying a saved/exported visualization.
-
-> Charts should not duplicate title.
-
-11. **Is the explicit “no accessibility requirements” intentional?**
-    - Confirm that this means the existing table is accepted as the accessible equivalent, rather than requiring an accessible name, legend, or text description for the chart itself.
-
-> I didn't want to spend extra time meeting accessibility requirements at this time, because everything may change. I'd rather come back later and clean up for
-
-### Additional observations from the screenshots
-
-- Donut view: six named slices plus a gray **Others** slice; legend below.
-- Line view: top-level categories only, with a zero baseline and negative values visible.
-- The line chart uses a full-width responsive layout above the wide monthly table.
-- Currency axes are automatically scaled and amounts are whole numbers.
-- Chart content should be derived from non-overlapping depth-one rows; summing displayed descendants would double-count rollups.
-
-> Looks good.
-
-The `budget-report story` defines a separate bar-chart contract. I would explicitly exclude that from Story 2343 unless the product owner wants this story to establish a shared chart framework.
-
-> Yes, budget reports will introduce a whole new kind of chart. We'll handle that as part of budget reports.
 
 ---
 
