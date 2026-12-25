@@ -39,8 +39,8 @@ public class ReportsFeature(
             ReportCategoryFilter.Expenses, TransactionCategoryFilter: "Expenses"),
         new("savings-detail", "Savings Detail", "Savings", "Savings", 2, false, false,
             TransactionCategoryFilter: "^Savings"),
-        new("all", "All", null, "Category", 1, false, true, ReportCategoryFilter.All, SortDescending: true),
-        new("all-detail", "All Detail", null, "Category", 2, true, true, ReportCategoryFilter.All, SortDescending: true)
+        new("all", "All", null, "Category", 1, false, true, ReportCategoryFilter.All),
+        new("all-detail", "All Detail", null, "Category", 2, true, true, ReportCategoryFilter.All)
     ];
 
     /// <summary>
