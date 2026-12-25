@@ -50,11 +50,12 @@ const currency = new Intl.NumberFormat('en-US', {
   maximumFractionDigits: 0,
 })
 
+const chartValue = (value: number) => (props.model.invertValues ? -value : value)
+
 const doughnutData = computed<ChartData<'doughnut', number[], string>>(() => ({
   labels: props.model.labels,
   datasets: [
     {
-      label: 'Report',
       data: props.model.entries.map((entry) => Math.abs(entry.values[0] ?? 0)),
       backgroundColor: props.model.entries.map((entry) => entry.color),
       borderWidth: 0,
@@ -62,24 +63,23 @@ const doughnutData = computed<ChartData<'doughnut', number[], string>>(() => ({
   ],
 }))
 
-const barData = computed<ChartData<'bar', (number | null)[], string>>(() => ({
+const barData = computed<ChartData<'bar', number[], string>>(() => ({
   labels: props.model.labels,
-  datasets: props.model.entries.map((entry, entryIndex) => ({
-    label: entry.label,
-    data: props.model.entries.map((_, index) =>
-      index === entryIndex ? (entry.values[0] ?? 0) : null,
-    ),
-    backgroundColor: entry.color,
-    borderColor: entry.color,
-    borderWidth: 0,
-  })),
+  datasets: [
+    {
+      data: props.model.entries.map((entry) => chartValue(entry.values[0] ?? 0)),
+      backgroundColor: props.model.entries.map((entry) => entry.color),
+      borderColor: props.model.entries.map((entry) => entry.color),
+      borderWidth: 0,
+    },
+  ],
 }))
 
 const lineData = computed<ChartData<'line', number[], string>>(() => ({
   labels: props.model.labels,
   datasets: props.model.entries.map((entry) => ({
     label: entry.label,
-    data: entry.values,
+    data: entry.values.map(chartValue),
     borderColor: entry.color,
     backgroundColor: entry.color,
     pointBackgroundColor: entry.color,
@@ -98,6 +98,20 @@ const commonOptions = {
     legend: {
       display: true,
       position: 'bottom',
+      labels:
+        props.model.type === 'bar'
+          ? {
+              generateLabels: () =>
+                props.model.entries.map((entry, index) => ({
+                  text: entry.label,
+                  fillStyle: entry.color,
+                  strokeStyle: entry.color,
+                  lineWidth: 0,
+                  hidden: false,
+                  index,
+                })),
+            }
+          : undefined,
     },
     tooltip: {
       callbacks: {
@@ -106,7 +120,9 @@ const commonOptions = {
           const value =
             props.model.type === 'doughnut'
               ? (props.model.entries[context.dataIndex]?.values[0] ?? 0)
-              : (context.parsed.y ?? context.parsed)
+              : props.model.type === 'line'
+                ? (props.model.entries[context.datasetIndex]?.values[context.dataIndex] ?? 0)
+                : (props.model.entries[context.dataIndex]?.values[0] ?? 0)
           return `${label}: ${currency.format(Number(value))}`
         },
       },

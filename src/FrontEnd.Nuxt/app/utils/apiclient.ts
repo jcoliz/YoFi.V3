@@ -7100,6 +7100,7 @@ export class ReportDefinitionDto implements IReportDefinitionDto {
     defaultDepth?: number;
     hasMonthColumns?: boolean;
     includesUncategorized?: boolean;
+    invertChartValues?: boolean;
 
     constructor(data?: IReportDefinitionDto) {
         if (data) {
@@ -7117,6 +7118,7 @@ export class ReportDefinitionDto implements IReportDefinitionDto {
             this.defaultDepth = _data["defaultDepth"];
             this.hasMonthColumns = _data["hasMonthColumns"];
             this.includesUncategorized = _data["includesUncategorized"];
+            this.invertChartValues = _data["invertChartValues"];
         }
     }
 
@@ -7134,6 +7136,7 @@ export class ReportDefinitionDto implements IReportDefinitionDto {
         data["defaultDepth"] = this.defaultDepth;
         data["hasMonthColumns"] = this.hasMonthColumns;
         data["includesUncategorized"] = this.includesUncategorized;
+        data["invertChartValues"] = this.invertChartValues;
         return data;
     }
 }
@@ -7145,6 +7148,7 @@ export interface IReportDefinitionDto {
     defaultDepth?: number;
     hasMonthColumns?: boolean;
     includesUncategorized?: boolean;
+    invertChartValues?: boolean;
 }
 
 /** Available calendar years for the current tenant's reports and the backend-selected default. */
@@ -7366,6 +7370,8 @@ export class ReportResultDto implements IReportResultDto {
     endYear?: number | undefined;
     /** Ascending year headings for a multi-year report, or null for annual/monthly reports. */
     yearColumns?: number[] | undefined;
+    /** Whether chart geometry should multiply signed source values by -1. */
+    invertChartValues?: boolean;
 
     constructor(data?: IReportResultDto) {
         if (data) {
@@ -7400,6 +7406,7 @@ export class ReportResultDto implements IReportResultDto {
                 for (let item of _data["yearColumns"])
                     this.yearColumns!.push(item);
             }
+            this.invertChartValues = _data["invertChartValues"];
         }
     }
 
@@ -7434,6 +7441,7 @@ export class ReportResultDto implements IReportResultDto {
             for (let item of this.yearColumns)
                 data["yearColumns"].push(item);
         }
+        data["invertChartValues"] = this.invertChartValues;
         return data;
     }
 }
@@ -7468,6 +7476,8 @@ export interface IReportResultDto {
     endYear?: number | undefined;
     /** Ascending year headings for a multi-year report, or null for annual/monthly reports. */
     yearColumns?: number[] | undefined;
+    /** Whether chart geometry should multiply signed source values by -1. */
+    invertChartValues?: boolean;
 }
 
 /** One category's annual amount and optional January-to-December amounts. */

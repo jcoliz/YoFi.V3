@@ -15,6 +15,7 @@ export interface ReportChartModel {
   type: ReportChartType
   labels: string[]
   entries: ReportChartEntry[]
+  invertValues: boolean
 }
 
 /** Palette for the first six table-ordered chart entries. */
@@ -98,6 +99,7 @@ export function buildReportChartModel(report: ReportResultDto): ReportChartModel
       type: 'line',
       labels: MONTH_LABELS,
       entries: namedEntries,
+      invertValues: report.invertChartValues ?? false,
     }
   }
 
@@ -106,6 +108,7 @@ export function buildReportChartModel(report: ReportResultDto): ReportChartModel
       type: 'line',
       labels: (report.yearColumns ?? []).map((year) => String(year)),
       entries: namedEntries,
+      invertValues: report.invertChartValues ?? false,
     }
   }
 
@@ -116,6 +119,7 @@ export function buildReportChartModel(report: ReportResultDto): ReportChartModel
     type: hasPositive && hasNegative ? 'bar' : 'doughnut',
     labels: namedEntries.map((entry) => entry.label),
     entries: namedEntries,
+    invertValues: report.invertChartValues ?? false,
   }
 }
 

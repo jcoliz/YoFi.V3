@@ -75,6 +75,7 @@ aggregation; chart shape and rendering remain frontend concerns.
 | Use a pure `ReportChartModel` as the boundary between aggregation and rendering | Pass `ReportResultDto` directly to Chart.js components; construct Chart.js options throughout the page | A library-neutral model isolates category selection, zero filtering, signed values, and `Others` aggregation for focused unit tests. The renderer is then replaceable without changing report rules. |
 | Render Chart.js client-side through `ClientOnly` | SSR/prerender charts; use a server rendering package | This SPA currently relies on browser data and Chart.js requires `canvas`. Client-only rendering avoids server lifecycle issues, while the table remains available independently. |
 | Select chart type from `PeriodMode` and signs of depth-one values | Add a chart-type control; always use a bar chart for annual reports; use absolute values in donuts | Period mode determines line versus annual presentation. A donut accurately conveys shares only when values share one sign; mixed signs require signed bars. Users did not request another control. |
+| Store chart sign inversion in each report definition | Infer the sign from current values; hard-code report IDs in the frontend | Expenses and Taxes represent outflows and should be charted with magnitudes above zero even when an individual entry is a refund or correction. Explicit definition metadata preserves that semantic intent across data changes and lets future definitions participate without frontend ID knowledge. |
 | Use the `lg` Bootstrap breakpoint | `md`, `xl`, a JavaScript `ResizeObserver`, container queries | Bootstrap `lg` starts at 992 CSS pixels. It includes the 1133-pixel landscape example and excludes the 744-pixel portrait example without introducing JavaScript layout logic. |
 | Preserve signed model values and apply `Math.abs` only for donut rendering | Convert all values to absolute during transformation; omit negative categories | Keeping signs in the model allows line/bar geometry and all tooltips to remain truthful. Donut geometry receives only magnitudes, matching the intended share representation. |
 | Group chart rows only after filtering all-zero complete series | Aggregate zero rows into `Others`; choose exactly six rows before filtering | Zero rows communicate no value and can create empty slices or lines. Filtering first ensures the six named entries are the first meaningful table rows and colors remain visually contiguous. |
@@ -101,8 +102,17 @@ behavior changes.
 
 ## Application Features
 
-No Application Feature, DTO, validator, or exception changes are required.
-The existing `GetReportAsync` response is sufficient:
+Add chart-presentation metadata to the existing report definition and result
+DTOs:
+
+- `ReportDefinitionDto.InvertChartValues` is a defaulted boolean.
+- `ReportResultDto.InvertChartValues` is a defaulted boolean.
+- Expenses, Expenses Detail, Taxes, and Taxes Detail set it to `true`; all other
+  built-in reports use `false`.
+
+`GetReportAsync` copies this metadata into every annual, monthly, or multi-year
+result. It does not alter financial aggregation or signed source values. The
+existing `GetReportAsync` response is otherwise sufficient:
 
 - `Rows` supplies chart order, category names, top-level depth, signed annual
   totals, monthly vectors, and multi-year vectors.
@@ -177,6 +187,7 @@ export interface ReportChartModel {
   type: ReportChartType
   labels: string[]
   entries: ReportChartEntry[]
+  invertValues: boolean
 }
 
 export const REPORT_CHART_COLORS = [
@@ -209,13 +220,16 @@ Transformation rules, in order:
    point-wise as one `Others` entry.
 6. Omit `Others` if every aggregated value is zero.
 7. Assign the six palette colors by entry position and `#7A918D` to `Others`.
-8. Select `line` for monthly and multi-year models. Select `bar` for an annual
+8. Copy `report.invertChartValues` into the model. Renderer geometry multiplies
+   values by -1 when it is true, while tooltips retain the original signed
+   values.
+9. Select `line` for monthly and multi-year models. Select `bar` for an annual
    model containing at least one positive and at least one negative value;
    otherwise select `doughnut`.
-9. For monthly labels use short English month names from January through
+10. For monthly labels use short English month names from January through
    December. For multi-year use `YearColumns` converted to strings. For annual
    use the named entry labels.
-10. Return `undefined` when no entry remains, causing the presentation component
+11. Return `undefined` when no entry remains, causing the presentation component
     to omit the chart.
 
 The function does not round values; it preserves whole-number signed DTO

@@ -11,7 +11,8 @@ public record ReportDefinitionDto(
     string Name,
     int DefaultDepth,
     bool HasMonthColumns,
-    bool IncludesUncategorized);
+    bool IncludesUncategorized,
+    bool InvertChartValues = false);
 
 /// <summary>
 /// Available calendar years for the current tenant's reports and the backend-selected default.
@@ -64,6 +65,7 @@ public enum ReportPeriodMode
 /// <param name="StartYear">Inclusive first year for multi-year reports, or null for annual/monthly reports.</param>
 /// <param name="EndYear">Inclusive last year for multi-year reports, or null for annual/monthly reports.</param>
 /// <param name="YearColumns">Ascending year headings for a multi-year report, or null for annual/monthly reports.</param>
+/// <param name="InvertChartValues">Whether chart geometry should multiply signed source values by -1.</param>
 public record ReportResultDto(
     string Id,
     string Name,
@@ -81,7 +83,8 @@ public record ReportResultDto(
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     int? EndYear = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    IReadOnlyList<int>? YearColumns = null);
+    IReadOnlyList<int>? YearColumns = null,
+    bool InvertChartValues = false);
 
 /// <summary>
 /// One category's annual amount and optional January-to-December amounts.

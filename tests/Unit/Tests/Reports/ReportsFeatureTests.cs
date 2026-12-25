@@ -53,6 +53,22 @@ public class ReportsFeatureTests
             Is.EqualTo(new[] { false, false, false, false, false, true, true, true, false, false, true }));
         Assert.That(reports.Select(report => report.IncludesUncategorized),
             Is.EqualTo(new[] { true, false, false, false, false, false, false, true, false, true, true }));
+        Assert.That(reports.Select(report => report.InvertChartValues),
+            Is.EqualTo(new[]
+            {
+                true, false, true, false, false, false, true, true, false, false, false
+            }));
+    }
+
+    [TestCase("expenses")]
+    [TestCase("expenses-detail")]
+    [TestCase("taxes")]
+    [TestCase("taxes-detail")]
+    public async Task GetReportAsync_ReturnsConfiguredChartValueInversion(string reportId)
+    {
+        var result = await _feature.GetReportAsync(reportId, 2024);
+
+        Assert.That(result.InvertChartValues, Is.True);
     }
 
     [Test]
