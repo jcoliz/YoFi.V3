@@ -260,7 +260,7 @@ My general practice is to break release miletones down into iterations as it app
 | Story 2343 - View Report in Chart Form          | B2        | 7         | ✔️ Approved          |
 | Story 2344 - View Summary Report                | B2        | 7         | ✅ Implemented       |
 | Story 5 - View Budget Reports                   | B3        | 8         | ✔️ Approved          |
-| Story 2345 - View Complete History Over Time    | B2        | 7         | 🎨 Design Complete   |
+| Story 2345 - View Complete History Over Time    | B2        | 7         | ✅ Implemented       |
 | Story 2346 - Investigate Underlying Transactions | B2       | 7         | ✅ Implemented       |
 | Story 2280 - Define Custom Report               | B2        | 7         | ✔️ Approved          |
 | **Feature 2208: Reports Export API**            |           |           | 🎨 Design Complete   |

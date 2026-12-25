@@ -1,5 +1,5 @@
 ---
-status: Approved
+status: Implemented
 target_release: Beta 2
 ado: User Story 2345
 parent: Feature 2207 Reports
