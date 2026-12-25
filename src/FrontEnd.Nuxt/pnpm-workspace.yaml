@@ -6,3 +6,5 @@ allowBuilds:
   unrs-resolver: true
   uws: true
   wd: true
+minimumReleaseAgeExclude:
+  - chart.js@4.6.4

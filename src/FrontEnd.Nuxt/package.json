@@ -24,11 +24,13 @@
     "@sidebase/nuxt-auth": "^1.4.0",
     "@types/bootstrap": "^5.2.11",
     "bootstrap": "^5.3.9",
+    "chart.js": "^4.6.4",
     "feather-icons": "^4.29.2",
     "jwt-decode": "^4.0.0",
     "nuxt": "^4.7.1",
     "pinia": "^4.1.0",
     "vue": "^3.5.47",
+    "vue-chartjs": "^5.3.7",
     "vue-router": "^5.6.1"
   },
   "devDependencies": {

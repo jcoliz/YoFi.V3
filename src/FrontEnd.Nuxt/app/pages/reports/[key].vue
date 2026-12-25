@@ -338,9 +338,7 @@ function retry() {
             : report.year
         }}
       </h2>
-      <div class="card">
-        <ReportsTable :report="report" />
-      </div>
+      <ReportsVisualization :report="report" />
     </section>
 
     <button
