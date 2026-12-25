@@ -56,7 +56,7 @@ public class ReportsFeatureTests
         Assert.That(reports.Select(report => report.InvertChartValues),
             Is.EqualTo(new[]
             {
-                true, false, true, false, false, false, true, true, false, false, false
+                true, false, true, true, true, false, true, true, true, false, false
             }));
     }
 
@@ -64,7 +64,10 @@ public class ReportsFeatureTests
     [TestCase("expenses-detail")]
     [TestCase("taxes")]
     [TestCase("taxes-detail")]
-    public async Task GetReportAsync_ReturnsConfiguredChartValueInversion(string reportId)
+    [TestCase("savings")]
+    [TestCase("transfers")]
+    [TestCase("savings-detail")]
+    public async Task GetReportAsync_ReturnsChartValueInversionOppositeToSortDirection(string reportId)
     {
         var result = await _feature.GetReportAsync(reportId, 2024);
 
@@ -457,9 +460,9 @@ public class ReportsFeatureTests
             Assert.That(result.Rows.Select(row => (row.CategoryPath, row.Depth, row.IsSubtotal)),
                 Is.EqualTo(new[]
                 {
+                    ("Food", 1, false),
                     ("Home", 1, true),
-                    ("Home:Utilities", 2, false),
-                    ("Food", 1, false)
+                    ("Home:Utilities", 2, false)
                 }));
             Assert.That(home.AnnualTotal, Is.EqualTo(25m));
             Assert.That(utilities.AnnualTotal, Is.EqualTo(15m));
@@ -508,8 +511,9 @@ public class ReportsFeatureTests
             Assert.That(depthThree.HasMonthColumns, Is.False);
             Assert.That(depthThree.Rows.Select(row => row.CategoryPath), Is.EqualTo(new[]
             {
-                "Home", "Home:Repairs", "Home:Utilities",
-                "Home:Utilities:Electric", "Home:Utilities:Gas"
+                "Home", "Home:Utilities",
+                "Home:Utilities:Gas", "Home:Utilities:Electric",
+                "Home:Repairs"
             }));
             Assert.That(depthThree.Rows.All(row => row.MonthlyAmounts is null), Is.True);
             Assert.That(depthThree.Totals.MonthlyAmounts, Is.Null);
@@ -818,7 +822,7 @@ public class ReportsFeatureTests
             var result = await _feature.GetReportAsync(definition.Id, 2024);
             var rootTotals = result.Rows.Where(row => row.Depth == 1)
                 .Select(row => row.AnnualTotal).ToArray();
-            var expected = definition.Id is "income" or "income-detail"
+            var expected = definition.Id is "income" or "income-detail" or "all" or "all-detail"
                 ? rootTotals.OrderByDescending(amount => amount)
                 : rootTotals.OrderBy(amount => amount);
 

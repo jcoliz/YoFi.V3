@@ -65,7 +65,8 @@ public enum ReportPeriodMode
 /// <param name="StartYear">Inclusive first year for multi-year reports, or null for annual/monthly reports.</param>
 /// <param name="EndYear">Inclusive last year for multi-year reports, or null for annual/monthly reports.</param>
 /// <param name="YearColumns">Ascending year headings for a multi-year report, or null for annual/monthly reports.</param>
-/// <param name="InvertChartValues">Whether chart geometry should multiply signed source values by -1.</param>
+/// <param name="InvertChartValues">Whether chart geometry should multiply signed source values by -1.
+/// This is the opposite of the report definition's <c>SortDescending</c> setting.</param>
 public record ReportResultDto(
     string Id,
     string Name,

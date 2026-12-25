@@ -75,7 +75,7 @@ aggregation; chart shape and rendering remain frontend concerns.
 | Use a pure `ReportChartModel` as the boundary between aggregation and rendering | Pass `ReportResultDto` directly to Chart.js components; construct Chart.js options throughout the page | A library-neutral model isolates category selection, zero filtering, signed values, and `Others` aggregation for focused unit tests. The renderer is then replaceable without changing report rules. |
 | Render Chart.js client-side through `ClientOnly` | SSR/prerender charts; use a server rendering package | This SPA currently relies on browser data and Chart.js requires `canvas`. Client-only rendering avoids server lifecycle issues, while the table remains available independently. |
 | Select chart type from `PeriodMode` and signs of depth-one values | Add a chart-type control; always use a bar chart for annual reports; use absolute values in donuts | Period mode determines line versus annual presentation. A donut accurately conveys shares only when values share one sign; mixed signs require signed bars. Users did not request another control. |
-| Store chart sign inversion in each report definition | Infer the sign from current values; hard-code report IDs in the frontend | Expenses and Taxes represent outflows and should be charted with magnitudes above zero even when an individual entry is a refund or correction. Explicit definition metadata preserves that semantic intent across data changes and lets future definitions participate without frontend ID knowledge. |
+| Derive chart sign inversion from `SortDescending` | Infer the sign from current values; add a separate chart-inversion property; hard-code report IDs in the frontend | Chart inversion is the presentation opposite of report sort direction: `InvertChartValues = !SortDescending`. This reuses existing report semantics, including ascending Savings and Transfers, and avoids a second redundant definition flag. |
 | Use the `lg` Bootstrap breakpoint | `md`, `xl`, a JavaScript `ResizeObserver`, container queries | Bootstrap `lg` starts at 992 CSS pixels. It includes the 1133-pixel landscape example and excludes the 744-pixel portrait example without introducing JavaScript layout logic. |
 | Preserve signed model values and apply `Math.abs` only for donut rendering | Convert all values to absolute during transformation; omit negative categories | Keeping signs in the model allows line/bar geometry and all tooltips to remain truthful. Donut geometry receives only magnitudes, matching the intended share representation. |
 | Group chart rows only after filtering all-zero complete series | Aggregate zero rows into `Others`; choose exactly six rows before filtering | Zero rows communicate no value and can create empty slices or lines. Filtering first ensures the six named entries are the first meaningful table rows and colors remain visually contiguous. |
@@ -105,10 +105,11 @@ behavior changes.
 Add chart-presentation metadata to the existing report definition and result
 DTOs:
 
-- `ReportDefinitionDto.InvertChartValues` is a defaulted boolean.
+- `ReportDefinitionDto.InvertChartValues` is a defaulted boolean derived as
+  `!SortDescending`.
 - `ReportResultDto.InvertChartValues` is a defaulted boolean.
-- Expenses, Expenses Detail, Taxes, and Taxes Detail set it to `true`; all other
-  built-in reports use `false`.
+- Every ascending-sort built-in report returns `true`; descending-sort Income
+  and All reports return `false`.
 
 `GetReportAsync` copies this metadata into every annual, monthly, or multi-year
 result. It does not alter financial aggregation or signed source values. The

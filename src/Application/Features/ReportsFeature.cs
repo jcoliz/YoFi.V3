@@ -22,11 +22,11 @@ public class ReportsFeature(
     private static readonly IReadOnlyList<ReportDefinition> Definitions =
     [
         new("expenses", "Expenses", null, "Expenses", 1, false, true, ReportCategoryFilter.Expenses,
-            TransactionCategoryFilter: "Expenses", InvertChartValues: true),
+            TransactionCategoryFilter: "Expenses"),
         new("income", "Income", "Income", "Income", 1, false, false,
             SortDescending: true, TransactionCategoryFilter: "^Income"),
         new("taxes", "Taxes", "Taxes", "Taxes", 1, false, false,
-            TransactionCategoryFilter: "^Taxes", InvertChartValues: true),
+            TransactionCategoryFilter: "^Taxes"),
         new("savings", "Savings", "Savings", "Savings", 1, false, false,
             TransactionCategoryFilter: "^Savings"),
         new("transfers", "Transfers", "Transfer", "Transfer", 1, false, false,
@@ -34,13 +34,13 @@ public class ReportsFeature(
         new("income-detail", "Income Detail", "Income", "Income", 2, true, false,
             SortDescending: true, TransactionCategoryFilter: "^Income"),
         new("taxes-detail", "Taxes Detail", "Taxes", "Taxes", 2, true, false,
-            TransactionCategoryFilter: "^Taxes", InvertChartValues: true),
+            TransactionCategoryFilter: "^Taxes"),
         new("expenses-detail", "Expenses Detail", null, "Expenses", 2, true, true,
-            ReportCategoryFilter.Expenses, TransactionCategoryFilter: "Expenses", InvertChartValues: true),
+            ReportCategoryFilter.Expenses, TransactionCategoryFilter: "Expenses"),
         new("savings-detail", "Savings Detail", "Savings", "Savings", 2, false, false,
             TransactionCategoryFilter: "^Savings"),
-        new("all", "All", null, "Category", 1, false, true, ReportCategoryFilter.All),
-        new("all-detail", "All Detail", null, "Category", 2, true, true, ReportCategoryFilter.All)
+        new("all", "All", null, "Category", 1, false, true, ReportCategoryFilter.All, SortDescending: true),
+        new("all-detail", "All Detail", null, "Category", 2, true, true, ReportCategoryFilter.All, SortDescending: true)
     ];
 
     /// <summary>
@@ -54,7 +54,7 @@ public class ReportsFeature(
                 definition.DefaultDepth,
                 definition.HasMonthColumns,
                 definition.IncludesUncategorized,
-                definition.InvertChartValues))
+                !definition.SortDescending))
             .ToArray();
 
     /// <summary>
@@ -485,7 +485,7 @@ public class ReportsFeature(
                 grandTotal == 0 ? null : 1),
             definition.TransactionCategoryFilter,
             showMonths ? ReportPeriodMode.Months : ReportPeriodMode.Annual,
-            InvertChartValues: definition.InvertChartValues);
+            InvertChartValues: !definition.SortDescending);
     }
 
     private static ReportResultDto BuildMultiYearReport(
@@ -553,7 +553,7 @@ public class ReportsFeature(
             startYear,
             endYear,
             yearColumns,
-            definition.InvertChartValues);
+            !definition.SortDescending);
     }
 
     private static List<MultiYearCategoryNode> BuildMultiYearCategoryTree(
@@ -1023,8 +1023,7 @@ public class ReportsFeature(
         bool IncludesUncategorized,
         ReportCategoryFilter CategoryFilter = ReportCategoryFilter.Root,
         bool SortDescending = false,
-        string? TransactionCategoryFilter = null,
-        bool InvertChartValues = false);
+        string? TransactionCategoryFilter = null);
 
     /// <summary>
     /// Describes the built-in category-selection rule independently of display settings.

@@ -7370,7 +7370,8 @@ export class ReportResultDto implements IReportResultDto {
     endYear?: number | undefined;
     /** Ascending year headings for a multi-year report, or null for annual/monthly reports. */
     yearColumns?: number[] | undefined;
-    /** Whether chart geometry should multiply signed source values by -1. */
+    /** Whether chart geometry should multiply signed source values by -1.
+            This is the opposite of the report definition's SortDescending setting. */
     invertChartValues?: boolean;
 
     constructor(data?: IReportResultDto) {
@@ -7476,7 +7477,8 @@ export interface IReportResultDto {
     endYear?: number | undefined;
     /** Ascending year headings for a multi-year report, or null for annual/monthly reports. */
     yearColumns?: number[] | undefined;
-    /** Whether chart geometry should multiply signed source values by -1. */
+    /** Whether chart geometry should multiply signed source values by -1.
+            This is the opposite of the report definition's SortDescending setting. */
     invertChartValues?: boolean;
 }
 
