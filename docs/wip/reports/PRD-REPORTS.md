@@ -140,7 +140,7 @@ Following are the standard income/expense reports
 - [X] When no valid saved year is available, use the backend-provided current-year default
 - [X] User can choose which year to display. Except as otherwise described later, reports are always in the context of a single calendar year
 
-### Story 2343: User - Views a report in chart form
+### Story 2343: User - Views a report in chart form (report-charts)
 
 **As a** user
 **I want** to visualize the report
@@ -148,13 +148,16 @@ Following are the standard income/expense reports
 
 **Acceptance Criteria**:
 
-- [ ] For any report I can view the data in an easy-to-understand chart using Chart.js library
-- [ ] Month-by-month reports display as line charts showing top-level categories only
-- [ ] Category breakdown reports display as donut charts
+- [ ] For any report I an shown the data in an easy-to-understand chart form as well as tabular form.
+- [ ] Month-by-month reports and multi-year reports display as line charts showing top-level categories only. The chart is positioned above the report.
+- [ ] Annual-only reports reports display as donut charts. The chart is positioned to the left of the report on sufficiently large screens, else above the report on smaller screens.
 - [ ] Charts are not interactive (no drill-down from charts)
-- [ ] User can choose between chart, table, or both (defaults to both)
 - [ ] No accessibility requirements for charts
-- [ ] Choice of whether to view with a chart or not is persisted per-report, per-tenant in browser localStorage
+
+**Technical Approach**:
+
+1. In Original YoFi, we used Charts.js, and had the server send down a JSON object which Charts.Js could consume directly. This approach worked well. I am open to alternatives, but we would need a clear case to move away from this.
+2. Original YoFi has a color palette for charts, which we should support here: #540D6E, #EE4266, #FFD23F, #875D5A, #FFD3DA, #8EE3EF for the top 6 values, then all the others are collected together into "others" with color #7A918D .
 
 ### Story 2344: User - Views a report summarizing their financial situation (report-summary) [DONE]
 
@@ -232,7 +235,7 @@ This is an "income statement" made easier to use for lay users. The sections are
 - [ ] Parent categories without direct budgets automatically show rolled-up values from children
 - [ ] Users can adjust report hierarchy depth to drill into subcategories (follows existing report depth control from Story 2)
 
-### Story 2345: User - Views complete history of income/expenses over multiple years (report-years)
+### Story 2345: User - Views complete history of income/expenses over multiple years (report-years) [DONE]
 
 **Detailed Design:** [DESIGN-REPORT-YEARS.md](DESIGN-REPORT-YEARS.md)
 
@@ -242,11 +245,10 @@ This is an "income statement" made easier to use for lay users. The sections are
 
 **Acceptance Criteria**:
 
-- [ ] This feature expands the "show months" selector to include a "multi-year" option
-- [ ] In this mode, columns are individual years
-- [ ] Same report configuration is otherwise available
-- [ ] User can choose year range (start, end). Defaults to timeframe covered by all known transactions
-- [ ] User cannot view a chart for this report
+- [X] This feature expands the "show months" selector to include a "multi-year" option
+- [X] In this mode, columns are individual years
+- [X] Same report configuration is otherwise available
+- [X] User can choose year range (start, end). Defaults to timeframe covered by all known transactions
 
 ### Story 2346: User - Investigates transactions comprising a row, column, or cell in a report (report-drilldown) [DONE]
 
