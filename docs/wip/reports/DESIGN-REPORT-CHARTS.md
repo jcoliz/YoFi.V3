@@ -1,5 +1,5 @@
 ---
-status: Draft
+status: Approved
 target_release: Beta 2
 ado: https://dev.azure.com/jcoliz/YoFiV3/_workitems/edit/2343
 parent: Feature 2207 Reports
