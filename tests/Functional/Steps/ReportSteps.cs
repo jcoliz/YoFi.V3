@@ -264,6 +264,26 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
+    /// Then the report should display a {ChartType} chart
+    /// </summary>
+    [Then("the report should display a {string1} chart")]
+    public async Task TheReportShouldDisplayAChart(string ChartType)
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.ExpectChartTypeAsync(ChartType);
+    }
+
+    /// <summary>
+    /// Then the report table should remain visible
+    /// </summary>
+    [Then("the report table should remain visible")]
+    public async Task TheReportTableShouldRemainVisible()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.ExpectReportTableVisibleAsync();
+    }
+
+    /// <summary>
     /// Verifies an annual total from one financial summary section.
     /// </summary>
     [Then("the {Section} summary total should be {Total}")]

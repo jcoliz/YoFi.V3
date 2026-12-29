@@ -24,6 +24,7 @@ public class ReportsPage(IPage page) : BasePage(page)
     private ILocator ReportHeading => ReportResult.GetByRole(AriaRole.Heading);
     private ILocator CategoryLabels => ReportTable.GetByTestId("report-row").GetByRole(AriaRole.Rowheader);
     private ILocator GrandTotal => ReportTable.GetByTestId("report-grand-total");
+    private ILocator ReportChart => Page.GetByTestId("report-chart");
     private ILocator JanuaryHeader => ReportTable.GetByRole(AriaRole.Columnheader, new() { Name = "January", Exact = false });
     private ILocator DecemberHeader => ReportTable.GetByRole(AriaRole.Columnheader, new() { Name = "December", Exact = false });
 
@@ -371,6 +372,23 @@ public class ReportsPage(IPage page) : BasePage(page)
         var text = await GrandTotal.InnerTextAsync();
         return decimal.Parse(text, NumberStyles.Currency, CultureInfo.GetCultureInfo("en-US"));
     }
+
+    /// <summary>
+    /// Verifies that the loaded report displays the requested chart type.
+    /// </summary>
+    public async Task ExpectChartTypeAsync(string chartType)
+    {
+        await Assertions.Expect(ReportChart).ToBeVisibleAsync();
+        await Assertions.Expect(ReportChart).ToHaveAttributeAsync(
+            "data-chart-type",
+            chartType);
+    }
+
+    /// <summary>
+    /// Verifies that the report table remains visible beside or below the chart.
+    /// </summary>
+    public async Task ExpectReportTableVisibleAsync() =>
+        await Assertions.Expect(ReportTable).ToBeVisibleAsync();
 
     /// <summary>
     /// Verifies whether the loaded report includes monthly amount columns.

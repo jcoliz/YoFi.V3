@@ -424,3 +424,14 @@ Feature: Reports
       And I reset the report display settings
       Then the report year should be 2024
       And the report should show monthly amounts
+
+  @category:report-charts
+  @category:story-2343
+  Rule: [User Can] view a report in chart form
+
+    @id:1
+    Scenario: View an annual same-sign report as a donut chart
+      When user visits the "Reports" page
+      And I select the "Expenses" report
+      Then the report should display a "doughnut" chart
+      And the report table should remain visible
