@@ -54,7 +54,8 @@ existing tenant/date-constrained report query.
 | Decision | Alternatives considered | Rationale |
 | --- | --- | --- |
 | Store one `CustomReport` row per definition | Persist JSON in tenant settings; persist one row per editable field | A row gives normal CRUD, validation, uniqueness, deletion, export, and import behavior. |
-| Keep the base `Key` GUID and add a separate editable `ReportId` string | Use the GUID as the route/report ID | The PRD requires a user-editable, URL-safe ID and auto-generated IDs such as `expenses-custom-1`; the GUID remains the stable import and CRUD key. |
+| Reserve the `c-` prefix for custom report IDs | Use one shared ID namespace; reserve a fixed set of current built-in IDs | A future built-in can be added without accidentally resolving to an existing custom ID. The base `Key` GUID remains the stable CRUD/import identity, while user-visible custom IDs use `c-...`. |
+| Keep the base `Key` GUID and add a separate editable `ReportId` string | Use the GUID as the route/report ID | The PRD requires a user-editable, URL-safe ID and auto-generated IDs such as `c-expenses-1`; the `c-` prefix identifies it as custom, and the GUID remains the stable import and CRUD key. |
 | Expose `*`, `Expenses`, and a category path in a free-form Category Scope field | A fixed selector, multiple category predicates, or a report-expression language | The PRD asks users to customize the existing scope parameter, and current reports can be represented by these three forms without adding a new query language. |
 | Preview through a Viewer-authorized, non-persisting endpoint | Generate previews only in the browser; temporarily save a draft | Only the backend knows all category aggregation and drill-down rules, while authorization must not permit persistence for a Viewer. |
 | Use hard delete after confirmation | Soft delete or retain in an archive | The PRD has a confirmed delete workflow and no restore/archive requirement. |
@@ -78,7 +79,7 @@ definition.”
 | --- | --- | --- | --- |
 | `TenantId` | `long` | Inherited, required | Workspace scope. |
 | `Key` | `Guid` | Inherited; generated when absent | Stable CRUD/import identity. |
-| `ReportId` | `string` | Required; 1-100; lowercase URL-safe slug | Editable ID used in report routes and links. |
+| `ReportId` | `string` | Required; 1-100; lowercase `c-...` URL-safe slug | Editable custom-namespace ID used in report routes and links. |
 | `Name` | `string` | Required; trimmed; 1-100 | Display name. |
 | `CategoryScope` | `string` | Required; trimmed; 1-200 | `*`, `Expenses`, or a sanitized category root. |
 | `CategoryColumnHeader` | `string` | Required; trimmed; 1-100 | First table-column heading. |
@@ -93,8 +94,11 @@ definition.”
 Invariants:
 
 1. `ReportId` is stored in canonical lowercase and must match
-   `^[a-z0-9]+(?:-[a-z0-9]+)*$` and have at most 100 characters.
-2. Built-in IDs are reserved and cannot be stored as custom `ReportId` values.
+   `^c-[a-z0-9]+(?:-[a-z0-9]+)*$` and have at most 100 characters. The `c-`
+   prefix is a permanent custom-report namespace.
+2. Built-in IDs must remain outside the `c-` namespace. Report catalog
+   construction fails fast if a built-in definition uses a `c-` ID, preventing a
+   future built-in from silently occupying the custom namespace.
 3. `CategoryScope` is case-insensitively canonicalized for the reserved values
    `*` and `Expenses`; other values use the existing `CategoryHelper` sanitation.
 4. `DefaultDepth` is constrained to the same 1-4 range exposed by the frontend.
@@ -108,6 +112,10 @@ Update
 - Configure a unique index on `Key`.
 - Configure a unique composite index on `(TenantId, ReportId)` because report
   resolution and ID conflict checks are always tenant-scoped.
+- Configure a check constraint requiring the `ReportId` format
+  `^c-[a-z0-9]+(?:-[a-z0-9]+)*$`, in addition to the 100-character database
+  length limit. This prevents invalid custom IDs from entering through import or
+  direct persistence.
 - Mark `ReportId`, `Name`, `CategoryScope`, `CategoryColumnHeader`,
   `CreatedAt`, and `ModifiedAt` as required with lengths from the table above.
 - Configure both booleans and `DefaultDepth` as required; do not add database
@@ -119,11 +127,11 @@ Add migration `AddCustomReports`. It creates the `CustomReports` table and both
 indexes for PostgreSQL and for the checked-in provider migration set. No JSON or
 provider-specific conversion is needed.
 
-The unique `(TenantId, ReportId)` index is the final integrity guard. The
+The unique `(TenantId, ReportId)` index is the final collision guard. The
 Application feature performs a deterministic validation check first so normal
 duplicate submissions return a useful 400 response; a race is translated to a
-409 data conflict. The database does not enforce reserved built-in IDs because
-that set belongs to the Application report catalog.
+409 data conflict. The check constraint independently enforces the custom ID
+namespace.
 
 No new `IDataProvider` surface is required. Queries and CRUD use the existing
 generic provider operations.
@@ -140,8 +148,9 @@ Create `tests/Integration.Data/CustomReportTests.cs`, deriving from
 
 | Test | Summary XMLdoc tag |
 | --- | --- |
-| `CustomReportSchema_RoundTripsAllDefinitionFields` | **Given** a migrated PostgreSQL database, **when** a custom report is persisted, **then** every column, length-bounded value, boolean, UTC timestamp, and default-depth value round-trips. |
+| `CustomReportSchema_RoundTripsAllDefinitionFields` | **Given** a migrated PostgreSQL database, **when** a custom report is persisted, **then** every column, length-bounded value, boolean, UTC timestamp, custom-ID check constraint, and default-depth value round-trips. |
 | `CustomReportIndexes_AllowTenantReuseAndRejectTenantDuplicateReportId` | **Given** tenants with custom reports, **when** the same ReportId is used in a different tenant or repeated in one tenant, **then** cross-tenant reuse succeeds and the duplicate tenant ID is rejected by the database. |
+| `CustomReportConstraint_RejectsIdOutsideCustomNamespace` | **Given** a migrated PostgreSQL database, **when** a custom report is persisted without the `c-` prefix or with an invalid slug, **then** the check constraint rejects the row. |
 | `CustomReportForeignKey_CascadesWhenTenantIsDeleted` | **Given** a tenant with a custom report, **when** the tenant is deleted, **then** the report row is deleted by cascade. |
 | `CustomReportQuery_ReturnsOnlyCurrentTenantDefinitions` | **Given** reports for two tenants, **when** filtering by `TenantId`, **then** only definitions for the requested tenant are returned. |
 
@@ -209,9 +218,9 @@ the existing report endpoint.”
 Add `CustomReportDefinitionEditDtoValidator` with ordered rules:
 
 1. `Id` is not empty — “Report ID is required.”
-2. Trimmed/canonical `Id` is at most 100 characters and matches the slug rule —
-   “Report ID must use lowercase letters, numbers, and single hyphens, with no
-   leading or trailing hyphen.”
+2. Trimmed/canonical `Id` is at most 100 characters and matches
+   `^c-[a-z0-9]+(?:-[a-z0-9]+)*$` — “Report ID must start with c- and then use
+   lowercase letters, numbers, and single hyphens, with no trailing hyphen.”
 3. `Name` is required after trimming and at most 100 characters — “Report name
    is required.” / “Report name cannot exceed 100 characters.”
 4. `CategoryScope` is required after trimming and at most 200 characters —
@@ -222,7 +231,9 @@ Add `CustomReportDefinitionEditDtoValidator` with ordered rules:
 
 `ReportsFeature` supplies context-dependent validation:
 
-- `Id` must not match a built-in ID.
+- `Id` must use the custom `c-` namespace. The backend also verifies that the
+  built-in catalog has no `c-` ID, so a future catalog change cannot overwrite
+  the namespace.
 - `(TenantId, Id)` must not match a different custom report.
 - Category text is sanitized; an empty result is invalid except for `*` or
   `Expenses`.
@@ -237,15 +248,16 @@ Update
 | `GetAvailableReportsAsync(CancellationToken)` | Returns `IReadOnlyList<ReportDefinitionDto>` containing the existing built-ins in their current order followed by custom definitions ordered case-insensitively by `Name`, then `Id`. Every query is filtered by current `TenantId`. |
 | `PreviewReportAsync(CustomReportPreviewDto, CancellationToken)` | Validates and maps the supplied edit DTO to an ephemeral internal `ReportDefinition`, builds a normal `ReportResultDto` with existing aggregation, and never adds or updates an entity. |
 | `CreateCustomReportAsync(CustomReportDefinitionEditDto, CancellationToken)` | Validates the definition, sets a new `Key`, tenant, UTC audit values, persists it, and returns its `ReportDefinitionDto`. |
-| `UpdateCustomReportAsync(Guid key, CustomReportDefinitionEditDto, CancellationToken)` | Loads the current-tenant row by `Key`, applies all editable fields, validates uniqueness and reserved IDs, updates `ModifiedAt`, persists, and returns the updated definition. |
+| `UpdateCustomReportAsync(Guid key, CustomReportDefinitionEditDto, CancellationToken)` | Loads the current-tenant row by `Key`, applies all editable fields, validates namespace membership and uniqueness, updates `ModifiedAt`, persists, and returns the updated definition. |
 | `DeleteCustomReportAsync(Guid key, CancellationToken)` | Loads and removes the current-tenant row; it is a hard delete. |
 | `GetReportAsync(...)` | Preserves its public signature but resolves the requested ID from built-ins or the current tenant's custom rows. A custom ID missing from that tenant produces 404. |
 
 `CustomReportNotFoundException` derives from `ResourceNotFoundException`, uses
 resource type `Custom report`, and is mapped by the existing handler to 404.
-Duplicate/reserved report IDs use `ValidationException` and 400. A uniqueness
-race uses `DataConflictException` and 409. Invalid year, depth, category scope,
-or period arguments remain `ValidationException` and 400.
+Duplicate report IDs or IDs outside the custom namespace use
+`ValidationException` and 400. A uniqueness race uses `DataConflictException`
+and 409. Invalid year, depth, category scope, or period arguments remain
+`ValidationException` and 400.
 
 Category scope maps to the current internal definition as follows:
 
@@ -334,7 +346,7 @@ Add `CustomReportImportTests.cs` to the Application integration project:
 
 | Test | Contract verified |
 | --- | --- |
-| `NativeCustomReportImport_CommitsValidRowsAndReportsCollisions` — “Given valid rows, an existing key, and an existing report ID, when a native worksheet is imported, then valid rows commit while collision rows are skipped with row-specific issues.” | Real provider queries, create-only collision behavior, and one-worksheet partial success. |
+| `NativeCustomReportImport_CommitsValidRowsAndReportsCollisions` — “Given valid c-namespace rows, an existing key, an existing report ID, and an invalid non-c- ID, when a native worksheet is imported, then valid rows commit while collision and namespace rows are skipped with row-specific issues.” | Real provider queries, create-only collision behavior, namespace validation, and one-worksheet partial success. |
 | `NativeCustomReportImport_RollsBackUnexpectedPersistenceFailure` — “Given an unexpected database failure, when the valid report batch is persisted, then no partial rows from that worksheet commit.” | Keep the worksheet's unexpected-failure transaction atomic; expected row validation/collision skips are not transactions failures. |
 
 Pure validation, DTO mapping, generated slug logic, and chart inversion remain
@@ -351,7 +363,7 @@ prefix remains `/api/tenant/{tenantKey:guid}/reports`.
 | GET | `/api/tenant/{tenantKey:guid}/reports/available` | Viewer | None | `200 IReadOnlyList<ReportDefinitionDto>` containing built-ins and custom definitions | 401 unauthenticated; 403 no tenant access |
 | GET | `/api/tenant/{tenantKey:guid}/reports/{reportId}` | Viewer | None | `200 ReportResultDto` from either catalog source | 400 invalid period/year/depth; 404 ID unavailable in tenant |
 | POST | `/api/tenant/{tenantKey:guid}/reports/preview` | Viewer | `CustomReportPreviewDto` | `200 ReportResultDto` with `Id` from the supplied definition | 400 invalid definition or report period |
-| POST | `/api/tenant/{tenantKey:guid}/reports/custom` | Editor | `CustomReportDefinitionEditDto` | `201 ReportDefinitionDto`; `Location` identifies the new report route | 400 validation/reserved or duplicate ID; 409 concurrent conflict |
+| POST | `/api/tenant/{tenantKey:guid}/reports/custom` | Editor | `CustomReportDefinitionEditDto` | `201 ReportDefinitionDto`; `Location` identifies the new report route | 400 validation/namespace or duplicate ID; 409 concurrent conflict |
 | PUT | `/api/tenant/{tenantKey:guid}/reports/custom/{key:guid}` | Editor | `CustomReportDefinitionEditDto` | `200 ReportDefinitionDto` | 400 validation/duplicate ID; 404 custom report not in tenant; 409 concurrent conflict |
 | DELETE | `/api/tenant/{tenantKey:guid}/reports/custom/{key:guid}` | Editor | None | `204 No Content` | 404 custom report not in tenant; 409 concurrent conflict |
 
@@ -389,7 +401,7 @@ Extend
 | `CreateCustomReport_AsViewer_ReturnsForbidden` — “Given a Viewer, when it posts a custom definition, then no report is persisted and 403 is returned.” | Viewer POST `/custom`; 403. |
 | `CreateCustomReport_AsEditor_ReturnsCreatedDefinition` — “Given an Editor and valid data, when it creates a report, then 201 returns the definition and a subsequent Viewer GET resolves it.” | Editor POST; 201 JSON and `Location`; Viewer GET verification. |
 | `UpdateCustomReport_AnotherTenantKey_ReturnsNotFound` — “Given a custom report in another tenant, when the current Editor uses its key, then the request returns 404 without mutation.” | Editor PUT; 404 tenant isolation. |
-| `UpdateCustomReport_DuplicateOrReservedId_ReturnsValidationProblem` — “Given an existing custom or built-in ID, when an Editor renames to it, then 400 validation ProblemDetails is returned.” | Editor PUT; 400 errors identify `Id`. |
+| `UpdateCustomReport_DuplicateOrInvalidNamespaceId_ReturnsValidationProblem` — “Given an existing custom ID or an ID outside the c- namespace, when an Editor renames to it, then 400 validation ProblemDetails is returned.” | Editor PUT; 400 errors identify `Id`. |
 | `DeleteCustomReport_AsEditor_ReturnsNoContent` — “Given a custom report, when an Editor deletes it, then 204 is returned and the catalog no longer contains it.” | Editor DELETE; 204 then 200 catalog without deleted ID. |
 | `CustomReportEndpoints_WithoutAuthentication_ReturnUnauthorized` — “Given no authenticated user, when custom write and preview endpoints are called, then 401 is returned.” | 401 contracts. |
 
@@ -428,9 +440,10 @@ Summary: “Loads, previews, and optionally edits one built-in or custom report.
 - Show **Edit Report** for every role that can view a report. A Viewer can open
   the pane, edit a draft, Preview, Revert, and cancel, but cannot Save.
 - For a built-in, create draft `Name="{source} (Custom {N})"` and
-  `Id="{source}-custom-{N}"`; N is one above the highest matching
-  `*-custom-N` suffix in the full catalog. For a custom definition, initialize
-  the editor from its saved metadata.
+  `Id="c-{source}-{N}"`; N is one above the highest matching
+  `c-{source}-N` suffix in the full catalog. The user can choose another
+  valid `c-...` ID. For a custom definition, initialize the editor from its
+  saved metadata.
 - Use generated `ReportsClient.previewCustomReport(...)` for Preview. Keep the
   current year, period mode, start/end range, and any display override in the
   request. Replace the visualization with the preview result and show a
@@ -482,10 +495,11 @@ cancel: []
 
 The component trims text for emitted requests but does not silently change the
 text shown during editing. It mirrors the backend slug, length, and depth
-constraints; server validation remains authoritative. Category Scope help text
-states the accepted forms: `*`, `Expenses`, or a category root such as
-`Home:Utilities`. Hide Save and Delete and show a Viewer notice when
-`canSave=false`.
+constraints; server validation remains authoritative. The report ID field
+normalizes lowercase and requires the fixed `c-` prefix, which is not a
+user-selectable namespace. Category Scope help text states the accepted forms:
+`*`, `Expenses`, or a category root such as `Home:Utilities`. Hide Save and
+Delete and show a Viewer notice when `canSave=false`.
 
 ### `app/components/reports/DeleteCustomDialog.vue`
 
@@ -551,7 +565,7 @@ Add focused Vitest coverage:
 | `src/FrontEnd.Nuxt/tests/report-definition-editor.test.ts` — `emits the editable definition for preview and save` | Every field participates in the emitted draft; Editor mode enables Save and Viewer mode hides it. |
 | `src/FrontEnd.Nuxt/tests/report-definition-editor.test.ts` — `validates report id name depth and category scope` | Client errors match backend constraints and invalid input emits no preview/save event. |
 | `src/FrontEnd.Nuxt/tests/report-definition-editor.test.ts` — `preserves draft after an API problem` | A `problem` prop is shown without resetting the current draft. |
-| `src/FrontEnd.Nuxt/tests/report-custom.test.ts` — `generates the next custom report id and name` | Existing `expenses-custom-1`, `expenses-custom-3` produce `expenses-custom-4`, independently for other base IDs. |
+| `src/FrontEnd.Nuxt/tests/report-custom.test.ts` — `generates the next custom report id and name` | Existing `c-expenses-1`, `c-expenses-3` produce `c-expenses-4`, independently for other base IDs. |
 | `src/FrontEnd.Nuxt/tests/report-custom.test.ts` — `calls preview as a Viewer without persisting` | Preview uses the generated client and never calls create/update for a Viewer. |
 | `src/FrontEnd.Nuxt/tests/report-custom.test.ts` — `routes to the returned ID after create or rename` | A successful create or update refreshes the catalog and selects the server-returned ID. |
 | `src/FrontEnd.Nuxt/tests/report-custom.test.ts` — `revert and cancel discard an unsaved preview` | Both actions restore saved metadata and result state without persistence. |
