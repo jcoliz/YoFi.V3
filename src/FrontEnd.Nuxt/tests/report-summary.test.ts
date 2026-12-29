@@ -130,6 +130,22 @@ beforeEach(() => {
 })
 
 describe('Report summary components', () => {
+  it('does not mount report chart visualization for financial summary sections', () => {
+    const wrapper = mount(ReportsSummary, {
+      props: { summary: makeSummary() },
+      global: {
+        components: {
+          ReportsSummarySection,
+          NuxtLink: NuxtLinkStub,
+          ReportsTable,
+        },
+      },
+    })
+
+    expect(wrapper.find('[data-test-id="report-visualization"]').exists()).toBe(false)
+    expect(wrapper.find('[data-test-id="report-chart"]').exists()).toBe(false)
+  })
+
   it('places sections in the required left and right order', () => {
     const wrapper = mount(ReportsSummary, {
       props: { summary: makeSummary() },

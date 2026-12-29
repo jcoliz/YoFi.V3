@@ -92,9 +92,7 @@ const commonOptions = {
   responsive: true,
   maintainAspectRatio: false,
   layout: {
-    padding: props.model.type === 'doughnut'
-      ? { top: 4, right: 4, bottom: 4, left: 4 }
-      : 0,
+    padding: props.model.type === 'doughnut' ? { top: 4, right: 4, bottom: 4, left: 4 } : 0,
   },
   ...(props.model.type === 'doughnut'
     ? {
