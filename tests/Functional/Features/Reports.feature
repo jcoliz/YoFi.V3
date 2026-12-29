@@ -465,3 +465,19 @@ Feature: Reports
       And I select monthly report display
       Then the report should display a "line" chart
       And the report table should remain visible
+
+
+    @id:4
+    Scenario: View a multi-year report as a line chart
+      Given editor-user owns a workspace called "Report Charts"
+      And The workspace has the following transactions:
+        | Date       | Payee       | Amount | Category        |
+        | 2024-01-10 | Supermarket | -40.00 | Food:Groceries |
+        | 2025-01-10 | Supermarket | -50.00 | Food:Groceries |
+      When user visits the "Reports" page
+      And I select the "Report Charts" workspace
+      And I select the "Expenses" report
+      And I select multi-year report display
+      And I select report year range 2024 through 2025
+      Then the report should display a "line" chart
+      And the report table should remain visible
