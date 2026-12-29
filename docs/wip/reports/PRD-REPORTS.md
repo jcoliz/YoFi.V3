@@ -297,22 +297,29 @@ The requirements we will have on filtering:
 
 - [ ] Custom reports are scoped to the workspace
 - [ ] User with "Editor" workspace permission can create a custom report
-- [ ] User with "Reader" workspace permission can view custom reports
+- [ ] User with "Editor" workspace permission can edit an existing custom report
+- [ ] User with "Editor" workspace permission can delete an existing a custom report
+- [ ] User with "Reader" workspace permission (or higher) can view custom reports
+- [ ] User with "Reader" workspace permission can preview a custom report, but cannot save the report
 - [ ] User can customize any of the existing built-in report parameters
-- [ ] User has complete CRUD control of report definitions
 - [ ] Custom report definitions are included in tenant data export
 - [ ] Custom report definitions can be imported using tenant data import
 
 **Technical Approach (UX Flow)**:
 
-1. User chooses "Custom..." from the reports picker.
-2. This exposes a custom report pane, which contains inputs for all the report definition items.
-3. User can choose "Preview" to see the report live.
-4. Sometimes this is enough, we just want to SEE the custom report, we don't need to save it.
-5. User can choose "Save" to save the report. User must provide a name, whose default is "{Category Root} Custom Report".
-6. Once saved, user can choose the new report from the report picker
-7. When a custom report is selected from the report picker, its contents are shown. User can choose "Edit" to re-open the custom report pane and make update.
-8. When editing, user can "Save" to commit the changes, including renaming the report, "Revert" to return to the original definition, "Preview" to see the changes without saving, or "Delete" to delete the whole report (with confirmation).
+1. User starts with an existing report, either a built-in report or an already-created custom report.
+2. User choose "Edit" option
+3. This exposes the Edit Report pane, which contains inputs for all the report definition items.
+4. If the current report is a built-in report, the name of the report is auto-filled to "{Existing Report} (Custom {N})", where N is a number which is one higher than the highest existing custom version.
+5. The ID of the report is similarly `{existing}-custom-{N}`.
+6. If the current report is a custom report, user is now editing that report.
+7. User can change the name.
+8. User can change the ID but it must be unique.
+9. User can choose "Preview" to see the report live.
+10. Sometimes this is enough, we just want to SEE the custom report, we don't need to save it.
+11. User can choose "Save" to save the report.
+12. Once saved, user can choose the new report from the report picker
+13. User can also "Revert" to return to the last-saved definition, or "Delete" to delete the whole report (with confirmation), if it's a custom report.
 
 **Technical Approach (UX Flow)**:
 
