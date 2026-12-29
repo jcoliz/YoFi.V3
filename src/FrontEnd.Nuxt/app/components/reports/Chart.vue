@@ -91,6 +91,17 @@ const lineData = computed<ChartData<'line', number[], string>>(() => ({
 const commonOptions = {
   responsive: true,
   maintainAspectRatio: false,
+  layout: {
+    padding: props.model.type === 'doughnut'
+      ? { top: 4, right: 4, bottom: 4, left: 4 }
+      : 0,
+  },
+  ...(props.model.type === 'doughnut'
+    ? {
+        cutout: '50%',
+        radius: '100%',
+      }
+    : {}),
   interaction: {
     intersect: false,
   },
@@ -153,6 +164,7 @@ const commonOptions = {
 <template>
   <div
     class="report-chart-container"
+    :class="{ 'report-doughnut-chart': props.model.type === 'doughnut' }"
     data-test-id="report-chart"
     :data-chart-type="props.model.type"
   >
@@ -186,5 +198,9 @@ const commonOptions = {
   min-width: 0;
   height: 300px;
   width: 100%;
+}
+
+.report-doughnut-chart {
+  height: 360px;
 }
 </style>
