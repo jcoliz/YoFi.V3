@@ -287,7 +287,7 @@ The requirements we will have on filtering:
   - "Some:Thing" should match "Some:Thing:Else" and (of course) "Some:Thing" directly, but not "Some:Things"
   - This matching mode will be indicated with a special character on the search, e.g. "^Some:Thing"
 
-### Story 2280: User - Defines a custom report (custom-report)
+### Story 2280: User - Defines a custom report (report-custom)
 
 **As a** user
 **I want** define my own report
@@ -321,7 +321,7 @@ The requirements we will have on filtering:
 12. Once saved, user can choose the new report from the report picker
 13. User can also "Revert" to return to the last-saved definition, or "Delete" to delete the whole report (with confirmation), if it's a custom report.
 
-**Technical Approach (UX Flow)**:
+**Technical Approach (Layers)**:
 
 This will add an tenant-scoped entity for custom reports. As noted in "Acceptance Criteria", above, this entity
 fully participates in tenant data administration: Data deletion, export, and native import. (There are no
