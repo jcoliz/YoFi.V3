@@ -7,6 +7,21 @@ updates:
     ignore:
       # Newer NUnit3TestAdapter versions seems to conflict with Playwright
       - dependency-name: "NUnit3TestAdapter"
+      # These packages are versioned with .NET itself, so ignore major updates and
+      # move them manually when upgrading .NET. Other Microsoft.Extensions.* packages
+      # (e.g. Http.Resilience) ship separately and support several .NET versions.
+      - dependency-name: "Microsoft.AspNetCore.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.EntityFrameworkCore*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Npgsql.EntityFrameworkCore.PostgreSQL"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "dotnet-ef"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.Caching.Memory"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Extensions.DependencyInjection.Abstractions"
+        update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 5
     groups:
       nuget-minor-patch:
