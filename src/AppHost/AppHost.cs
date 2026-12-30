@@ -5,7 +5,7 @@ var appInsightsConnectionString = builder.Configuration["APPLICATIONINSIGHTS_CON
 var postgresDb = builder.AddPostgres("postgres", port: 5500)
     .AddDatabase("yofi-v3");
 
-var apiService = builder.AddProject<Projects.YoFi_V3_BackEnd>("backend")
+var apiService = builder.AddDotnetProject("backend","../BackEnd/YoFi.V3.BackEnd.csproj")
     .WithReference(postgresDb, connectionName: "DefaultConnection")
     .WithHttpHealthCheck("/health")
     .WithEnvironment("APPLICATIONINSIGHTS_CONNECTION_STRING", appInsightsConnectionString ?? "")
