@@ -95,6 +95,11 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
         get; set;
     }
 
+    public DbSet<CustomReport> CustomReports
+    {
+        get; set;
+    }
+
     /// <summary>
     /// Refresh tokens for Nuxt Identity
     /// </summary>
@@ -298,6 +303,60 @@ public class ApplicationDbContext(DbContextOptions<ApplicationDbContext> options
                 .HasDefaultValue(0);
 
             // Foreign key relationship to Tenant
+            entity.HasOne(e => e.Tenant)
+                .WithMany()
+                .HasForeignKey(e => e.TenantId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Configure CustomReport
+        modelBuilder.Entity<CustomReport>(entity =>
+        {
+            entity.HasIndex(e => e.Key)
+                .IsUnique();
+
+            entity.HasIndex(e => new { e.TenantId, e.ReportId })
+                .IsUnique();
+
+            entity.Property(e => e.ReportId)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(e => e.Name)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(e => e.CategoryScope)
+                .IsRequired()
+                .HasMaxLength(200);
+
+            entity.Property(e => e.CategoryColumnHeader)
+                .IsRequired()
+                .HasMaxLength(100);
+
+            entity.Property(e => e.DefaultDepth)
+                .IsRequired();
+
+            entity.Property(e => e.HasMonthColumns)
+                .IsRequired();
+
+            entity.Property(e => e.IncludesUncategorized)
+                .IsRequired();
+
+            entity.Property(e => e.SortDescending)
+                .IsRequired();
+
+            entity.Property(e => e.CreatedAt)
+                .IsRequired();
+
+            entity.Property(e => e.ModifiedAt)
+                .IsRequired();
+
+            entity.ToTable(table =>
+                table.HasCheckConstraint(
+                    "CK_CustomReports_ReportId_Namespace",
+                    "\"ReportId\" ~ '^c-[a-z0-9]+(-[a-z0-9]+)*$'"));
+
             entity.HasOne(e => e.Tenant)
                 .WithMany()
                 .HasForeignKey(e => e.TenantId)
