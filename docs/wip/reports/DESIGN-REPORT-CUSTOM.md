@@ -577,54 +577,105 @@ are functional scenarios.
 
 ## Functional Tests
 
-The generated Step Catalog is not present in the workspace, so all new step
-phrases below are marked `# NEW`.
+Reuse the existing report, workspace, transaction, role, and navigation phrases
+from
+[`YoFi.V3.Tests.Functional.StepCatalog.md`](../../../tests/Functional/bin/Debug/net10.0/YoFi.V3.Tests.Functional.StepCatalog.md)
+and follow the organization of
+[`Reports.feature`](../../../tests/Functional/Features/Reports.feature). Phrases not
+yet in the generated catalog are marked `# NEW`.
 
 ```gherkin
+@category:feature-2207
+@category:reports
+@category:story-2280
+@explicit:wip
 Feature: Define custom reports
 
+  Background:
+    Given the application is running
+    And I am logged in as a user with "Editor" role
+    And I have a workspace with the following transactions:
+      | Date       | Payee       | Amount  | Category       |
+      | 2025-01-15 | Utility     | -100.00 | Home:Utilities |
+      | 2025-02-15 | Restaurant  | -40.00  | Food:Dining    |
+
+  @pri:1
   Scenario: Editor creates a custom report from a built-in report
-    Given I am an Editor in the reports workspace # NEW
-    And the workspace has transactions in Home:Utilities and Food:Dining # NEW
-    When I edit the Expenses report as a custom report # NEW
-    And I change the custom report name to "Household" # NEW
-    And I change the category scope to "Home" # NEW
+    When user visits the "Reports" page
+    And I select report year 2025
+    And I select the "Expenses" report
+    And I edit the current report as a custom report # NEW
+    And I set the custom report definition: # NEW
+      | Field                  | Value     |
+      | Name                   | Household |
+      | ID                     | c-home-1  |
+      | Category Scope         | Home      |
+      | Category Column Header | Household |
     And I preview the custom report definition # NEW
     And I save the custom report definition # NEW
-    Then the report picker contains "Household" # NEW
-    And the saved Household report excludes Food:Dining # NEW
+    Then the selected report should be "Household"
+    And the displayed report should be "Household"
+    And the report should include the category Utilities
+    And the report should not include the category Dining
+    And the report grand total should be -100
 
   Scenario: Viewer previews a custom definition but cannot save it
-    Given I am a Viewer in the reports workspace # NEW
-    When I edit the Expenses report as a custom report # NEW
-    And I change the category scope to "Home" # NEW
+    Given "viewer" can view data in "Test Workspace"
+    When I switch to user "viewer"
+    And user visits the "Reports" page
+    And I select report year 2025
+    And I select the "Expenses" report
+    And I edit the current report as a custom report # NEW
+    And I set the custom report definition: # NEW
+      | Field          | Value |
+      | Category Scope | Home  |
     And I preview the custom report definition # NEW
-    Then I see an unsaved report preview # NEW
-    And the custom report save button is not available # NEW
-    And the report catalog is unchanged # NEW
+    Then I see an unsaved custom report preview # NEW
+    And the custom report save action is unavailable # NEW
+    And the report should include the category Utilities
+    And the report should not include the category Dining
 
   Scenario: Editor updates and reverts a custom report
-    Given I am an Editor with a saved custom report "Household" # NEW
-    When I edit the Household custom report # NEW
-    And I change the category scope to "Food" # NEW
+    Given I have a custom report: # NEW
+      | ID       | Name      | Category Scope |
+      | c-home-1 | Household | Home           |
+    When user visits the "Reports" page
+    And I select report year 2025
+    And I select the "Household" report
+    And I edit the current custom report # NEW
+    And I set the custom report definition: # NEW
+      | Field          | Value |
+      | Category Scope | Food  |
     And I preview the custom report definition # NEW
     And I revert the custom report definition # NEW
-    Then the report definition returns to the saved "Home" scope # NEW
-    And the report result is loaded from the saved definition # NEW
+    Then the displayed report should be "Household"
+    And the custom report definition fields should be: # NEW
+      | Field          | Value |
+      | Category Scope | Home  |
+    And the report should include the category Utilities
+    And the report should not include the category Dining
 
   Scenario: Custom reports are isolated by workspace
-    Given I am an Editor in workspace "Personal" with a custom report "Personal Detail" # NEW
-    And I can view workspace "Shared" # NEW
-    When I switch to workspace "Shared" # NEW
+    Given editor-user owns a workspace called "Personal Reports"
+    And I have a custom report in "Personal Reports": # NEW
+      | ID            | Name            | Category Scope |
+      | c-personal-1  | Personal Detail | Home           |
+    And editor-user owns a workspace called "Shared Reports"
+    When user visits the "Reports" page
+    And I select the "Shared Reports" workspace
     Then the report picker does not contain "Personal Detail" # NEW
 
   Scenario: Editor permanently deletes a custom report after confirmation
-    Given I am an Editor with a saved custom report "Household" # NEW
-    When I edit the Household custom report # NEW
-    And I request deletion of the custom report # NEW
+    Given I have a custom report: # NEW
+      | ID       | Name      | Category Scope |
+      | c-home-1 | Household | Home           |
+    When user visits the "Reports" page
+    And I select the "Household" report
+    And I edit the current custom report # NEW
+    And I delete the custom report definition # NEW
     And I confirm permanent custom report deletion # NEW
-    Then the report picker no longer contains "Household" # NEW
-    And I am returned to the reports summary # NEW
+    Then the report picker does not contain "Household" # NEW
+    And page heading is "Reports"
 ```
 
 ## Open Questions
