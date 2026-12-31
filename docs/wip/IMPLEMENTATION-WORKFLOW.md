@@ -129,6 +129,17 @@ Commit scope and message format follow [`docs/COMMIT-CONVENTIONS.md`](../COMMIT-
 > The agents are very good at implementation, so what's in the document will be what's in the code when we're done.
 > Make sure it's right!!
 
+### 1.5 Prepare for implementation
+
+> [!NOTE]
+> For developers: Once you're happy with the technical design, approve it. Then switch the model to something less
+> expensive, e.g. MAI Code 2 Flash. Add this document (implementation workflow) to the context. Check which phase
+> first needs work (often entities & data phases are note needed), and give the prompt "Review the Implementation
+> Workflow. Implement 'Phase 4: Application Features & Unit Tests' for this user story."
+>
+> Afterward, check the diff and ensure everything is to your liking. Commit the results, and repeat the
+> "Implement 'Phase X: XXX' for this user story" through the remainder of the implementation phases.
+
 ---
 
 ## Phase 2: Entities
