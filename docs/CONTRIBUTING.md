@@ -113,6 +113,14 @@ This project follows Clean Architecture with clear separation:
 5. Create PR with clear description
 6. Wait for CI checks to pass
 
+## AI-Assisted Contributions
+
+Using AI tools to help write code, tests, or documentation is welcome. However, every pull request must have a human author who takes full responsibility for the contribution.
+
+- **Understand your code**: You must be able to explain the architectural and implementation decisions in your PR during code review.
+- **No autonomous PRs**: Unsupervised PRs opened directly by AI agents or bots will be closed.
+- **Keep it reviewable**: AI makes it easy to generate large diffs. Keep PRs small, focused, and thoroughly tested before submitting.
+
 ## Code Review Guidelines
 
 - Be respectful and constructive
