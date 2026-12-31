@@ -134,6 +134,94 @@ public class NativeYoFiCustomReportWorksheetHandlerTests
     }
 
     [Test]
+    public void Preview_InvalidKeysAndDuplicateReportIdsReportRowFailures()
+    {
+        var key = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var secondKey = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        using var workbook = Workbook(
+            ["Key", "ReportId", "Name", "CategoryScope", "CategoryColumnHeader",
+             "DefaultDepth", "HasMonthColumns", "IncludesUncategorized",
+             "SortDescending"],
+            [
+                ["not-a-guid", "c-invalid-key-1", "Invalid key", "*", "Category", 1, false, true, false],
+                [key.ToString(), "c-same-1", "First", "*", "Category", 1, false, true, false],
+                [secondKey.ToString(), "c-same-1", "Duplicate", "*", "Category", 1, false, true, false],
+                [key.ToString(), "c-dup-key-1", "Duplicate key", "*", "Category", 1, false, true, false]
+            ]);
+
+        var preview = _handler.Preview(workbook.Worksheet("CustomReports"));
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.SkippedRows.Any(issue =>
+                issue.Field == "Key" && issue.Code == "invalid_guid"), Is.True);
+            Assert.That(preview.SkippedRows.Any(issue =>
+                issue.Field == "Key" && issue.Code == "duplicate_key"), Is.True);
+            Assert.That(preview.SkippedRows.Any(issue =>
+                issue.Field == "ReportId" && issue.Code == "duplicate_report_id"), Is.True);
+        }
+    }
+
+    [Test]
+    public void Preview_FormulasAndInvalidFieldTypesReportRowFailures()
+    {
+        using var workbook = Workbook(
+            ["ReportId", "Name", "CategoryScope", "CategoryColumnHeader",
+             "DefaultDepth", "HasMonthColumns", "IncludesUncategorized",
+             "SortDescending"],
+            [
+                [123, "Numeric ID", "*", "Category", 1, false, true, false],
+                ["c-formula-1", "Formula scope", "*", "Category", 1, false, true, false],
+                ["c-depth-1", "Formula depth", "*", "Category", 1, false, true, false],
+                ["c-bool-1", "Formula bool", "*", "Category", 1, false, true, false],
+                ["c-invalid-bool-1", "Invalid bool", "*", "Category", 1, "maybe", true, false]
+            ]);
+        var worksheet = workbook.Worksheet("CustomReports");
+        worksheet.Cell(3, 3).FormulaA1 = "\"*\"";
+        worksheet.Cell(4, 5).FormulaA1 = "1";
+        worksheet.Cell(5, 6).FormulaA1 = "FALSE";
+
+        var preview = _handler.Preview(worksheet);
+
+        Assert.That(preview.SkippedRows.Any(issue =>
+            issue.Code == "invalid_value"), Is.True);
+        Assert.That(preview.FailedRecordCount, Is.GreaterThanOrEqualTo(3));
+    }
+
+    [Test]
+    public async Task Import_BlankKeyCreatesValidReportAndNoExistingKeyQuery()
+    {
+        _data.Setup(data => data.Get<CustomReport>())
+            .Returns(Array.Empty<CustomReport>().AsQueryable());
+        _data.Setup(data => data.ToListAsync(It.IsAny<IQueryable<Guid>>()))
+            .Returns((IQueryable<Guid> query) => Task.FromResult(query.ToList()));
+        _data.Setup(data => data.ToListAsync(It.IsAny<IQueryable<string>>()))
+            .Returns((IQueryable<string> query) => Task.FromResult(query.ToList()));
+        _data.Setup(data => data.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
+        using var workbook = Workbook(
+            ["Key", "ReportId", "Name", "CategoryScope", "CategoryColumnHeader",
+             "DefaultDepth", "HasMonthColumns", "IncludesUncategorized",
+             "SortDescending"],
+            [
+                ["", "c-expenses-1", "Expenses", "expenses", "Expenses",
+                 1, "FALSE", "TRUE", "TRUE"]
+            ]);
+
+        var result = await _handler.ImportAsync(
+            workbook.Worksheet("CustomReports"),
+            CancellationToken.None);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Created, Is.EqualTo(1));
+            Assert.That(result.Failed, Is.Zero);
+            _data.Verify(data => data.AddRange(It.IsAny<IReadOnlyCollection<IModel>>()),
+                Times.Once);
+        }
+    }
+
+    [Test]
     public async Task Import_CollisionRowsAreSkippedAndValidRowIsCreated()
     {
         var existingKey = Guid.Parse("11111111-1111-1111-1111-111111111111");
