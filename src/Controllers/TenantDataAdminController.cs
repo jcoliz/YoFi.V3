@@ -186,7 +186,8 @@ public partial class TenantDataAdminController(
         {
             var result = await tenantDataAdminFeature.DeleteAllAsync(request, cancellationToken);
             LogOk(result.Deleted.Transactions, result.Deleted.Splits,
-                result.Deleted.PayeeMatchingRules, result.Deleted.ImportReviewTransactions);
+                result.Deleted.PayeeMatchingRules, result.Deleted.ImportReviewTransactions,
+                result.Deleted.CustomReports);
             succeeded = true;
             return Ok(result);
         }
@@ -225,9 +226,9 @@ public partial class TenantDataAdminController(
     [LoggerMessage(1, LogLevel.Debug, "{Location}: Starting")]
     private partial void LogStarting([CallerMemberName] string? location = null);
 
-    [LoggerMessage(2, LogLevel.Information, "{Location}: OK Transactions={Transactions} Splits={Splits} Rules={Rules} ImportReviews={ImportReviews}")]
+    [LoggerMessage(2, LogLevel.Information, "{Location}: OK Transactions={Transactions} Splits={Splits} Rules={Rules} ImportReviews={ImportReviews} CustomReports={CustomReports}")]
     private partial void LogOk(int transactions, int splits, int rules,
-        int importReviews, [CallerMemberName] string? location = null);
+        int importReviews, int customReports, [CallerMemberName] string? location = null);
 
     [LoggerMessage(3, LogLevel.Warning, "{Location}: Failed")]
     private partial void LogFailed([CallerMemberName] string? location = null);

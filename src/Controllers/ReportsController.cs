@@ -25,19 +25,107 @@ public partial class ReportsController(
     ILogger<ReportsController> logger) : ControllerBase
 {
     /// <summary>
-    /// Lists the built-in report definitions available to the tenant.
+    /// Lists built-in and custom report definitions available to the tenant.
     /// </summary>
+    /// <param name="cancellationToken">Token to cancel catalog loading.</param>
     [HttpGet("available")]
     [RequireTenantRole(TenantRole.Viewer)]
     [ProducesResponseType(typeof(IReadOnlyList<ReportDefinitionDto>), StatusCodes.Status200OK)]
-    public IActionResult GetAvailableReports()
+    public async Task<IActionResult> GetAvailableReports(CancellationToken cancellationToken)
     {
         LogStarting();
 
-        var reports = reportsFeature.GetAvailableReports();
+        var reports = await reportsFeature.GetAvailableReportsAsync(cancellationToken);
 
         LogOkCount(reports.Count);
         return Ok(reports);
+    }
+
+    /// <summary>
+    /// Calculates an unsaved custom report definition without persisting it.
+    /// </summary>
+    /// <param name="preview">Unsaved custom report definition and report-period inputs.</param>
+    /// <param name="cancellationToken">Token to cancel report calculation.</param>
+    [HttpPost("preview")]
+    [RequireTenantRole(TenantRole.Viewer)]
+    [ProducesResponseType(typeof(ReportResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> PreviewCustomReport(
+        [FromBody] CustomReportPreviewDto preview,
+        CancellationToken cancellationToken)
+    {
+        LogStarting();
+        var result = await reportsFeature.PreviewReportAsync(preview, cancellationToken);
+        LogOkReport(result.Id, result.Rows.Count);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Creates a custom report definition in the current tenant.
+    /// </summary>
+    /// <param name="tenantKey">The tenant workspace route key.</param>
+    /// <param name="report">The custom report definition to create.</param>
+    /// <param name="cancellationToken">Token to cancel persistence.</param>
+    [HttpPost("custom")]
+    [RequireTenantRole(TenantRole.Editor)]
+    [ProducesResponseType(typeof(ReportDefinitionDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> CreateCustomReport(
+        [FromRoute] Guid tenantKey,
+        [FromBody] CustomReportDefinitionEditDto report,
+        CancellationToken cancellationToken)
+    {
+        LogStarting();
+        var created = await reportsFeature.CreateCustomReportAsync(report, cancellationToken);
+        LogOkCount(1);
+        return CreatedAtAction(
+            nameof(GetReport),
+            new { tenantKey, reportId = created.Id },
+            created);
+    }
+
+    /// <summary>
+    /// Updates a custom report definition in the current tenant.
+    /// </summary>
+    /// <param name="key">Stable custom report key.</param>
+    /// <param name="report">The updated custom report definition.</param>
+    /// <param name="cancellationToken">Token to cancel persistence.</param>
+    [HttpPut("custom/{key:guid}")]
+    [RequireTenantRole(TenantRole.Editor)]
+    [ProducesResponseType(typeof(ReportDefinitionDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> UpdateCustomReport(
+        Guid key,
+        [FromBody] CustomReportDefinitionEditDto report,
+        CancellationToken cancellationToken)
+    {
+        LogStarting();
+        var updated = await reportsFeature.UpdateCustomReportAsync(key, report, cancellationToken);
+        LogOkCount(1);
+        return Ok(updated);
+    }
+
+    /// <summary>
+    /// Permanently deletes a custom report definition from the current tenant.
+    /// </summary>
+    /// <param name="key">Stable custom report key.</param>
+    /// <param name="cancellationToken">Token to cancel persistence.</param>
+    [HttpDelete("custom/{key:guid}")]
+    [RequireTenantRole(TenantRole.Editor)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> DeleteCustomReport(
+        Guid key,
+        CancellationToken cancellationToken)
+    {
+        LogStarting();
+        await reportsFeature.DeleteCustomReportAsync(key, cancellationToken);
+        LogOkCount(1);
+        return NoContent();
     }
 
     /// <summary>
@@ -75,9 +163,9 @@ public partial class ReportsController(
     }
 
     /// <summary>
-    /// Gets the selected built-in report for a calendar year with optional display overrides.
+    /// Gets the selected built-in or custom report for a calendar year with optional display overrides.
     /// </summary>
-    /// <param name="reportId">Stable identifier of a built-in report.</param>
+    /// <param name="reportId">Stable identifier of a built-in or custom report.</param>
     /// <param name="year">Calendar year to report, defaulting to the current UTC year.</param>
     /// <param name="displayDepth">Number of category levels below the report filter root.</param>
     /// <param name="showMonths">Whether monthly amounts and month columns are included.</param>
@@ -131,4 +219,5 @@ public partial class ReportsController(
 
     [LoggerMessage(6, LogLevel.Information, "{Location}: OK financial summary for {Year}")]
     private partial void LogOkSummary(int year, [CallerMemberName] string? location = null);
+
 }
