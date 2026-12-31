@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using YoFi.V3.Application.Features;
 using YoFi.V3.Application.Dto;
 using YoFi.V3.Entities.Models;
@@ -272,6 +273,243 @@ public class ReportsFeatureTests : FeatureTestBase
                 Is.EqualTo(new[] { 1200m, -150m, 1050m }));
             Assert.That(result.RightSections.Select(section => section.Report.Totals.AnnualTotal),
                 Is.EqualTo(new[] { -700m, -300m, 350m }));
+        }
+    }
+
+    [Test]
+    public async Task CustomReportCrud_PersistsAndListsTenantScopedDefinitions()
+    {
+        // Given: two tenants
+        var currentTenant = await CreateTenantAsync("Custom report owner");
+        var otherTenant = await CreateTenantAsync("Other custom report tenant");
+        var feature = new ReportsFeature(
+            new FixedTenantProvider(currentTenant),
+            _dataProvider,
+            TimeProvider.System);
+        var dto = new CustomReportDefinitionEditDto(
+            "c-expenses-1",
+            "Household",
+            "Home",
+            "Household",
+            2,
+            true,
+            false,
+            true);
+
+        // When: one tenant creates and lists custom reports
+        var created = await feature.CreateCustomReportAsync(dto);
+        _context.ChangeTracker.Clear();
+        var available = await feature.GetAvailableReportsAsync();
+
+        // Then: only the owning tenant receives the custom definition
+        var persisted = await _context.CustomReports
+            .Where(report => report.TenantId == currentTenant.Id)
+            .SingleAsync<CustomReport>();
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(created.Id, Is.EqualTo("c-expenses-1"));
+            Assert.That(created.IsCustom, Is.True);
+            Assert.That(persisted.TenantId, Is.EqualTo(currentTenant.Id));
+            Assert.That(persisted.Name, Is.EqualTo("Household"));
+            Assert.That(persisted.CategoryScope, Is.EqualTo("Home"));
+            Assert.That(persisted.CategoryColumnHeader, Is.EqualTo("Household"));
+            Assert.That(persisted.DefaultDepth, Is.EqualTo(2));
+            Assert.That(persisted.HasMonthColumns, Is.True);
+            Assert.That(persisted.IncludesUncategorized, Is.False);
+            Assert.That(persisted.SortDescending, Is.True);
+            Assert.That(available.Single(report => report.Id == "c-expenses-1").Key,
+                Is.EqualTo(persisted.Key));
+            Assert.That(await _context.CustomReports.CountAsync<CustomReport>(report =>
+                report.TenantId == otherTenant.Id), Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task GetReportAsync_CustomScopeUsesExistingSplitAggregation()
+    {
+        // Given: transactions in two category roots and a custom Home report
+        var tenant = await CreateTenantAsync("Custom scope report tenant");
+        var feature = new ReportsFeature(
+            new FixedTenantProvider(tenant),
+            _dataProvider,
+            TimeProvider.System);
+        _context.CustomReports.Add(new CustomReport
+        {
+            TenantId = tenant.Id,
+            ReportId = "c-home-1",
+            Name = "Household",
+            CategoryScope = "Home",
+            CategoryColumnHeader = "Household",
+            DefaultDepth = 2,
+            HasMonthColumns = true,
+            IncludesUncategorized = false,
+            SortDescending = false,
+            CreatedAt = DateTimeOffset.UtcNow,
+            ModifiedAt = DateTimeOffset.UtcNow
+        });
+        _context.Transactions.AddRange(
+            CreateTransaction(tenant.Id, new DateOnly(2024, 1, 15),
+                ("Home:Utilities:Electric", -30m),
+                ("Home:Repairs", -20m)),
+            CreateTransaction(tenant.Id, new DateOnly(2024, 2, 15),
+                ("Food:Dining", -100m)));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: the custom report is requested
+        var result = await feature.GetReportAsync("c-home-1", 2024);
+
+        // Then: PostgreSQL grouping includes only the Home category root
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.CategoryRoot, Is.EqualTo("Home"));
+            Assert.That(result.CategoryHeader, Is.EqualTo("Household"));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(-50m));
+            Assert.That(result.Rows.Select(row => row.CategoryPath).All(path =>
+                path.StartsWith("Home", StringComparison.OrdinalIgnoreCase)), Is.True);
+            Assert.That(result.Rows.Any(row =>
+                row.CategoryPath.StartsWith("Food", StringComparison.OrdinalIgnoreCase)), Is.False);
+            Assert.That(result.TransactionCategoryFilter, Is.EqualTo("^Home"));
+        }
+    }
+
+    [Test]
+    public async Task UpdateCustomReportAsync_ChangingReportIdLeavesOldIdUnavailable()
+    {
+        // Given: a saved custom report
+        var tenant = await CreateTenantAsync("Renamed custom report tenant");
+        var feature = new ReportsFeature(
+            new FixedTenantProvider(tenant),
+            _dataProvider,
+            TimeProvider.System);
+        var created = await feature.CreateCustomReportAsync(
+            new CustomReportDefinitionEditDto(
+                "c-home-1",
+                "Old Household",
+                "Home",
+                "Home",
+                1,
+                false,
+                false,
+                false));
+        var updated = await feature.UpdateCustomReportAsync(
+            created.Key!.Value,
+            new CustomReportDefinitionEditDto(
+                "c-household-1",
+                "New Household",
+                "*",
+                "Category",
+                2,
+                true,
+                true,
+                true));
+        _context.ChangeTracker.Clear();
+
+        // When: resolving both route IDs
+        var newDefinition = await feature.GetAvailableReportsAsync();
+
+        // Then: the new ID is available and the old ID is not
+        await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.CustomReportNotFoundException>(
+            async () => await feature.GetReportAsync("c-home-1", 2024));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(updated.Id, Is.EqualTo("c-household-1"));
+            Assert.That(newDefinition.Any(report => report.Id == "c-household-1"), Is.True);
+            Assert.That(newDefinition.Any(report => report.Id == "c-home-1"), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task PreviewReportAsync_DoesNotPersistDefinition()
+    {
+        // Given: a tenant and an unsaved custom report
+        var tenant = await CreateTenantAsync("Preview custom report tenant");
+        var feature = new ReportsFeature(
+            new FixedTenantProvider(tenant),
+            _dataProvider,
+            TimeProvider.System);
+        _context.Transactions.Add(
+            CreateTransaction(tenant.Id, new DateOnly(2024, 3, 15),
+                ("Home:Utilities", -25m)));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: previewing without saving
+        var result = await feature.PreviewReportAsync(
+            new CustomReportPreviewDto(
+                new CustomReportDefinitionEditDto(
+                    "c-preview-1",
+                    "Preview",
+                    "Home",
+                    "Preview",
+                    1,
+                    false,
+                    false,
+                    false),
+                Year: 2024));
+        _context.ChangeTracker.Clear();
+
+        // Then: the report result is produced and no entity is persisted
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Id, Is.EqualTo("c-preview-1"));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(-25m));
+            Assert.That(await _context.CustomReports.CountAsync<CustomReport>(), Is.Zero);
+            Assert.That((await feature.GetAvailableReportsAsync())
+                .Any(report => report.Id == "c-preview-1"), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task DeleteCustomReportAsync_RemovesOnlyCurrentTenantDefinition()
+    {
+        // Given: matching custom report IDs in two tenants
+        var tenant = await CreateTenantAsync("Delete custom report tenant");
+        var otherTenant = await CreateTenantAsync("Other custom report tenant");
+        var feature = new ReportsFeature(
+            new FixedTenantProvider(tenant),
+            _dataProvider,
+            TimeProvider.System);
+        var own = await feature.CreateCustomReportAsync(
+            new CustomReportDefinitionEditDto(
+                "c-expenses-1",
+                "Own",
+                "Expenses",
+                "Expenses",
+                1,
+                false,
+                true,
+                false));
+        _context.CustomReports.Add(new CustomReport
+        {
+            TenantId = otherTenant.Id,
+            ReportId = "c-expenses-1",
+            Name = "Other",
+            CategoryScope = "Expenses",
+            CategoryColumnHeader = "Expenses",
+            DefaultDepth = 1,
+            HasMonthColumns = false,
+            IncludesUncategorized = true,
+            SortDescending = false,
+            CreatedAt = DateTimeOffset.UtcNow,
+            ModifiedAt = DateTimeOffset.UtcNow
+        });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        // When: deleting the current tenant report
+        await feature.DeleteCustomReportAsync(own.Key!.Value);
+        _context.ChangeTracker.Clear();
+
+        // Then: only the other tenant definition remains
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(await _context.CustomReports.CountAsync<CustomReport>(report =>
+                report.TenantId == tenant.Id), Is.Zero);
+            Assert.That(await _context.CustomReports.CountAsync<CustomReport>(report =>
+                report.TenantId == otherTenant.Id), Is.EqualTo(1));
+            Assert.That((await feature.GetAvailableReportsAsync())
+                .Any(report => report.Id == "c-expenses-1"), Is.False);
         }
     }
 
