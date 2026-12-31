@@ -34,6 +34,7 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         await db.Transactions.ExecuteDeleteAsync();
         await db.PayeeMatchingRules.ExecuteDeleteAsync();
         await db.ImportReviewTransactions.ExecuteDeleteAsync();
+        await db.CustomReports.ExecuteDeleteAsync();
     }
 
     [Test]
@@ -45,7 +46,7 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         var result = await response.Content.ReadFromJsonAsync<TenantDataDeletionResultDto>();
-        Assert.That(result!.Deleted, Is.EqualTo(new TenantDataDeletionCountsDto(1, 1, 1, 1)));
+        Assert.That(result!.Deleted, Is.EqualTo(new TenantDataDeletionCountsDto(1, 1, 1, 1, 1)));
 
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -55,9 +56,11 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
             Assert.That(await db.Splits.CountAsync(), Is.Zero);
             Assert.That(await db.PayeeMatchingRules.CountAsync(item => item.TenantId == tenantId), Is.Zero);
             Assert.That(await db.ImportReviewTransactions.CountAsync(item => item.TenantId == tenantId), Is.Zero);
+            Assert.That(await db.CustomReports.CountAsync(item => item.TenantId == tenantId), Is.Zero);
             Assert.That(await db.Transactions.CountAsync(item => item.TenantId == otherTenantId), Is.EqualTo(1));
             Assert.That(await db.PayeeMatchingRules.CountAsync(item => item.TenantId == otherTenantId), Is.EqualTo(1));
             Assert.That(await db.ImportReviewTransactions.CountAsync(item => item.TenantId == otherTenantId), Is.EqualTo(1));
+            Assert.That(await db.CustomReports.CountAsync(item => item.TenantId == otherTenantId), Is.EqualTo(1));
             Assert.That(await db.Tenants.CountAsync(item => item.Id == tenantId), Is.EqualTo(1));
             Assert.That(await db.UserTenantRoleAssignments.CountAsync(item => item.TenantId == tenantId), Is.EqualTo(1));
         }
@@ -148,9 +151,10 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         using (Assert.EnterMultipleScope())
         {
             Assert.That(options!.DataTypes.Select(type => type.DataType),
-                Is.EqualTo(new[] { "PayeeMatchingRules", "Transactions" }));
+                Is.EqualTo(new[] { "CustomReports", "PayeeMatchingRules", "Transactions" }));
             Assert.That(options.DataTypes.Single(type => type.DataType == "Transactions").SupportsDateFilter, Is.True);
             Assert.That(options.DataTypes.Single(type => type.DataType == "PayeeMatchingRules").SupportsDateFilter, Is.False);
+            Assert.That(options.DataTypes.Single(type => type.DataType == "CustomReports").SupportsDateFilter, Is.False);
             Assert.That(options.Years, Is.EqualTo(new[] { 2025, 2024 }));
         }
     }
@@ -236,7 +240,7 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
             Assert.That(response.Content.Headers.ContentDisposition?.FileNameStar
                 ?? response.Content.Headers.ContentDisposition?.FileName, Does.Contain("yofi-complete-export-"));
             Assert.That(workbook.Worksheets.Select(sheet => sheet.Name),
-                Is.EqualTo(new[] { "Metadata", "PayeeMatchingRules", "Transactions", "Splits" }));
+                Is.EqualTo(new[] { "Metadata", "CustomReports", "PayeeMatchingRules", "Transactions", "Splits" }));
             Assert.That(workbook.Worksheet("Transactions").LastRowUsed()!.RowNumber(), Is.EqualTo(3));
         }
     }
@@ -247,7 +251,7 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         await SeedDataAsync();
 
         var response = await _client.GetAsync(
-            $"{ExportUrl}?types=PayeeMatchingRules&types=Transactions");
+            $"{ExportUrl}?types=CustomReports&types=PayeeMatchingRules&types=Transactions");
 
         Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
         Assert.That(
@@ -601,6 +605,47 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
     }
 
     [Test]
+    public async Task ImportCustomReports_PreviewAndImportReportValidRowsAndSkipsIssues()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenant = await db.Tenants.SingleAsync(item => item.Key == _testTenantKey);
+        db.CustomReports.Add(new CustomReport
+        {
+            TenantId = tenant.Id,
+            ReportId = "c-existing-1",
+            Name = "Existing",
+            CategoryScope = "Expenses",
+            CategoryColumnHeader = "Expenses",
+            DefaultDepth = 1,
+            CreatedAt = DateTimeOffset.UtcNow,
+            ModifiedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+
+        var workbook = CreateCustomReportWorkbook();
+        using var previewContent = CreateImportForm(workbook);
+        var previewResponse = await _client.PostAsync(ImportPreviewUrl, previewContent);
+        Assert.That(previewResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var preview = await previewResponse.Content.ReadFromJsonAsync<TenantDataImportPreviewDto>();
+
+        using var importContent = CreateImportForm(workbook, preview!.Sha256);
+        var importResponse = await _client.PostAsync(ImportUrl, importContent);
+        Assert.That(importResponse.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+        var result = await importResponse.Content.ReadFromJsonAsync<TenantDataImportResultDto>();
+
+        var worksheet = result!.Worksheets.Single(item => item.DataType == "CustomReports");
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(worksheet.Created, Is.EqualTo(1));
+            Assert.That(worksheet.Failed, Is.EqualTo(2));
+            Assert.That(worksheet.Issues!.Count(issue => issue.IsFailure), Is.EqualTo(2));
+            Assert.That(await db.CustomReports.CountAsync(item =>
+                item.TenantId == tenant.Id), Is.EqualTo(2));
+        }
+    }
+
+    [Test]
     public async Task Import_AsEditor_ReturnsForbidden()
     {
         SwitchToEditor();
@@ -654,6 +699,29 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         db.ImportReviewTransactions.AddRange(
             new ImportReviewTransaction { TenantId = tenant.Id, Payee = "Target pending import" },
             new ImportReviewTransaction { TenantId = otherTenant.Id, Payee = "Other pending import" });
+        db.CustomReports.AddRange(
+            new CustomReport
+            {
+                TenantId = tenant.Id,
+                ReportId = "c-expenses-1",
+                Name = "Target custom report",
+                CategoryScope = "Expenses",
+                CategoryColumnHeader = "Expenses",
+                DefaultDepth = 1,
+                CreatedAt = DateTimeOffset.UtcNow,
+                ModifiedAt = DateTimeOffset.UtcNow
+            },
+            new CustomReport
+            {
+                TenantId = otherTenant.Id,
+                ReportId = "c-expenses-1",
+                Name = "Other custom report",
+                CategoryScope = "Expenses",
+                CategoryColumnHeader = "Expenses",
+                DefaultDepth = 1,
+                CreatedAt = DateTimeOffset.UtcNow,
+                ModifiedAt = DateTimeOffset.UtcNow
+            });
         if (!await db.UserTenantRoleAssignments.AnyAsync(item =>
                 item.TenantId == tenant.Id && item.UserId == "test-user-id"))
         {
@@ -708,6 +776,52 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         return stream.ToArray();
     }
 
+    private static byte[] CreateCustomReportWorkbook()
+    {
+        using var workbook = new XLWorkbook();
+        var metadata = workbook.Worksheets.Add("Metadata");
+        SetRow(metadata, 1, ["Name", "Value"]);
+        SetRow(metadata, 2, ["Format", "YoFi.V3"]);
+
+        var worksheet = workbook.Worksheets.Add("CustomReports");
+        SetRow(worksheet, 1,
+        [
+            "Key", "ReportId", "Name", "CategoryScope", "CategoryColumnHeader",
+            "DefaultDepth", "HasMonthColumns", "IncludesUncategorized", "SortDescending"
+        ]);
+        SetRow(worksheet, 2,
+        [
+            "", "c-existing-1", "Existing collision", "Expenses", "Expenses",
+            "", "", "", ""
+        ]);
+        worksheet.Cell(2, 6).Value = 1;
+        worksheet.Cell(2, 7).Value = false;
+        worksheet.Cell(2, 8).Value = true;
+        worksheet.Cell(2, 9).Value = false;
+        SetRow(worksheet, 3,
+        [
+            "", "c-valid-1", "Valid report", "Home", "Household",
+            "", "", "", ""
+        ]);
+        worksheet.Cell(3, 6).Value = 2;
+        worksheet.Cell(3, 7).Value = true;
+        worksheet.Cell(3, 8).Value = false;
+        worksheet.Cell(3, 9).Value = true;
+        SetRow(worksheet, 4,
+        [
+            "", "expenses-1", "Invalid namespace", "*", "Category",
+            "", "", "", ""
+        ]);
+        worksheet.Cell(4, 6).Value = 1;
+        worksheet.Cell(4, 7).Value = false;
+        worksheet.Cell(4, 8).Value = true;
+        worksheet.Cell(4, 9).Value = false;
+
+        using var stream = new MemoryStream();
+        workbook.SaveAs(stream);
+        return stream.ToArray();
+    }
+
     private static byte[] CreateNativeTransactionWorkbook(params object[][] rows)
     {
         using var workbook = new XLWorkbook();
@@ -754,6 +868,14 @@ public class TenantDataAdminControllerTests : AuthenticatedTestBase
         using var stream = new MemoryStream();
         workbook.SaveAs(stream);
         return stream.ToArray();
+    }
+
+    private static void SetRow(IXLWorksheet worksheet, int rowNumber, string[] values)
+    {
+        for (var index = 0; index < values.Length; index++)
+        {
+            worksheet.Cell(rowNumber, index + 1).Value = values[index];
+        }
     }
 
     private static void SetNativeCellValue(IXLCell cell, object value)

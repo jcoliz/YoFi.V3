@@ -15,6 +15,14 @@ namespace YoFi.V3.Tests.Integration.Controller;
 [TestFixture]
 public class ReportsControllerTests : AuthenticatedTestBase
 {
+    [SetUp]
+    public async Task SetUpCustomReportsAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await dbContext.CustomReports.ExecuteDeleteAsync();
+    }
+
     [TestCase(TenantRole.Viewer)]
     [TestCase(TenantRole.Editor)]
     [TestCase(TenantRole.Owner)]
@@ -101,6 +109,203 @@ public class ReportsControllerTests : AuthenticatedTestBase
             Assert.That(reports, Has.Length.EqualTo(11));
             Assert.That(reports!.Select(report => report.Id), Does.Contain("income"));
             Assert.That(reports!.Select(report => report.Id), Does.Contain("all-detail"));
+        }
+    }
+
+    [Test]
+    public async Task GetAvailableReports_AsViewer_ReturnsBuiltInAndTenantCustomReports()
+    {
+        // Given: custom reports in this and another tenant
+        var ownKey = await AddCustomReportAsync(
+            _testTenantKey,
+            "c-expenses-1",
+            "Own Household");
+        var otherTenantKey = await CreateTestTenantAsync("Other custom report tenant");
+        await AddCustomReportAsync(
+            otherTenantKey,
+            "c-expenses-1",
+            "Other Household");
+        SwitchToViewer();
+
+        // When: the current tenant lists available reports
+        var response = await _client.GetAsync(
+            $"/api/tenant/{_testTenantKey}/reports/available");
+        var reports = await response.Content.ReadFromJsonAsync<ReportDefinitionDto[]>();
+
+        // Then: built-ins and only the current tenant custom report are returned
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            var customReports = reports ?? [];
+            Assert.That(customReports.Where(report => report.IsCustom).Select(report => report.Id),
+                Is.EqualTo(new[] { "c-expenses-1" }));
+            Assert.That(customReports.Single(report => report.Id == "c-expenses-1").Key,
+                Is.EqualTo(ownKey));
+            Assert.That(customReports.Any(report => report.Name == "Other Household"), Is.False);
+        }
+    }
+
+    [Test]
+    public async Task PreviewCustomReport_AsViewer_ReturnsResultWithoutSaving()
+    {
+        // Given: Viewer access and a valid unsaved definition
+        SwitchToViewer();
+        await AddReportSplitAsync(2034, "Home:Utilities", -30m);
+        var preview = new CustomReportPreviewDto(
+            new CustomReportDefinitionEditDto(
+                "c-home-1",
+                "Household",
+                "Home",
+                "Household",
+                1,
+                false,
+                false,
+                false),
+            Year: 2034);
+
+        // When: previewing the report
+        var response = await _client.PostAsJsonAsync(
+            $"/api/tenant/{_testTenantKey}/reports/preview",
+            preview);
+        var result = await response.Content.ReadFromJsonAsync<ReportResultDto>();
+
+        // Then: results are returned and no custom entity is created
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.OK));
+            Assert.That(result!.Id, Is.EqualTo("c-home-1"));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(-30m));
+            Assert.That(await CustomReportCountAsync(_testTenantKey), Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task CreateCustomReport_AsViewer_ReturnsForbidden()
+    {
+        // Given: Viewer role
+        SwitchToViewer();
+        var dto = ValidCustomReportDto();
+
+        // When: attempting to create
+        var response = await _client.PostAsJsonAsync(
+            $"/api/tenant/{_testTenantKey}/reports/custom",
+            dto);
+
+        // Then: authorization prevents persistence
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+        Assert.That(await CustomReportCountAsync(_testTenantKey), Is.Zero);
+    }
+
+    [Test]
+    public async Task CreateCustomReport_AsEditor_ReturnsCreatedDefinition()
+    {
+        // Given: Editor role and valid custom report
+        SwitchToEditor();
+        var dto = ValidCustomReportDto();
+
+        // When: creating the report
+        var response = await _client.PostAsJsonAsync(
+            $"/api/tenant/{_testTenantKey}/reports/custom",
+            dto);
+        var created = await response.Content.ReadFromJsonAsync<ReportDefinitionDto>();
+
+        // Then: 201 and a Location route are returned
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+            Assert.That(created!.Id, Is.EqualTo("c-expenses-1"));
+            Assert.That(created.IsCustom, Is.True);
+            Assert.That(response.Headers.Location?.ToString(),
+                Does.EndWith("/reports/c-expenses-1"));
+        }
+    }
+
+    [Test]
+    public async Task UpdateCustomReport_AnotherTenantKey_ReturnsNotFound()
+    {
+        // Given: a report in another tenant
+        var otherTenantKey = await CreateTestTenantAsync("Other custom report tenant");
+        var key = await AddCustomReportAsync(
+            otherTenantKey,
+            "c-expenses-1",
+            "Other");
+        SwitchToEditor();
+
+        // When: the current tenant editor updates it
+        var response = await _client.PutAsJsonAsync(
+            $"/api/tenant/{_testTenantKey}/reports/custom/{key}",
+            ValidCustomReportDto());
+
+        // Then: tenant isolation returns 404
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NotFound));
+    }
+
+    [TestCase("expenses-1")]
+    [TestCase("C-expenses-1")]
+    [TestCase("c-expenses-")]
+    public async Task UpdateCustomReport_InvalidNamespaceId_ReturnsValidationProblem(string reportId)
+    {
+        // Given: an existing custom report
+        var key = await AddCustomReportAsync(
+            _testTenantKey,
+            "c-expenses-1",
+            "Existing");
+        SwitchToEditor();
+        var dto = ValidCustomReportDto() with { Id = reportId };
+
+        // When: changing to an invalid namespace ID
+        var response = await _client.PutAsJsonAsync(
+            $"/api/tenant/{_testTenantKey}/reports/custom/{key}",
+            dto);
+
+        // Then: the validator returns a structured 400
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        var problem = await response.Content.ReadFromJsonAsync<ProblemDetails>();
+        Assert.That(problem, Is.Not.Null);
+    }
+
+    [Test]
+    public async Task DeleteCustomReport_AsEditor_ReturnsNoContent()
+    {
+        // Given: a saved custom report
+        var key = await AddCustomReportAsync(
+            _testTenantKey,
+            "c-expenses-1",
+            "Household");
+        SwitchToEditor();
+
+        // When: deleting it
+        var response = await _client.DeleteAsync(
+            $"/api/tenant/{_testTenantKey}/reports/custom/{key}");
+
+        // Then: deletion succeeds and the catalog no longer contains it
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.NoContent));
+            Assert.That(await CustomReportCountAsync(_testTenantKey), Is.Zero);
+        }
+    }
+
+    [Test]
+    public async Task CustomReportEndpoints_WithoutAuthentication_ReturnUnauthorized()
+    {
+        // Given: no authenticated client
+        using var factory = new BaseTestWebApplicationFactory(useTestAuthentication: false);
+        using var client = factory.CreateClient();
+
+        // When: preview and write endpoints are called
+        var preview = await client.PostAsJsonAsync(
+            $"/api/tenant/{_testTenantKey}/reports/preview",
+            new CustomReportPreviewDto(ValidCustomReportDto(), Year: 2034));
+        var create = await client.PostAsJsonAsync(
+            $"/api/tenant/{_testTenantKey}/reports/custom",
+            ValidCustomReportDto());
+
+        // Then: both require authentication
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(preview.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
+            Assert.That(create.StatusCode, Is.EqualTo(HttpStatusCode.Unauthorized));
         }
     }
 
@@ -512,6 +717,52 @@ public class ReportsControllerTests : AuthenticatedTestBase
             ]
         });
         await dbContext.SaveChangesAsync();
+    }
+
+    private static CustomReportDefinitionEditDto ValidCustomReportDto()
+        => new(
+            "c-expenses-1",
+            "Household",
+            "Expenses",
+            "Expenses",
+            2,
+            true,
+            true,
+            true);
+
+    private async Task<Guid> AddCustomReportAsync(
+        Guid tenantKey,
+        string reportId,
+        string name)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenant = await dbContext.Tenants.SingleAsync(item => item.Key == tenantKey);
+        var report = new CustomReport
+        {
+            TenantId = tenant.Id,
+            ReportId = reportId,
+            Name = name,
+            CategoryScope = "Expenses",
+            CategoryColumnHeader = "Expenses",
+            DefaultDepth = 2,
+            HasMonthColumns = true,
+            IncludesUncategorized = true,
+            SortDescending = true,
+            CreatedAt = DateTimeOffset.UtcNow,
+            ModifiedAt = DateTimeOffset.UtcNow
+        };
+        dbContext.CustomReports.Add(report);
+        await dbContext.SaveChangesAsync();
+        return report.Key;
+    }
+
+    private async Task<int> CustomReportCountAsync(Guid tenantKey)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var dbContext = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenant = await dbContext.Tenants.SingleAsync(item => item.Key == tenantKey);
+        return await dbContext.CustomReports.CountAsync(report => report.TenantId == tenant.Id);
     }
 
     private async Task AddReportSplitAsync(
