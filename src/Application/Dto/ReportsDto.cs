@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 namespace YoFi.V3.Application.Dto;
 
 /// <summary>
-/// Built-in report metadata used to populate the report selector.
+/// Built-in or custom report metadata used to populate the report selector.
 /// </summary>
 public record ReportDefinitionDto(
     string Id,
@@ -12,7 +12,35 @@ public record ReportDefinitionDto(
     int DefaultDepth,
     bool HasMonthColumns,
     bool IncludesUncategorized,
-    bool InvertChartValues = false);
+    bool InvertChartValues = false,
+    bool IsCustom = false,
+    Guid? Key = null,
+    string CategoryScope = "*",
+    string CategoryColumnHeader = "Category",
+    bool SortDescending = false);
+
+/// <summary>Validated input defining one custom report.</summary>
+public record CustomReportDefinitionEditDto(
+    string Id,
+    string Name,
+    string CategoryScope,
+    string CategoryColumnHeader,
+    int DefaultDepth,
+    bool HasMonthColumns,
+    bool IncludesUncategorized,
+    bool SortDescending);
+
+/// <summary>
+/// Unsaved custom report definition plus existing report-period inputs.
+/// </summary>
+public record CustomReportPreviewDto(
+    CustomReportDefinitionEditDto Definition,
+    int? Year = null,
+    int? DisplayDepth = null,
+    bool? ShowMonths = null,
+    ReportPeriodMode? PeriodMode = null,
+    int? StartYear = null,
+    int? EndYear = null);
 
 /// <summary>
 /// Available calendar years for the current tenant's reports and the backend-selected default.

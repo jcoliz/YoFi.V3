@@ -169,6 +169,44 @@ public sealed class DataImportService(
         return (created, updated);
     }
 
+    /// <summary>Creates native custom report rows after import collision filtering.</summary>
+    /// <param name="reports">Validated create-only custom report inputs.</param>
+    /// <param name="cancellationToken">Cancellation token for persistence.</param>
+    /// <returns>The number of custom reports committed.</returns>
+    public async Task<int> CreateNativeCustomReportsAsync(
+        IReadOnlyCollection<NativeCustomReportImportDto> reports,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(reports);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (reports.Count == 0)
+        {
+            return 0;
+        }
+
+        var tenantId = tenantProvider.CurrentTenant.Id;
+        var now = timeProvider.GetUtcNow();
+        var records = reports.Select(report => new CustomReport
+        {
+            Key = report.Key ?? Guid.NewGuid(),
+            TenantId = tenantId,
+            ReportId = report.ReportId,
+            Name = report.Name,
+            CategoryScope = CategoryHelper.SanitizeCategory(report.CategoryScope),
+            CategoryColumnHeader = report.CategoryColumnHeader,
+            DefaultDepth = report.DefaultDepth,
+            HasMonthColumns = report.HasMonthColumns,
+            IncludesUncategorized = report.IncludesUncategorized,
+            SortDescending = report.SortDescending,
+            CreatedAt = now,
+            ModifiedAt = now
+        }).Cast<IModel>().ToArray();
+
+        dataProvider.AddRange(records);
+        await dataProvider.SaveChangesAsync(cancellationToken);
+        return records.Length;
+    }
+
     /// <summary>Creates original-worksheet transaction graphs after tenant duplicate filtering.</summary>
     /// <param name="transactions">Validated original transaction graphs.</param>
     /// <param name="cancellationToken">Cancellation token for queries and persistence.</param>

@@ -63,13 +63,15 @@ public record TenantDataImportPreviewDto(
 /// <param name="Skipped">Number of source rows intentionally skipped.</param>
 /// <param name="Updated">Number of existing records updated.</param>
 /// <param name="Failed">Always zero on success; a failed worksheet throws.</param>
+/// <param name="Issues">Optional row-level issues for skipped or failed worksheet records.</param>
 public record ImportWorksheetResultDto(
     string WorksheetName,
     string DataType,
     int Created,
     int Skipped,
     int Updated,
-    int Failed);
+    int Failed,
+    IReadOnlyCollection<DataImportIssueDto>? Issues = null);
 
 /// <summary>Committed results for all worksheets in a confirmed import.</summary>
 /// <param name="Worksheets">Per-worksheet/data-type import results.</param>
@@ -148,3 +150,15 @@ public record NativePayeeMatchingRuleImportDto(
     string PayeePattern,
     bool PayeeIsRegex,
     string Category);
+
+/// <summary>A native custom-report row for create-only import.</summary>
+public record NativeCustomReportImportDto(
+    Guid? Key,
+    string ReportId,
+    string Name,
+    string CategoryScope,
+    string CategoryColumnHeader,
+    int DefaultDepth,
+    bool HasMonthColumns,
+    bool IncludesUncategorized,
+    bool SortDescending);

@@ -1,5 +1,7 @@
 using DotNetNuxt.Abstractions;
 using YoFi.V3.Application.Dto;
+using YoFi.V3.Application.Helpers;
+using YoFi.V3.Application.Validation;
 using YoFi.V3.Entities.Exceptions;
 using YoFi.V3.Entities.Models;
 using YoFi.V3.Entities.Tenancy.Providers;
@@ -54,8 +56,151 @@ public class ReportsFeature(
                 definition.DefaultDepth,
                 definition.HasMonthColumns,
                 definition.IncludesUncategorized,
-                !definition.SortDescending))
+                !definition.SortDescending,
+                false,
+                null,
+                definition.CategoryFilter == ReportCategoryFilter.All
+                    ? "*"
+                    : definition.CategoryFilter == ReportCategoryFilter.Expenses
+                        ? "Expenses"
+                        : definition.CategoryRoot ?? "*",
+                definition.CategoryColumnHeader,
+                definition.SortDescending))
             .ToArray();
+
+    /// <summary>
+    /// Gets built-in and tenant custom report definitions.
+    /// </summary>
+    public async Task<IReadOnlyList<ReportDefinitionDto>> GetAvailableReportsAsync(
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var builtIns = GetAvailableReports();
+        var customReports = await dataProvider.ToListAsync(
+            dataProvider.Get<CustomReport>()
+                .Where(report => report.TenantId == tenantProvider.CurrentTenant.Id)
+                .OrderBy(report => report.Name)
+                .ThenBy(report => report.ReportId));
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var customDtos = customReports
+            .OrderBy(report => report.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(report => report.ReportId, StringComparer.OrdinalIgnoreCase)
+            .Select(ToDefinitionDto)
+            .ToArray();
+        return builtIns.Concat(customDtos).ToArray();
+    }
+
+    /// <summary>
+    /// Calculates an unsaved custom report definition without persisting it.
+    /// </summary>
+    public Task<ReportResultDto> PreviewReportAsync(
+        CustomReportPreviewDto preview,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(preview);
+        cancellationToken.ThrowIfCancellationRequested();
+        ValidateCustomReport(preview.Definition);
+
+        var definition = ToReportDefinition(preview.Definition, preview.Definition.Id);
+        return GetReportFromDefinitionAsync(
+            definition,
+            preview.Year,
+            preview.DisplayDepth,
+            preview.ShowMonths,
+            preview.PeriodMode,
+            preview.StartYear,
+            preview.EndYear);
+    }
+
+    /// <summary>
+    /// Creates a custom report definition in the current tenant.
+    /// </summary>
+    public async Task<ReportDefinitionDto> CreateCustomReportAsync(
+        CustomReportDefinitionEditDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        cancellationToken.ThrowIfCancellationRequested();
+        ValidateCustomReport(dto);
+        await ValidateUniqueReportIdAsync(dto.Id, null, cancellationToken);
+
+        var now = timeProvider.GetUtcNow();
+        var report = new CustomReport
+        {
+            TenantId = tenantProvider.CurrentTenant.Id,
+            ReportId = dto.Id.Trim(),
+            Name = dto.Name.Trim(),
+            CategoryScope = NormalizeCategoryScope(dto.CategoryScope),
+            CategoryColumnHeader = dto.CategoryColumnHeader.Trim(),
+            DefaultDepth = dto.DefaultDepth,
+            HasMonthColumns = dto.HasMonthColumns,
+            IncludesUncategorized = dto.IncludesUncategorized,
+            SortDescending = dto.SortDescending,
+            CreatedAt = now,
+            ModifiedAt = now
+        };
+
+        dataProvider.Add(report);
+        await dataProvider.SaveChangesAsync(cancellationToken);
+        return ToDefinitionDto(report);
+    }
+
+    /// <summary>
+    /// Updates a custom report definition in the current tenant.
+    /// </summary>
+    public async Task<ReportDefinitionDto> UpdateCustomReportAsync(
+        Guid key,
+        CustomReportDefinitionEditDto dto,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dto);
+        cancellationToken.ThrowIfCancellationRequested();
+        ValidateCustomReport(dto);
+
+        var report = await dataProvider.SingleOrDefaultAsync(
+            dataProvider.Get<CustomReport>().Where(item =>
+                item.TenantId == tenantProvider.CurrentTenant.Id && item.Key == key));
+        if (report is null)
+        {
+            throw new CustomReportNotFoundException(key);
+        }
+
+        await ValidateUniqueReportIdAsync(dto.Id, report.Id, cancellationToken);
+        report.ReportId = dto.Id.Trim();
+        report.Name = dto.Name.Trim();
+        report.CategoryScope = NormalizeCategoryScope(dto.CategoryScope);
+        report.CategoryColumnHeader = dto.CategoryColumnHeader.Trim();
+        report.DefaultDepth = dto.DefaultDepth;
+        report.HasMonthColumns = dto.HasMonthColumns;
+        report.IncludesUncategorized = dto.IncludesUncategorized;
+        report.SortDescending = dto.SortDescending;
+        report.ModifiedAt = timeProvider.GetUtcNow();
+
+        dataProvider.UpdateRange([report]);
+        await dataProvider.SaveChangesAsync(cancellationToken);
+        return ToDefinitionDto(report);
+    }
+
+    /// <summary>
+    /// Permanently deletes a custom report definition from the current tenant.
+    /// </summary>
+    public async Task DeleteCustomReportAsync(
+        Guid key,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var report = await dataProvider.SingleOrDefaultAsync(
+            dataProvider.Get<CustomReport>().Where(item =>
+                item.TenantId == tenantProvider.CurrentTenant.Id && item.Key == key));
+        if (report is null)
+        {
+            throw new CustomReportNotFoundException(key);
+        }
+
+        dataProvider.Remove(report);
+        await dataProvider.SaveChangesAsync(cancellationToken);
+    }
 
     /// <summary>
     /// Gets the current tenant's transaction years plus the current UTC year as the default.
@@ -102,7 +247,26 @@ public class ReportsFeature(
         int? startYear = null,
         int? endYear = null)
     {
-        var definition = FindDefinition(reportId);
+        var definition = await FindDefinitionAsync(reportId);
+        return await GetReportFromDefinitionAsync(
+            definition,
+            year,
+            displayDepth,
+            showMonths,
+            periodMode,
+            startYear,
+            endYear);
+    }
+
+    private async Task<ReportResultDto> GetReportFromDefinitionAsync(
+        ReportDefinition definition,
+        int? year,
+        int? displayDepth,
+        bool? showMonths,
+        ReportPeriodMode? periodMode,
+        int? startYear,
+        int? endYear)
+    {
         ValidateDisplayDepth(displayDepth);
         var effectiveDepth = displayDepth ?? definition.DefaultDepth;
         var effectivePeriodMode = ResolvePeriodMode(definition, showMonths, periodMode);
@@ -252,6 +416,146 @@ public class ReportsFeature(
         }
 
         return definition;
+    }
+
+    private async Task<ReportDefinition> FindDefinitionAsync(string reportId)
+    {
+        var builtIn = Definitions.FirstOrDefault(item =>
+            string.Equals(item.Id, reportId, StringComparison.Ordinal));
+        if (builtIn is not null)
+        {
+            return builtIn;
+        }
+
+        var custom = await dataProvider.SingleOrDefaultAsync(
+            dataProvider.Get<CustomReport>().Where(item =>
+                item.TenantId == tenantProvider.CurrentTenant.Id
+                && item.ReportId == reportId));
+        if (custom is null)
+        {
+            throw new CustomReportNotFoundException(reportId);
+        }
+
+        return ToReportDefinition(custom);
+    }
+
+    private static ReportDefinition ToReportDefinition(
+        CustomReport report)
+        => ToReportDefinition(new CustomReportDefinitionEditDto(
+            report.ReportId,
+            report.Name,
+            report.CategoryScope,
+            report.CategoryColumnHeader,
+            report.DefaultDepth,
+            report.HasMonthColumns,
+            report.IncludesUncategorized,
+            report.SortDescending),
+            report.ReportId);
+
+    private static ReportDefinition ToReportDefinition(
+        CustomReportDefinitionEditDto dto,
+        string reportId)
+    {
+        var scope = NormalizeCategoryScope(dto.CategoryScope);
+        return scope switch
+        {
+            "*" => new ReportDefinition(
+                reportId,
+                dto.Name,
+                null,
+                dto.CategoryColumnHeader,
+                dto.DefaultDepth,
+                dto.HasMonthColumns,
+                dto.IncludesUncategorized,
+                ReportCategoryFilter.All,
+                dto.SortDescending,
+                null),
+            "Expenses" => new ReportDefinition(
+                reportId,
+                dto.Name,
+                null,
+                dto.CategoryColumnHeader,
+                dto.DefaultDepth,
+                dto.HasMonthColumns,
+                dto.IncludesUncategorized,
+                ReportCategoryFilter.Expenses,
+                dto.SortDescending,
+                "Expenses"),
+            _ => new ReportDefinition(
+                reportId,
+                dto.Name,
+                scope,
+                dto.CategoryColumnHeader,
+                dto.DefaultDepth,
+                dto.HasMonthColumns,
+                dto.IncludesUncategorized,
+                ReportCategoryFilter.Root,
+                dto.SortDescending,
+                $"^{scope}")
+        };
+    }
+
+    private static ReportDefinitionDto ToDefinitionDto(CustomReport report)
+        => new(
+            report.ReportId,
+            report.Name,
+            report.DefaultDepth,
+            report.HasMonthColumns,
+            report.IncludesUncategorized,
+            !report.SortDescending,
+            true,
+            report.Key,
+            report.CategoryScope,
+            report.CategoryColumnHeader,
+            report.SortDescending);
+
+    private static string NormalizeCategoryScope(string? categoryScope)
+    {
+        var trimmed = categoryScope?.Trim() ?? string.Empty;
+        if (string.Equals(trimmed, "*", StringComparison.Ordinal))
+        {
+            return "*";
+        }
+        if (string.Equals(trimmed, "Expenses", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Expenses";
+        }
+
+        return CategoryHelper.SanitizeCategory(trimmed);
+    }
+
+    private static void ValidateCustomReport(CustomReportDefinitionEditDto dto)
+    {
+        var validation = new CustomReportDefinitionEditDtoValidator().Validate(dto);
+        if (validation.IsValid)
+        {
+            var scope = NormalizeCategoryScope(dto.CategoryScope);
+            if (scope.Length == 0)
+            {
+                throw new ValidationException("CategoryScope", "Category scope is required.");
+            }
+            return;
+        }
+
+        var first = validation.Errors[0];
+        throw new ValidationException(first.PropertyName, first.ErrorMessage);
+    }
+
+    private async Task ValidateUniqueReportIdAsync(
+        string reportId,
+        int? excludingEntityId,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var normalized = reportId.Trim();
+        var existing = await dataProvider.SingleOrDefaultAsync(
+            dataProvider.Get<CustomReport>().Where(item =>
+                item.TenantId == tenantProvider.CurrentTenant.Id
+                && item.ReportId == normalized));
+        if (existing is not null && (!excludingEntityId.HasValue || existing.Id != excludingEntityId.Value))
+        {
+            throw new ValidationException("Id", $"A custom report with ID '{normalized}' already exists.");
+        }
     }
 
     private int ResolveReportYear(int? year)

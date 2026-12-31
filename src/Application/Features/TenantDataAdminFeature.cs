@@ -54,11 +54,15 @@ public sealed class TenantDataAdminFeature(
             var payeeMatchingRules = await dataProvider.BulkDeleteAsync(
                 dataProvider.Get<PayeeMatchingRule>().Where(item => item.TenantId == tenant.Id));
 
+            var customReports = await dataProvider.BulkDeleteAsync(
+                dataProvider.Get<CustomReport>().Where(item => item.TenantId == tenant.Id));
+
             return new TenantDataDeletionCountsDto(
                 transactions,
                 splits,
                 payeeMatchingRules,
-                importReviewTransactions);
+                importReviewTransactions,
+                customReports);
         }, cancellationToken);
 
         memoryCache.Remove(PayeeMatchingRuleFeature.CacheKey(tenant.Id));

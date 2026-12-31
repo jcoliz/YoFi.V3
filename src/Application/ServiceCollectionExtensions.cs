@@ -38,8 +38,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IImportWorksheetHandler, NativeYoFiPayeeWorksheetHandler>();
         services.AddScoped<IImportWorksheetHandler, NativeYoFiTransactionWorksheetHandler>();
         services.AddScoped<IImportWorksheetHandler, NativeYoFiSplitWorksheetHandler>();
+        services.AddScoped<IImportWorksheetHandler, NativeYoFiCustomReportWorksheetHandler>();
         services.AddScoped<IExportWorksheetWriter, TransactionExportWorksheetWriter>();
         services.AddScoped<IExportWorksheetWriter, PayeeMatchingRuleExportWorksheetWriter>();
+        services.AddScoped<IExportWorksheetWriter, CustomReportExportWorksheetWriter>();
         services.AddScoped<TransactionSplitWorkbookService>();
 
         // Register memory cache for features that need caching (e.g., PayeeMatchingRuleFeature)

@@ -14,12 +14,14 @@ public class ReportsFeatureTests
     private Mock<TimeProvider> _timeProvider = null!;
     private TestTenantProvider _tenantProvider = null!;
     private List<Transaction> _transactions = null!;
+    private List<CustomReport> _customReports = null!;
     private ReportsFeature _feature = null!;
 
     [SetUp]
     public void SetUp()
     {
         _transactions = [];
+        _customReports = [];
         _dataProvider = new Mock<IDataProvider>();
         _timeProvider = new Mock<TimeProvider>();
         _timeProvider.Setup(time => time.GetUtcNow())
@@ -28,11 +30,19 @@ public class ReportsFeatureTests
         _tenantProvider.CurrentTenant.Id = 42;
         _dataProvider.Setup(data => data.Get<Transaction>())
             .Returns(() => _transactions.AsQueryable());
+        _dataProvider.Setup(data => data.Get<CustomReport>())
+            .Returns(() => _customReports.AsQueryable());
         _dataProvider.Setup(data =>
                 data.ToListNoTrackingAsync(It.IsAny<IQueryable<ReportSplitAmount>>()))
             .Returns((IQueryable<ReportSplitAmount> query) => Task.FromResult(query.ToList()));
         _dataProvider.Setup(data => data.ToListAsync(It.IsAny<IQueryable<int>>()))
             .Returns((IQueryable<int> query) => Task.FromResult(query.ToList()));
+        _dataProvider.Setup(data => data.ToListAsync(It.IsAny<IQueryable<CustomReport>>()))
+            .Returns((IQueryable<CustomReport> query) => Task.FromResult(query.ToList()));
+        _dataProvider.Setup(data => data.SingleOrDefaultAsync(It.IsAny<IQueryable<CustomReport>>()))
+            .Returns((IQueryable<CustomReport> query) => Task.FromResult(query.SingleOrDefault()));
+        _dataProvider.Setup(data => data.SaveChangesAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(1);
         _feature = new ReportsFeature(_tenantProvider, _dataProvider.Object, _timeProvider.Object);
     }
 
@@ -907,9 +917,157 @@ public class ReportsFeatureTests
     }
 
     [Test]
-    public async Task GetReportAsync_UnknownReportIdThrowsNotFound()
+    public async Task GetAvailableReportsAsync_AppendsTenantCustomReportsInNameAndIdOrder()
     {
-        await Assert.ThrowsAsync<KeyNotFoundException>(
+        _customReports.AddRange(
+            CreateCustomReport("c-expenses-2", "Zulu", "Expenses"),
+            CreateCustomReport("c-expenses-1", "alpha", "*"));
+
+        var reports = await _feature.GetAvailableReportsAsync();
+
+        Assert.That(reports.Skip(11).Select(report => report.Id),
+            Is.EqualTo(new[] { "c-expenses-1", "c-expenses-2" }));
+        Assert.That(reports.Skip(11).All(report => report.IsCustom), Is.True);
+    }
+
+    [Test]
+    public async Task PreviewReportAsync_UsesCustomScopeWithoutPersisting()
+    {
+        AddTransaction(2024, 1, ("Home:Utilities", -30m), ("Food:Dining", -20m));
+        var preview = new CustomReportPreviewDto(
+            new CustomReportDefinitionEditDto(
+                "c-home-1",
+                "Household",
+                "Home",
+                "Household",
+                1,
+                false,
+                false,
+                false),
+            Year: 2024);
+
+        var result = await _feature.PreviewReportAsync(preview);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Id, Is.EqualTo("c-home-1"));
+            Assert.That(result.CategoryHeader, Is.EqualTo("Household"));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(-30m));
+            Assert.That(result.TransactionCategoryFilter, Is.EqualTo("^Home"));
+        }
+        _dataProvider.Verify(
+            data => data.SaveChangesAsync(It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Test]
+    public async Task CreateCustomReportAsync_PersistsTenantScopedDefinition()
+    {
+        var dto = new CustomReportDefinitionEditDto(
+            "c-expenses-1",
+            "Household",
+            "home",
+            "Household",
+            2,
+            true,
+            false,
+            true);
+
+        var result = await _feature.CreateCustomReportAsync(dto);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Id, Is.EqualTo("c-expenses-1"));
+            Assert.That(result.Name, Is.EqualTo("Household"));
+            Assert.That(result.CategoryScope, Is.EqualTo("Home"));
+            Assert.That(result.IsCustom, Is.True);
+        }
+        _dataProvider.Verify(data => data.Add(It.Is<CustomReport>(report =>
+            report.TenantId == 42
+            && report.ReportId == "c-expenses-1"
+            && report.CategoryScope == "Home")), Times.Once);
+    }
+
+    [Test]
+    public async Task CreateCustomReportAsync_DuplicateTenantIdThrowsValidationException()
+    {
+        _customReports.Add(CreateCustomReport("c-expenses-1", "Existing", "Expenses"));
+        var dto = new CustomReportDefinitionEditDto(
+            "c-expenses-1",
+            "Duplicate",
+            "*",
+            "Category",
+            1,
+            false,
+            true,
+            false);
+
+        var exception = await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.ValidationException>(
+            () => _feature.CreateCustomReportAsync(dto));
+
+        Assert.That(exception!.ParameterName, Is.EqualTo("Id"));
+    }
+
+    [Test]
+    public async Task GetReportAsync_CustomReportUsesTenantScopedDefinition()
+    {
+        _customReports.Add(CreateCustomReport("c-home-1", "Household", "Home"));
+        AddTransaction(2024, 1, ("Home:Utilities", -30m), ("Food:Dining", -20m));
+
+        var result = await _feature.GetReportAsync("c-home-1", 2024);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Id, Is.EqualTo("c-home-1"));
+            Assert.That(result.CategoryRoot, Is.EqualTo("Home"));
+            Assert.That(result.Totals.AnnualTotal, Is.EqualTo(-30m));
+            Assert.That(result.TransactionCategoryFilter, Is.EqualTo("^Home"));
+        }
+    }
+
+    [Test]
+    public async Task UpdateCustomReportAsync_MutatesOnlyTheRequestedTenantReport()
+    {
+        var report = CreateCustomReport("c-expenses-1", "Old", "Expenses");
+        report.Id = 7;
+        _customReports.Add(report);
+        var dto = new CustomReportDefinitionEditDto(
+            "c-expenses-2",
+            "New",
+            "*",
+            "Category",
+            3,
+            true,
+            true,
+            true);
+
+        var result = await _feature.UpdateCustomReportAsync(report.Key, dto);
+
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Id, Is.EqualTo("c-expenses-2"));
+            Assert.That(result.Name, Is.EqualTo("New"));
+            Assert.That(result.CategoryScope, Is.EqualTo("*"));
+            Assert.That(report.ReportId, Is.EqualTo("c-expenses-2"));
+            Assert.That(report.ModifiedAt, Is.EqualTo(_timeProvider.Object.GetUtcNow()));
+        }
+    }
+
+    [Test]
+    public async Task DeleteCustomReportAsync_RemovesTenantScopedReport()
+    {
+        var report = CreateCustomReport("c-expenses-1", "Household", "Expenses");
+        _customReports.Add(report);
+
+        await _feature.DeleteCustomReportAsync(report.Key);
+
+        _dataProvider.Verify(data => data.Remove(report), Times.Once);
+    }
+
+    [Test]
+    public async Task GetReportAsync_UnknownReportIdThrowsCustomReportNotFound()
+    {
+        await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.CustomReportNotFoundException>(
             () => _feature.GetReportAsync("custom-report", 2024));
     }
 
@@ -920,6 +1078,25 @@ public class ReportsFeatureTests
         await Assert.ThrowsAsync<YoFi.V3.Entities.Exceptions.ValidationException>(
             () => _feature.GetReportAsync("all", year));
     }
+
+    private static CustomReport CreateCustomReport(
+        string reportId,
+        string name,
+        string categoryScope)
+        => new()
+        {
+            TenantId = 42,
+            ReportId = reportId,
+            Name = name,
+            CategoryScope = categoryScope,
+            CategoryColumnHeader = "Category",
+            DefaultDepth = 1,
+            HasMonthColumns = false,
+            IncludesUncategorized = true,
+            SortDescending = false,
+            CreatedAt = DateTimeOffset.UtcNow,
+            ModifiedAt = DateTimeOffset.UtcNow
+        };
 
     private void AddTransaction(int year, int month, params (string Category, decimal Amount)[] splits)
     {
