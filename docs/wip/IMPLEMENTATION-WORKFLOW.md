@@ -178,7 +178,7 @@ use [`TransactionTests.cs`](../../tests/Integration.Data/TransactionTests.cs) as
 
 - [ ] Implement every test listed in the design's Data Integration Tests section, in
       `tests/Integration.Data/`, using Given/When/Then comments.
-- [ ] Run: `.\scripts\Run-Tests.ps1 -Integration -Filter "FullyQualifiedName~<Fixture>"`
+- [ ] Run: `.\scripts\Run-Tests.ps1 -Data -Filter "FullyQualifiedName~<Fixture>"`
 - [ ] Iterate until all pass.
 
 **Commits:** `feat([feature-slug]): add [EntityName] EF Core configuration` then
