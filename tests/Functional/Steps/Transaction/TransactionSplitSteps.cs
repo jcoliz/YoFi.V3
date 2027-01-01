@@ -182,7 +182,7 @@ public class TransactionSplitSteps(ITestContext context) : TransactionStepsBase(
     /// Checks that the displayed split amounts sum to the transaction amount.
     /// </remarks>
     [Then("the transaction is balanced")]
-    [Then("the splits total matches the transaction amount")]
+    [Then("the total of the splits should match the transaction amount")]
     public async Task TheTransactionAmountsMatch()
     {
         var detailsPage = _context.GetOrCreatePage<TransactionDetailsPage>();

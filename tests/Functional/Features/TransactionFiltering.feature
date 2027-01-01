@@ -19,7 +19,7 @@ Feature: Transaction Filtering
     @id:1
     @category:smoke
     Scenario: User searches across payee, memo, and category
-      Given I have a workspace with a transaction:
+      Given I have a workspace with the following transactions:
         | Payee            | Amount | Category    | Memo           |
         | Starbucks Coffee | -5.50  | Drinks      |                |
         | Office Depot     | -18.00 | Supplies    | Coffee filters |
@@ -34,7 +34,7 @@ Feature: Transaction Filtering
 
     @id:2
     Scenario: Search with no matches tells the user nothing was found
-      Given I have a workspace with a transaction:
+      Given I have a workspace with the following transactions:
         | Payee            | Amount | Category |
         | Starbucks Coffee | -5.50  | Drinks   |
         | Gas Mart         | -40.00 | Auto     |
@@ -43,7 +43,7 @@ Feature: Transaction Filtering
 
     @id:3
     Scenario: Clearing the search shows all transactions again
-      Given I have a workspace with a transaction:
+      Given I have a workspace with the following transactions:
         | Payee            | Amount | Category |
         | Starbucks Coffee | -5.50  | Drinks   |
         | Gas Mart         | -40.00 | Auto     |
@@ -55,7 +55,7 @@ Feature: Transaction Filtering
     @id:4
     Scenario: Search is retained after viewing transaction details
       # The first transaction must match the search, as it is the row clicked
-      Given I have a workspace with a transaction:
+      Given I have a workspace with the following transactions:
         | Payee            | Amount | Category |
         | Starbucks Coffee | -5.50  | Drinks   |
         | Gas Mart         | -40.00 | Auto     |

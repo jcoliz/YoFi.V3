@@ -142,7 +142,7 @@ Feature: Workspace Management
             And I am logged in as "charlie"
             When I view transactions in "Family Budget"
             Then I should see the transactions
-            # Error: Should not have multitle When/Then logic in a scenario
+            # Error: Should not have multiple When/Then logic in a scenario
             When I try to add or edit transactions
             Then I should not be able to make those changes
 
@@ -151,7 +151,7 @@ Feature: Workspace Management
             And I am logged in as "bob"
             When I add a transaction to "Family Budget"
             Then the transaction should be saved successfully
-            # Error: Should not have multitle When/Then logic in a scenario
+            # Error: Should not have multiple When/Then logic in a scenario
             When I update that transaction
             Then my changes should be saved
         #TODO: Needs to be re-implemented to click into details page

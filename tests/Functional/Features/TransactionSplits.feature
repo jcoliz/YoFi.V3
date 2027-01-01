@@ -31,7 +31,7 @@ Feature: Transaction Splits
                 | Fuel     | -90.00 |              |
                 | Snacks   | -10.00 | I was hungry |
             And the transaction amount remains -100.00
-            And the splits total matches the transaction amount
+            And the total of the splits should match the transaction amount
 
         Scenario: Add a single split to an existing transaction with multiple splits
             Given I have a workspace with a transaction for payee "Super Duper Mart" having these splits:
@@ -50,7 +50,7 @@ Feature: Transaction Splits
                 | -75.00  | Healthcare:Prescriptions | Can't forget my meds  |
                 | -25.00  | Dining Out               | Also had dinner there |
             And the transaction amount remains -250.00
-            And the splits total matches the transaction amount
+            And the total of the splits should match the transaction amount
 
     @category:story-2225
     @category:scenario-2250
@@ -105,7 +105,7 @@ Feature: Transaction Splits
                 | -50.00 | Groceries |      |
                 | -50.00 | Household |      |
             And the transaction amount remains -100.00
-            And the splits total matches the transaction amount
+            And the total of the splits should match the transaction amount
 
         @id:2
         Scenario: Edit the first split amount
@@ -123,7 +123,7 @@ Feature: Transaction Splits
                 | -70.00 | Groceries |      |
                 | -30.00 | Household |      |
             And the transaction amount remains -100.00
-            And the splits total matches the transaction amount
+            And the total of the splits should match the transaction amount
 
     @category:delete-splits
     @category:story-2225
@@ -144,7 +144,7 @@ Feature: Transaction Splits
                 | -100.00 | Groceries |      |
                 | -10.00 | Snacks |      |
             And the transaction amount remains -110.00
-            And the splits total matches the transaction amount
+            And the total of the splits should match the transaction amount
 
         @id:2
         Scenario: Delete the first split
@@ -160,7 +160,7 @@ Feature: Transaction Splits
                 | -100.00 | Household |      |
                 | -10.00 | Snacks |      |
             And the transaction amount remains -110.00
-            And the splits total matches the transaction amount
+            And the total of the splits should match the transaction amount
 
         @id:3
         Scenario: Delete the second of two splits, leaving only one split
@@ -216,7 +216,7 @@ Feature: Transaction Splits
                 | Amount | Category | Memo     |
                 | 800.00 | Salary   | Base pay |
                 | 200.00 | Bonus    | Annual   |
-            And the splits total matches the transaction amount
+            And the total of the splits should match the transaction amount
 
         @id:2
         Scenario: Append uploaded splits to existing allocations and preserve workbook order
@@ -237,7 +237,7 @@ Feature: Transaction Splits
                 |  -50.00 | Deduction | Healthcare    |
                 |  100.00 | Bonus     | Performance   |
             And the transaction is balanced
-            And the splits total matches the transaction amount
+            And the total of the splits should match the transaction amount
 
         @id:3
         Scenario: Download the split upload template

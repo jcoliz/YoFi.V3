@@ -139,8 +139,8 @@ public class NavigationSteps(ITestContext _context)
     /// Retrieves the H1 heading from the BasePage model and performs
     /// an exact match assertion.
     /// </remarks>
-    [Then("page heading is {text}")]
-    public async Task PageHeadingIs(string text)
+    [Then("the page heading should be {text}")]
+    public async Task ThePageHeadingShouldBe(string text)
     {
         var pageModel = _context.GetOrCreatePage<BasePage>();
         await pageModel.ExpectPageHeadingAsync(text);

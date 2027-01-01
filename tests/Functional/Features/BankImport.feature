@@ -115,7 +115,7 @@ Feature: Bank Import
         Scenario: Accept all transactions clears import review
             Given I have uploaded an OFX file with 10 new transactions
             When I import the selected transactions
-            Then I should have seen a confirmation message indicating 10 transactions were accepted
+            Then I should see a confirmation message indicating 10 transactions were accepted
             And I should see 10 new transactions in the transaction list
             And import review queue should be empty
 

@@ -74,7 +74,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
    navigation before adopting this wording; do not merely move it to `Given`,
    since that would remove the stated action.
 
-7. **Use present-tense confirmation wording.**
+7. [X] **Use present-tense confirmation wording.**
    In [BankImport.feature](../Features/BankImport.feature#L118), consider
    `Then I should see a confirmation message indicating 10 transactions were accepted`
    instead of `Then I should have seen ...`. Check whether the implementation
@@ -112,7 +112,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     accurately describes the same actor. This aligns with nearby `I select`
     steps without requiring every navigation phrase in every feature to match.
 
-11. **Make the heading assertion read naturally.**
+11. [X] **Make the heading assertion read naturally.**
     In [Reports.feature](../Features/Reports.feature#L33), use
     `Then the page heading should be "Reports"` instead of
     `Then page heading is "Reports"`.
@@ -170,9 +170,11 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     Do not simply move an assertion past a later action if that changes what it
     verifies.
 
+> Yes, this is already flagged as problematic. That needs to be fixes.
+
 ### Transaction filtering
 
-18. **Use a plural setup phrase for multiple rows.**
+18. [X] **Use a plural setup phrase for multiple rows.**
     In [TransactionFiltering.feature](../Features/TransactionFiltering.feature#L22),
     and the other quick-search scenarios with multiple transaction rows, prefer
     `Given I have a workspace with the following transactions:` over
@@ -218,7 +220,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     `And I am on the transaction details page for that transaction`. This
     matches the terminology already used in transaction-record scenarios.
 
-23. **Clarify the balance invariant.**
+23. [X] **Clarify the balance invariant.**
     In [TransactionSplits.feature](../Features/TransactionSplits.feature#L34)
     and similar assertions, consider
     `And the total of the splits should match the transaction amount` instead of

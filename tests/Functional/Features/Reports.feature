@@ -30,7 +30,7 @@ Feature: Reports
     @category:smoke
     Scenario Outline: View a representative financial report
       When user visits the "Reports" page
-      Then page heading is "Reports"
+      Then the page heading should be "Reports"
       When I select the <Report> report
       Then the selected report should be <Report>
       Then the displayed report should be <Report>

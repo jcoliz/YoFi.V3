@@ -283,11 +283,11 @@ public class BankImportAssertionSteps(ITestContext context) : BankImportStepsBas
     }
 
     /// <summary>
-    /// Then I should have seen a confirmation message indicating {count} transactions were accepted
+    /// Then I should see a confirmation message indicating {count} transactions were accepted
     /// </summary>
-    [Then("I should have seen a confirmation message indicating {count} transactions were accepted")]
+    [Then("I should see a confirmation message indicating {count} transactions were accepted")]
     [Requires(ObjectStoreKeys.ImportStatisticsDto)]
-    public async Task IShouldHaveSeenAConfirmationMessageIndicatingTransactionsWereAccepted(int count)
+    public async Task IShouldSeeAConfirmationMessageIndicatingTransactionsWereAccepted(int count)
     {
         // Then: Get the actual statistics reported when we completed the import process from object store
         var actualStatistics = _context.ObjectStore.Get<ImportStatisticsDto>(ObjectStoreKeys.ImportStatisticsDto);
