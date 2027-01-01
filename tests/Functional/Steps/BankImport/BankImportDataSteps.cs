@@ -27,6 +27,7 @@ public class BankImportDataSteps(ITestContext context) : BankImportStepsBase(con
     /// - TestControlUser (username for Test Control setup)
     /// - CurrentWorkspace (workspace name)
     /// </remarks>
+    [Given("there are {count} transactions ready for import review, with {selectedCount} selected")]
     [Given("There are {count} transactions ready for import review, with {selectedCount} selected")]
     [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]

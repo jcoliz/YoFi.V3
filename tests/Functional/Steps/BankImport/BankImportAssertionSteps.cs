@@ -19,6 +19,7 @@ public class BankImportAssertionSteps(ITestContext context) : BankImportStepsBas
     /// Verifies that the import review page displays the expected number of transactions.
     /// </summary>
     /// <param name="count">The expected number of transactions.</param>
+    [Then("the page should display {count} transactions")]
     [Then("page should display {count} transactions")]
     [Then("I should see {count} transactions in the review list")]
     public async Task PageShouldDisplayTheTransactions(int count)

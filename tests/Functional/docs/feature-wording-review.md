@@ -56,7 +56,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
 
 ### Bank import
 
-5. **Add articles and consistent sentence case.**
+5. [X] **Add articles and consistent sentence case.**
    In [BankImport.feature](../Features/BankImport.feature#L22), use
    `Then the page should display 15 transactions` instead of
    `Then page should display 15 transactions`. At [line 28](../Features/BankImport.feature#L28),

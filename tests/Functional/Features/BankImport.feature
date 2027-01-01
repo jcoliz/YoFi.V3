@@ -19,18 +19,18 @@ Feature: Bank Import
                 | 2024012201 | 2024-01-22 | Rent Payment | -1200.00 |
             And I am on the import review page
             When I upload OFX file "checking-jan-2024.ofx"
-            Then page should display 15 transactions
+            Then the page should display 15 transactions
             And 12 transactions should be selected by default
             And 3 transactions should be deselected by default
 
         @id:3
         Scenario: User accepts selected transactions from import review
-            Given There are 15 transactions ready for import review, with 12 selected
+            Given there are 15 transactions ready for import review, with 12 selected
             And I am on the import review page
             When I import the selected transactions
             Then I should be redirected to transactions page
             And I should see 12 new transactions in the transaction list
-            And import review queue should be completely cleared
+            And the import review queue should be empty
 
         @pri:3
         @id:8
