@@ -47,6 +47,10 @@
 .PARAMETER Coverage
     Collect XPlat Code Coverage for every selected .NET test project.
 
+.PARAMETER Settings
+    Pass a .runsettings file to every selected .NET test project.
+    Relative paths are resolved from the directory where the script was invoked.
+
 .PARAMETER Quiet
     Minimize successful output. Test failures still print their output.
 
@@ -79,6 +83,11 @@
     Cleans and runs the unit test project with code coverage.
 
 .EXAMPLE
+    .\Run-Tests.ps1 -Functional -Settings tests\Functional\runsettings\container.runsettings
+
+    Runs functional tests using the specified runsettings file.
+
+.EXAMPLE
     .\Run-Tests.ps1 -Functional
 
     Checks Docker and runs functional tests against running containers.
@@ -95,10 +104,33 @@ param(
     [switch]$FrontEnd,
     [switch]$Coverage,
     [switch]$Quiet,
-    [string]$Filter
+    [string]$Filter,
+    [string]$Settings
 )
 
 $ErrorActionPreference = "Stop"
+
+if ($Coverage -and -not [string]::IsNullOrWhiteSpace($Settings)) {
+    throw "-Settings and -Coverage cannot be used together"
+}
+
+if (-not [string]::IsNullOrWhiteSpace($Settings)) {
+    $invocationDirectory = (Get-Location).ProviderPath
+    if (-not [System.IO.Path]::IsPathRooted($Settings)) {
+        $settingsPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath(
+            (Join-Path $invocationDirectory $Settings)
+        )
+    }
+    else {
+        $settingsPath = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Settings)
+    }
+
+    if (-not (Test-Path -LiteralPath $settingsPath -PathType Leaf)) {
+        throw "Settings file not found: $settingsPath"
+    }
+
+    $Settings = $settingsPath
+}
 
 if (-not $Unit -and -not $Integration -and -not $Application -and -not $Data -and -not $Controller -and -not $Functional -and -not $FrontEnd) {
     $Unit = $true
@@ -312,6 +344,9 @@ try {
         }
 
         $testArgs = @('test', $suite.Path)
+        if (-not [string]::IsNullOrWhiteSpace($Settings)) {
+            $testArgs += @('--settings', $Settings)
+        }
         if (-not [string]::IsNullOrWhiteSpace($Filter)) {
             $testArgs += @('--filter', $Filter)
         }
