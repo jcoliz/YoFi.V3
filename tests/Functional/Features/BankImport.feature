@@ -74,7 +74,7 @@ Feature: Bank Import
         @id:12
         Scenario: Select and deselect individual transactions
             Given I have uploaded an OFX file with 10 new transactions
-            And I am on the Import Review page
+            And I am on the import review page
             When I deselect 3 transactions
             Then I should see 7 transactions selected
             And I should see 3 transactions deselected
@@ -85,7 +85,7 @@ Feature: Bank Import
         @id:1
         Scenario: Review new transactions with no duplicates
             Given I have uploaded an OFX file with 10 new transactions
-            When I am on the Import Review page
+            When I navigate to the import review page
             Then all 10 transactions should be selected by default
         # Note there is no "marked as new" check here. if it's selected, that's sufficient.
 
@@ -106,7 +106,7 @@ Feature: Bank Import
         Scenario: Review transactions with exact duplicates
             Given I have 5 existing transactions in my workspace
             And I have uploaded an OFX file containing all the same transactions
-            When I am on the Import Review page
+            When I navigate to the import review page
             Then all 5 transactions should be deselected by default
             And no transactions should be highlighted for further review
 

@@ -66,7 +66,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
    `And import review queue should be completely cleared`; the latter also
    appears as “empty” elsewhere.
 
-6. **Make navigation an action rather than a state.**
+6. [X] **Make navigation an action rather than a state.**
    In the [new-transaction](../Features/BankImport.feature#L88) and
    [exact-duplicate](../Features/BankImport.feature#L109) scenarios, replace
    `When I am on the Import Review page` with
@@ -104,7 +104,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
 
 ### Reports
 
-10. **Use a consistent point of view for the principal actor.**
+10. [X] **Use a consistent point of view for the principal actor.**
     Step bodies should use first person for the scenario's principal actor:
     `When I visit the "Reports" page`, `And I selected the "Expenses" report`,
     and `Then I should see ...`. Reserve third-person or named actors for
