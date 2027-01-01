@@ -678,6 +678,101 @@ Feature: Define custom reports
     And page heading is "Reports"
 ```
 
+## Functional Test Support
+
+The custom-report isolation scenario requires an API-backed setup step rather than
+UI setup. Add a Test Control endpoint so functional tests can create an exact
+custom report in a specified test workspace without invoking the production
+custom-report endpoint as the behavior under test.
+
+### Test Control API
+
+Add this route to
+[`TestControlController`](../../../src/Controllers/TestControlController.cs):
+
+| Method | Route | Request | Success response | Errors |
+| --- | --- | --- | --- | --- |
+| POST | `/testcontrol/users/{username}/workspaces/{tenantKey:guid}/reports/custom/seed` | `CollectionRequest<CustomReportDefinitionEditDto>` | `201 IReadOnlyCollection<ReportDefinitionDto>` | 400 validation; 401/403 test-user/workspace access failure; 404 user or workspace |
+
+The action follows the existing transaction and payee-rule seed patterns:
+
+- Decorate with `[Authorize("TestControlTenantContext")]` so the Test Control
+  client can establish tenant context without a browser session.
+- Call the existing `ValidateUserWorkspaceAccessAsync` helper. Both the username
+  and workspace name must carry the `__TEST__` prefix, and the named user must
+  have a role in that workspace.
+- Inject `ReportsFeature` from services after tenant context has been resolved.
+- Let `CollectionRequestValidator<CustomReportDefinitionEditDto>` perform request
+  validation, then call `CreateCustomReportAsync` for each item.
+- Do not add test-only logic to the production `ReportsController` or bypass the
+  Application validation/normalization paths.
+- Log only the request count and committed count through the controller's
+  existing `[LoggerMessage]` pattern; do not log report names or scopes.
+
+Register
+`CollectionRequest<CustomReportDefinitionEditDto>` with
+`CollectionRequestValidator<CustomReportDefinitionEditDto>` in the Controllers
+service registration, alongside the existing transaction and payee-rule
+collection validators.
+
+The seed endpoint is create-only. Duplicate custom report IDs in the same
+workspace return the same validation failure as production creation. Each
+seeded definition uses the existing `ReportsFeature` audit timestamps and returns
+the production `ReportDefinitionDto`, including its stable `Key`.
+
+### Functional test client and step support
+
+Regenerate the checked-in Test Control OpenAPI/client as part of the normal
+frontend/API-client generation workflow. Do not edit the generated C# client.
+
+Add one functional setup step:
+
+```gherkin
+Given I have a custom report in "{workspaceName}":
+  | ID | Name | Category Scope | Category Column Header | Default Depth | Monthly Columns | Include Uncategorized | Sort Descending |
+```
+
+Required table fields are `ID`, `Name`, and `Category Scope`. The step supplies
+these defaults when omitted:
+
+| Field | Default |
+| --- | --- |
+| Category Column Header | `Category` when scope is `*`; otherwise the scope |
+| Default Depth | `1` |
+| Monthly Columns | `false` |
+| Include Uncategorized | `false` |
+| Sort Descending | `false` |
+
+The step:
+
+1. Resolves the tracked `__TEST__` workspace key from `ITestContext`.
+2. Uses the logged-in test user's stored username; if that user is not supplied
+   by the scenario, uses the current editor user used to own the workspace.
+3. Sends `TestControl_SeedCustomReportsAsync` with one or more
+   `CustomReportDefinitionEditDto` values.
+4. Records the returned custom report key/ID for cleanup and later UI assertions.
+5. Does not navigate or change the current frontend route.
+
+For the common “I have a custom report” phrase without a workspace name, use the
+current tracked workspace. The workspace-qualified phrase remains necessary for
+the isolation scenario, because that scenario owns more than one workspace.
+
+### Test Control integration tests
+
+Extend `TestControlControllerTests` with:
+
+| Test | Required contract |
+| --- | --- |
+| `SeedCustomReports_WithTestUserAccess_CreatesDefinitionsInTargetWorkspace` — “Given a test user and workspace, when valid custom reports are seeded, then typed definitions are returned and persisted only in that tenant.” | 201, `ReportDefinitionDto` fields and Key, real tenant-scoped persistence. |
+| `SeedCustomReports_InvalidDefinition_ReturnsValidationProblemWithoutPersistence` — “Given one invalid c-namespace/field value, when the request is sent, then 400 is returned and no report in the batch persists.” | Automatic collection validation and atomic no-write expectation. |
+| `SeedCustomReports_WithoutWorkspaceRole_ReturnsForbidden` — “Given a test user without a role in the target test workspace, when seeding is requested, then 403 is returned.” | Existing Test Control user/workspace access guard. |
+| `SeedCustomReports_NonTestResource_ReturnsForbidden` — “Given a user or workspace without the __TEST__ prefix, when seeding is requested, then 403 is returned.” | Prevent Test Control seeding of production-like resources. |
+
+The controller test must use the generated DTO contract and the same test user/
+workspace tracking helpers as precise transaction seeding. Workspace cleanup
+already removes the tenant and its cascaded `CustomReport` rows; no separate
+custom-report cleanup registry is required.
+
 ## Open Questions
 
 None. The requested decisions were resolved as follows:

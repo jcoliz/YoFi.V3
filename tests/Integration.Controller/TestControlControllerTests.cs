@@ -71,6 +71,99 @@ public class TestControlControllerTests
     }
 
     [Test]
+    public async Task SeedCustomReports_WithTestUserAccess_CreatesDefinitionsInTargetWorkspace()
+    {
+        using var factory = new BaseTestWebApplicationFactory();
+        var (username, tenantKey) = await CreateSeedWorkspaceAsync(factory);
+        var (_, otherTenantKey) = await CreateSeedWorkspaceAsync(factory);
+        using var client = CreateControlClient(factory);
+        var request = new CollectionRequest<CustomReportDefinitionEditDto>(
+            [new("c-personal-1", "Personal Detail", "Home", "Household", 2, true, false, true)]);
+        var path = $"/TestControl/users/{username}/workspaces/{tenantKey}/reports/custom/seed";
+
+        using var response = await client.PostAsJsonAsync(path, request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Created));
+        var reports = await response.Content.ReadFromJsonAsync<List<ReportDefinitionDto>>();
+        Assert.That(reports, Has.Count.EqualTo(1));
+        Assert.That(reports![0].Id, Is.EqualTo("c-personal-1"));
+        Assert.That(reports[0].Name, Is.EqualTo("Personal Detail"));
+        Assert.That(reports[0].Key, Is.Not.Null.And.Not.EqualTo(Guid.Empty));
+        Assert.That(reports[0].CategoryScope, Is.EqualTo("Home"));
+        Assert.That(reports[0].CategoryColumnHeader, Is.EqualTo("Household"));
+        Assert.That(reports[0].DefaultDepth, Is.EqualTo(2));
+        Assert.That(reports[0].HasMonthColumns, Is.True);
+        Assert.That(reports[0].SortDescending, Is.True);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenant = await db.Set<Tenant>().SingleAsync(t => t.Key == tenantKey);
+        var otherTenant = await db.Set<Tenant>().SingleAsync(t => t.Key == otherTenantKey);
+        var stored = await db.Set<CustomReport>()
+            .Where(r => r.TenantId == tenant.Id)
+            .ToListAsync();
+        Assert.That(stored, Has.Count.EqualTo(1));
+        Assert.That(stored[0].ReportId, Is.EqualTo("c-personal-1"));
+        Assert.That(await db.Set<CustomReport>().CountAsync(r => r.TenantId == otherTenant.Id), Is.Zero);
+    }
+
+    [Test]
+    public async Task SeedCustomReports_InvalidDefinition_ReturnsValidationProblemWithoutPersistence()
+    {
+        using var factory = new BaseTestWebApplicationFactory();
+        var (username, tenantKey) = await CreateSeedWorkspaceAsync(factory);
+        using var client = CreateControlClient(factory);
+        var request = new CollectionRequest<CustomReportDefinitionEditDto>(
+            [
+                new("c-valid-1", "Valid", "Home", "Category", 1, false, false, false),
+                new("invalid-id", "Invalid", "Home", "Category", 1, false, false, false)
+            ]);
+
+        using var response = await client.PostAsJsonAsync(
+            $"/TestControl/users/{username}/workspaces/{tenantKey}/reports/custom/seed",
+            request);
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest));
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.That(await db.Set<CustomReport>().CountAsync(r => r.Tenant!.Key == tenantKey), Is.Zero);
+    }
+
+    [Test]
+    public async Task SeedCustomReports_WithoutWorkspaceRole_ReturnsForbidden()
+    {
+        using var factory = new BaseTestWebApplicationFactory();
+        var (username, tenantKey) = await CreateSeedWorkspaceAsync(
+            factory, username: null, workspaceName: "__TEST__workspace", hasAccess: false);
+        using var client = CreateControlClient(factory);
+
+        using var response = await client.PostAsJsonAsync(
+            $"/TestControl/users/{username}/workspaces/{tenantKey}/reports/custom/seed",
+            new CollectionRequest<CustomReportDefinitionEditDto>(
+                [new("c-personal-1", "Personal", "Home", "Category", 1, false, false, false)]));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [TestCase("regular-user", "__TEST__workspace")]
+    [TestCase("__TEST__user", "regular-workspace")]
+    public async Task SeedCustomReports_NonTestResource_ReturnsForbidden(
+        string username, string workspaceName)
+    {
+        using var factory = new BaseTestWebApplicationFactory();
+        var (actualUsername, tenantKey) = await CreateSeedWorkspaceAsync(
+            factory, username, workspaceName);
+        using var client = CreateControlClient(factory);
+
+        using var response = await client.PostAsJsonAsync(
+            $"/TestControl/users/{actualUsername}/workspaces/{tenantKey}/reports/custom/seed",
+            new CollectionRequest<CustomReportDefinitionEditDto>(
+                [new("c-personal-1", "Personal", "Home", "Category", 1, false, false, false)]));
+
+        Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.Forbidden));
+    }
+
+    [Test]
     public async Task SeedPayeeRules_ValidRequest_ReturnsCreatedRulesInRequestedWorkspace()
     {
         using var factory = new BaseTestWebApplicationFactory();

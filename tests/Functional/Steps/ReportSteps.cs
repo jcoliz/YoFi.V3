@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Net;
 using YoFi.V3.Tests.Functional.Infrastructure;
+using YoFi.V3.Tests.Functional.Infrastructure.TestControl;
 using YoFi.V3.Tests.Functional.Pages;
 
 namespace YoFi.V3.Tests.Functional.Steps;
@@ -433,6 +435,79 @@ public class ReportSteps(ITestContext _context)
 
     #region Custom Reports
 
+    /// <summary>
+    /// Given the workspace has a custom report:
+    /// </summary>
+    /// <remarks>
+    /// Supports the following columns:
+    ///     | ID            | Name            | Category Scope |
+    ///     | c-personal-1  | Personal Detail | Home           |
+    /// </remarks>
+    [Given("the workspace has a custom report:")]
+    [Requires(ObjectStoreKeys.CurrentWorkspace)]
+    public async Task TheWorkspaceHasACustomReport(DataTable table)
+    {
+        var workspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
+        var workspaceKey = _context.GetWorkspaceKey(workspaceName);
+
+        string username;
+        if (_context.ObjectStore.Contains<string>(ObjectStoreKeys.LoggedInAs))
+        {
+            username = _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAs);
+        }
+        else if (_context.ObjectStore.Contains<string>(ObjectStoreKeys.PendingUserContext))
+        {
+            username = _context.ObjectStore.Get<string>(ObjectStoreKeys.PendingUserContext);
+        }
+        else
+        {
+            throw new InvalidOperationException(
+                "No logged-in or pending test user is available to seed the custom report.");
+        }
+
+        var items = table.Rows.Select(row =>
+        {
+            var scope = row.GetRequired("Category Scope");
+            var categoryHeader = row.GetOptional("Category Column Header")
+                ?? (scope == "*" ? "Category" : scope);
+
+            return new CustomReportDefinitionEditDto
+            {
+                Id = row.GetRequired("ID"),
+                Name = row.GetRequired("Name"),
+                CategoryScope = scope,
+                CategoryColumnHeader = categoryHeader,
+                DefaultDepth = row.GetOptional<int>("Default Depth") ?? 1,
+                HasMonthColumns = row.GetOptional<bool>("Monthly Columns") ?? false,
+                IncludesUncategorized = row.GetOptional<bool>("Include Uncategorized") ?? false,
+                SortDescending = row.GetOptional<bool>("Sort Descending") ?? false
+            };
+        }).ToList();
+
+        Assert.That(items, Is.Not.Empty, "At least one custom report row is required.");
+
+        ICollection<ReportDefinitionDto>? seeded = null;
+        try
+        {
+            seeded = await _context.TestControlClient.TestControl_SeedCustomReportsAsync(
+                username,
+                workspaceKey,
+                new CollectionRequestOfCustomReportDefinitionEditDto { Items = items });
+        }
+        catch (ApiException<ProblemDetails> ex)
+        {
+            Assert.Fail("Failed to seed custom report via Test Control API: " + ex.Result.Detail);
+        }
+
+        Assert.That(seeded, Has.Count.EqualTo(items.Count),
+            $"Expected to seed {items.Count} custom reports but seeded {seeded!.Count}");
+
+        foreach (var report in seeded)
+        {
+            Assert.That(report.Key, Is.Not.Null.And.Not.EqualTo(Guid.Empty));
+            Assert.That(report.Id, Is.EqualTo(items.First(item => item.Name == report.Name).Id));
+        }
+    }
 
     /// <summary>
     /// When I edit the current report as a custom report

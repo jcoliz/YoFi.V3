@@ -542,3 +542,15 @@ Feature: Reports
       And the report should include the category Utilities
       And the report should not include the category Dining
       And the report picker does not contain "Viewer Preview"
+
+    @id:3
+    Scenario: Custom reports are isolated by workspace
+      Given editor-user owns a workspace called "Personal Reports"
+      # NEW
+      And the workspace has a custom report:
+        | ID            | Name            | Category Scope |
+        | c-personal-1  | Personal Detail | Home           |
+      And editor-user owns a workspace called "Shared Reports"
+      When user visits the "Reports" page
+      And I select the "Shared Reports" workspace
+      Then the report picker does not contain "Personal Detail"

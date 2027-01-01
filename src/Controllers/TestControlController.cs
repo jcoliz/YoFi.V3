@@ -855,6 +855,64 @@ public partial class TestControlController(
     }
 
     /// <summary>
+    /// Seed custom report definitions in a workspace for a test user.
+    /// </summary>
+    [HttpPost("users/{username}/workspaces/{tenantKey:guid}/reports/custom/seed")]
+    [Authorize("TestControlTenantContext")]
+    [ProducesResponseType(typeof(IReadOnlyCollection<ReportDefinitionDto>), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> SeedCustomReports(
+        string username,
+        Guid tenantKey,
+        [FromBody] CollectionRequest<CustomReportDefinitionEditDto> request,
+        [FromServices] ReportsFeature reportsFeature)
+    {
+        LogStartingCount(request.Items.Count);
+
+        var validationResult = await ValidateUserWorkspaceAccessAsync(username, tenantKey);
+        if (validationResult != null)
+        {
+            return validationResult;
+        }
+
+        var reportIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var report in request.Items)
+        {
+            if (!reportIds.Add(report.Id.Trim()))
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Custom report validation failed",
+                    detail: $"A custom report with ID '{report.Id.Trim()}' already exists.");
+            }
+        }
+
+        var available = await reportsFeature.GetAvailableReportsAsync();
+        foreach (var report in request.Items)
+        {
+            if (available.Any(existing => existing.Id == report.Id.Trim()))
+            {
+                return Problem(
+                    statusCode: StatusCodes.Status400BadRequest,
+                    title: "Custom report validation failed",
+                    detail: $"A custom report with ID '{report.Id.Trim()}' already exists.");
+            }
+        }
+
+        var createdReports = new List<ReportDefinitionDto>();
+        foreach (var report in request.Items)
+        {
+            createdReports.Add(await reportsFeature.CreateCustomReportAsync(report));
+        }
+
+        LogOkCount(createdReports.Count);
+        return CreatedAtAction(nameof(SeedCustomReports), new { username, tenantKey }, createdReports);
+    }
+
+    /// <summary>
     /// Seed test import review transactions in a workspace for a user.
     /// </summary>
     /// <param name="username">The username (must include __TEST__ prefix) of the user.</param>

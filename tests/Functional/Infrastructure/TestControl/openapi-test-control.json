@@ -476,7 +476,7 @@
           "TestControl"
         ],
         "summary": "Seed test transactions in a workspace for a user.",
-        "description": "Validates that user has access to the workspace and both user and workspace have __TEST__ prefix.\nUses anonymous tenant access policy to allow unauthenticated seeding of test data.\nThe authorization handler sets the tenant context, and TenantContextMiddleware applies it\nbefore TransactionsFeature is injected via DI.\nReturns 403 if either username or workspace name lacks the prefix.",
+        "description": "Validates that user has access to the workspace and both user and workspace have __TEST__ prefix.\nUses the Test Control tenant-context policy to load the route tenant.\nThe authorization handler sets the tenant context, and TenantContextMiddleware applies it\nbefore TransactionsFeature is injected via DI.\nReturns 403 if either username or workspace name lacks the prefix.",
         "operationId": "TestControl_SeedTransactions",
         "parameters": [
           {
@@ -577,7 +577,7 @@
           "TestControl"
         ],
         "summary": "Seed precise test transactions in a workspace for a user.",
-        "description": "Validates that user has access to the workspace and both user and workspace have __TEST__ prefix.\nEach transaction in the collection is automatically validated by FluentValidation before this method executes.\nUses anonymous tenant access policy to allow unauthenticated seeding of test data.\nThe authorization handler sets the tenant context, and TenantContextMiddleware applies it\nbefore TransactionsFeature is injected via DI.\nReturns 403 if either username or workspace name lacks the prefix.\nReturns 400 if any transaction fails validation (automatic via FluentValidation).\nUnlike SeedTransactions which generates random transaction data, this endpoint accepts\nprecise transaction details provided by the caller.",
+        "description": "Validates that user has access to the workspace and both user and workspace have __TEST__ prefix.\nEach transaction in the collection is automatically validated by FluentValidation before this method executes.\nUses the Test Control tenant-context policy to load the route tenant.\nThe authorization handler sets the tenant context, and TenantContextMiddleware applies it\nbefore TransactionsFeature is injected via DI.\nReturns 403 if either username or workspace name lacks the prefix.\nReturns 400 if any transaction fails validation (automatic via FluentValidation).\nUnlike SeedTransactions which generates random transaction data, this endpoint accepts\nprecise transaction details provided by the caller.",
         "operationId": "TestControl_SeedTransactionsPrecise",
         "parameters": [
           {
@@ -900,13 +900,120 @@
         }
       }
     },
+    "/TestControl/users/{username}/workspaces/{tenantKey}/reports/custom/seed": {
+      "post": {
+        "tags": [
+          "TestControl"
+        ],
+        "summary": "Seed custom report definitions in a workspace for a test user.",
+        "operationId": "TestControl_SeedCustomReports",
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "x-position": 1
+          },
+          {
+            "name": "tenantKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "guid"
+            },
+            "x-position": 2
+          }
+        ],
+        "requestBody": {
+          "x-name": "request",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CollectionRequestOfCustomReportDefinitionEditDto"
+              }
+            }
+          },
+          "required": true,
+          "x-position": 3
+        },
+        "responses": {
+          "500": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ReportDefinitionDto"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/TestControl/users/{username}/workspaces/{tenantKey}/import/seed": {
       "post": {
         "tags": [
           "TestControl"
         ],
         "summary": "Seed test import review transactions in a workspace for a user.",
-        "description": "Validates that user has access to the workspace and both user and workspace have __TEST__ prefix.\nGenerates deterministic transaction data via ImportReviewFeature.SeedTestDataAsync().\nUses anonymous tenant access policy to allow unauthenticated seeding of test data.\nReturns 403 if either username or workspace name lacks the prefix.\nAll transactions are marked as New status. The first selectedCount transactions are marked as selected.",
+        "description": "Validates that user has access to the workspace and both user and workspace have __TEST__ prefix.\nGenerates deterministic transaction data via ImportReviewFeature.SeedTestDataAsync().\nUses the Test Control tenant-context policy to load the route tenant.\nReturns 403 if either username or workspace name lacks the prefix.\nAll transactions are marked as New status. The first selectedCount transactions are marked as selected.",
         "operationId": "TestControl_SeedImportReviewTransactions",
         "parameters": [
           {
@@ -1869,6 +1976,95 @@
           "category": {
             "type": "string",
             "description": "Category to assign when rule matches"
+          }
+        }
+      },
+      "ReportDefinitionDto": {
+        "type": "object",
+        "description": "Built-in or custom report metadata used to populate the report selector.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "defaultDepth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasMonthColumns": {
+            "type": "boolean"
+          },
+          "includesUncategorized": {
+            "type": "boolean"
+          },
+          "invertChartValues": {
+            "type": "boolean"
+          },
+          "isCustom": {
+            "type": "boolean"
+          },
+          "key": {
+            "type": "string",
+            "format": "guid",
+            "nullable": true
+          },
+          "categoryScope": {
+            "type": "string"
+          },
+          "categoryColumnHeader": {
+            "type": "string"
+          },
+          "sortDescending": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CollectionRequestOfCustomReportDefinitionEditDto": {
+        "type": "object",
+        "description": "Generic wrapper for collection requests that require validation of each item.",
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "type": "array",
+            "description": "The collection of items to validate.",
+            "items": {
+              "$ref": "#/components/schemas/CustomReportDefinitionEditDto"
+            }
+          }
+        }
+      },
+      "CustomReportDefinitionEditDto": {
+        "type": "object",
+        "description": "Validated input defining one custom report.",
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "categoryScope": {
+            "type": "string"
+          },
+          "categoryColumnHeader": {
+            "type": "string"
+          },
+          "defaultDepth": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "hasMonthColumns": {
+            "type": "boolean"
+          },
+          "includesUncategorized": {
+            "type": "boolean"
+          },
+          "sortDescending": {
+            "type": "boolean"
           }
         }
       },

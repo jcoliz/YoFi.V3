@@ -38,6 +38,7 @@ public static class ServiceCollectionExtensions
         // (Generic validators may not be auto-discovered by AddValidatorsFromAssemblyContaining)
         services.AddTransient<IValidator<CollectionRequest<TransactionEditDto>>, CollectionRequestValidator<TransactionEditDto>>();
         services.AddTransient<IValidator<CollectionRequest<PayeeMatchingRuleEditDto>>, CollectionRequestValidator<PayeeMatchingRuleEditDto>>();
+        services.AddTransient<IValidator<CollectionRequest<CustomReportDefinitionEditDto>>, CollectionRequestValidator<CustomReportDefinitionEditDto>>();
 
         // Add FluentValidation to ASP.NET Core model binding pipeline.
         // This causes automatic validation at the controller boundary BEFORE controller actions execute.
