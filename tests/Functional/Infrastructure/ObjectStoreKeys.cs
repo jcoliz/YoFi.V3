@@ -193,6 +193,11 @@ public static class ObjectStoreKeys
     public const string SelectedReport = "SelectedReport";
 
     /// <summary>
+    /// The most recently created report name, e.g. "Expenses Detail (Custom 1)"
+    /// </summary>
+    public const string CreatedReport = "CreatedReport";
+
+    /// <summary>
     /// The currently selected report year.
     /// </summary>
     public const string SelectedReportYear = "SelectedReportYear";

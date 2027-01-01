@@ -437,6 +437,8 @@ Feature: Reports
       Then the report should display a "doughnut" chart
       And the report table should remain visible
 
+    # TODO: When we have Rule background available, put this first step in the background.
+
     @id:2
     Scenario: View a mixed-sign annual report as a bar chart
       Given editor-user owns a workspace called "Report Charts"
@@ -481,3 +483,34 @@ Feature: Reports
       And I select report year range 2024 through 2025
       Then the report should display a "line" chart
       And the report table should remain visible
+
+  @category:story-2280
+  @category:report-custom
+  Rule: [User Can] Define custom reports
+
+    @id:1
+    @category:smoke
+    Scenario: Editor creates a custom report from a built-in report
+      Given editor-user owns a workspace called "Report Custom"
+      And the workspace has the following transactions:
+        | Date       | Payee       | Amount  | Category       |
+        | 2025-01-15 | Utility     | -100.00 | Home:Utilities |
+        | 2025-02-15 | Restaurant  | -40.00  | Food:Dining    |
+      And user visited the "Reports" page
+      And user selected the "Report Custom" workspace
+      And user selected report year 2025
+      And user selected the "Expenses" report
+      When I edit the current report as a custom report
+      And I set the custom report definition:
+        | Field                  | Value     |
+        | Name                   | Household |
+        | ID                     | c-home-1  |
+        | Category Scope         | Home      |
+        | Category Column Header | Household |
+      And I preview the custom report definition
+      And I save the custom report definition
+      Then the created report should be selected
+      And the created report should be displayed
+      And the report should include the category Utilities
+      And the report should not include the category Dining
+      And the report grand total should be -100

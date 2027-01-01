@@ -38,6 +38,15 @@ public class ReportsPage(IPage page) : BasePage(page)
     private string CategoryMonthDrilldownSelector => "[data-test-id='report-month-drilldown']";
     private ILocator MonthHeadingDrilldowns => ReportTable.GetByTestId("report-month-heading-drilldown");
     private ILocator AnnualGrandTotalDrilldown => ReportTable.GetByTestId("report-grand-total-drilldown");
+    private ILocator EditButton => Page.GetByTestId("edit-button");
+    private ILocator CustomReportEditor => Page.GetByTestId("custom-report-editor");
+    private ILocator CustomReportName => CustomReportEditor.GetByTestId("name");
+    private ILocator CustomReportId => CustomReportEditor.GetByTestId("report-id");
+    private ILocator CustomReportCategoryScope => CustomReportEditor.GetByTestId("category-scope");
+    private ILocator CustomReportCategoryHeader => CustomReportEditor.GetByTestId("category-header");
+    private ILocator CustomReportPreviewButton => CustomReportEditor.GetByTestId("preview-button");
+    private ILocator CustomReportSaveButton => CustomReportEditor.GetByTestId("save-button");
+    private ILocator CustomReportPreviewMarker => Page.GetByTestId("preview-marker");
 
     /// <summary>
     /// Navigates directly to the annual financial summary route and waits for it to load.
@@ -187,6 +196,52 @@ public class ReportsPage(IPage page) : BasePage(page)
     public async Task SelectReportDepthAsync(int depth)
     {
         await ReportDepthSelector.SelectOptionAsync(depth.ToString(CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Opens the editor for the currently selected report.
+    /// </summary>
+    public async Task EditCurrentReportAsync()
+    {
+        await Assertions.Expect(EditButton).ToBeEnabledAsync();
+        await EditButton.ClickAsync();
+        await Assertions.Expect(CustomReportEditor).ToBeVisibleAsync();
+    }
+
+    /// <summary>
+    /// Sets the custom report fields required by a test scenario.
+    /// </summary>
+    public async Task SetCustomReportDefinitionAsync(IReadOnlyDictionary<string, string> values)
+    {
+        await Assertions.Expect(CustomReportEditor).ToBeVisibleAsync();
+
+        await CustomReportName.FillAsync(values["Name"]);
+        await CustomReportId.FillAsync(values["ID"]);
+        await CustomReportCategoryScope.FillAsync(values["Category Scope"]);
+        await CustomReportCategoryHeader.FillAsync(values["Category Column Header"]);
+    }
+
+    /// <summary>
+    /// Previews the unsaved custom report definition and waits for the preview result.
+    /// </summary>
+    public async Task PreviewCustomReportAsync()
+    {
+        await Assertions.Expect(CustomReportPreviewButton).ToBeEnabledAsync();
+        await CustomReportPreviewButton.ClickAsync();
+        await Assertions.Expect(CustomReportPreviewMarker).ToBeVisibleAsync();
+        await Assertions.Expect(ReportTable).ToBeVisibleAsync();
+    }
+
+    /// <summary>
+    /// Saves the custom report definition and waits for the saved report route.
+    /// </summary>
+    public async Task SaveCustomReportAsync()
+    {
+        await Assertions.Expect(CustomReportSaveButton).ToBeEnabledAsync();
+        await CustomReportSaveButton.ClickAsync();
+        await Assertions.Expect(CustomReportEditor).ToBeHiddenAsync();
+        await Assertions.Expect(ReportResult).ToBeVisibleAsync();
+        await Assertions.Expect(ReportTable).ToBeVisibleAsync();
     }
 
     /// <summary>

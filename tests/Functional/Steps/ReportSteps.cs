@@ -18,6 +18,7 @@ public class ReportSteps(ITestContext _context)
     /// When I select the {Report} report
     /// </summary>
     [When("I select the {Report} report")]
+    [Given("user selected the {Report} report")]
     [Provides(ObjectStoreKeys.SelectedReport)]
     public async Task ISelectTheReport(string Report)
     {
@@ -30,6 +31,7 @@ public class ReportSteps(ITestContext _context)
     /// When I select the {WorkspaceName} workspace
     /// </summary>
     [When("I select the {WorkspaceName} workspace")]
+    [Given("user selected the {WorkspaceName} workspace")]
     public async Task ISelectTheWorkspace(string WorkspaceName)
     {
         var fullWorkspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
@@ -46,6 +48,7 @@ public class ReportSteps(ITestContext _context)
     /// When I select report year {Year}
     /// </summary>
     [When("I select report year {Year}")]
+    [Given("user selected report year {Year}")]
     [Provides(ObjectStoreKeys.SelectedReportYear)]
     public async Task ISelectReportYear(int Year)
     {
@@ -209,6 +212,18 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
+    /// Then the created report should be selected
+    /// </summary>
+    [Then("the created report should be selected")]
+    [Requires(ObjectStoreKeys.CreatedReport)]
+    public async Task TheExpectedReportShouldBeSelected()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        var expectedReport = _context.ObjectStore.Get<string>(ObjectStoreKeys.CreatedReport);
+        await page.ExpectSelectedReportAsync(expectedReport);
+    }
+
+    /// <summary>
     /// Then the displayed report should be {Report}
     /// </summary>
     [Then("the displayed report should be {Report}")]
@@ -216,6 +231,18 @@ public class ReportSteps(ITestContext _context)
     {
         var page = _context.GetOrCreatePage<ReportsPage>();
         await page.ExpectDisplayedReportAsync(Report);
+    }
+
+    /// <summary>
+    /// Then the created report should be displayed
+    /// </summary>
+    [Then("the created report should be displayed")]
+    [Requires(ObjectStoreKeys.CreatedReport)]
+    public async Task TheCreatedReportShouldBeDisplayed()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        var expectedReport = _context.ObjectStore.Get<string>(ObjectStoreKeys.CreatedReport);
+        await page.ExpectDisplayedReportAsync(expectedReport);
     }
 
     /// <summary>
@@ -403,5 +430,59 @@ public class ReportSteps(ITestContext _context)
         var selectedReportYear = int.Parse(_context.ObjectStore.Get<string>(ObjectStoreKeys.SelectedReportYear), CultureInfo.InvariantCulture);
         await page.ExpectYearAsync(selectedReportYear);
     }
+
+    #region Custom Reports
+
+
+    /// <summary>
+    /// When I edit the current report as a custom report
+    /// </summary>
+    [When("I edit the current report as a custom report")]
+    public async Task IEditTheCurrentReportAsACustomReport()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.EditCurrentReportAsync();
+    }
+
+    /// <summary>
+    /// When I set the custom report definition:
+    /// </summary>
+    [When("I set the custom report definition:")]
+    [Provides(ObjectStoreKeys.SelectedReport)]
+    [Provides(ObjectStoreKeys.CreatedReport)]
+    public async Task ISetTheCustomReportDefinition(DataTable table)
+    {
+        var values = table.Rows.ToDictionary(
+            row => row.GetRequired("Field"),
+            row => row.GetRequired("Value"));
+
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.SetCustomReportDefinitionAsync(values);
+
+        _context.ObjectStore.Add(ObjectStoreKeys.SelectedReport, values["Name"]);
+        _context.ObjectStore.Add(ObjectStoreKeys.CreatedReport, values["Name"]);
+    }
+
+    /// <summary>
+    /// When I preview the custom report definition
+    /// </summary>
+    [When("I preview the custom report definition")]
+    public async Task IPreviewTheCustomReportDefinition()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.PreviewCustomReportAsync();
+    }
+
+    /// <summary>
+    /// When I save the custom report definition
+    /// </summary>
+    [When("I save the custom report definition")]
+    public async Task ISaveTheCustomReportDefinition()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.SaveCustomReportAsync();
+    }
+
+    #endregion
 
 }
