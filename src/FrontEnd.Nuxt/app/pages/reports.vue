@@ -208,9 +208,11 @@ function retryMetadata() {
           :definitions="definitions"
           :years="years"
           :show-year-selector="!isMultiYear"
+          :show-edit-action="Boolean(selectedReportId)"
           :disabled="loading"
           @update:selected-report-id="reportContext.selectReport"
           @update:selected-year="reportContext.selectYear"
+          @edit-report="reportContext.requestEditReport"
         />
 
         <div

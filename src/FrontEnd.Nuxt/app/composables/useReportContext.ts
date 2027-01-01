@@ -13,8 +13,11 @@ export interface ReportContext {
   selectedYear: Ref<number | undefined>
   isMultiYear: Ref<boolean>
   ready: Ref<boolean>
+  /** Counter changed when the compact report edit action is requested. */
+  editRequest: Ref<number>
   /** Refreshes the tenant-scoped built-in and custom report catalog. */
   refreshCatalog: () => Promise<void>
+  requestEditReport: () => void
   selectReport: (reportId: string | null) => Promise<void>
   selectYear: (year: number) => Promise<void>
 }
@@ -35,6 +38,7 @@ export function provideReportContext(): ReportContext {
   const selectedYear = ref<number | undefined>()
   const isMultiYear = ref(false)
   const ready = ref(false)
+  const editRequest = ref(0)
   const reportsClient = useApiClient(ReportsClient)
 
   const context: ReportContext = {
@@ -47,6 +51,10 @@ export function provideReportContext(): ReportContext {
     selectedYear,
     isMultiYear,
     ready,
+    editRequest,
+    requestEditReport: () => {
+      editRequest.value++
+    },
     refreshCatalog: async () => {
       const key = tenantKey.value
       if (!key) {

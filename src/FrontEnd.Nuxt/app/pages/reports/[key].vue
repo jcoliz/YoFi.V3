@@ -39,6 +39,7 @@ const {
   isMultiYear,
   ready,
   refreshCatalog,
+  editRequest,
   selectReport,
 } = useReportContext()
 
@@ -66,14 +67,6 @@ const canEditReports = computed(() => {
   const role = preferences.getCurrentTenant?.role
   return role === TenantRole.Editor || role === TenantRole.Owner
 })
-const currentApiPeriodMode = computed(() =>
-  periodMode.value === 'annual'
-    ? ApiReportPeriodMode.Annual
-    : periodMode.value === 'months'
-      ? ApiReportPeriodMode.Months
-      : ApiReportPeriodMode.MultiYear,
-)
-
 watch(
   [ready, tenantKey, selectedYear, reportId],
   (current, previous) => {
@@ -95,6 +88,10 @@ watch(
 onBeforeUnmount(() => {
   requestVersion++
   isMultiYear.value = false
+})
+
+watch(editRequest, (count, previous) => {
+  if (count !== previous && count > 0 && definition.value) openEditor()
 })
 
 /** Loads the route-selected report and applies only that report's display preferences. */
@@ -179,6 +176,9 @@ function reloadCurrentReport() {
 async function previewDefinition(value: CustomReportDefinitionEditDto) {
   const key = tenantKey.value
   if (!key || previewing.value || saving.value) return
+  displayDepth.value = value.defaultDepth ?? displayDepth.value
+  periodMode.value = value.hasMonthColumns ? 'months' : 'annual'
+  isMultiYear.value = false
   const version = ++requestVersion
   previewing.value = true
   editorProblem.value = undefined
@@ -189,13 +189,10 @@ async function previewDefinition(value: CustomReportDefinitionEditDto) {
       key,
       new CustomReportPreviewDto({
         definition: value,
-        year: periodMode.value === 'multiYear' ? undefined : selectedYear.value,
+        year: selectedYear.value,
         displayDepth: displayDepth.value,
-        showMonths:
-          periodMode.value === 'annual' ? false : periodMode.value === 'months' ? true : undefined,
-        periodMode: currentApiPeriodMode.value,
-        startYear: periodMode.value === 'multiYear' ? startYear.value : undefined,
-        endYear: periodMode.value === 'multiYear' ? endYear.value : undefined,
+        showMonths: value.hasMonthColumns ?? false,
+        periodMode: value.hasMonthColumns ? ApiReportPeriodMode.Months : ApiReportPeriodMode.Annual,
       }),
     )
     if (version !== requestVersion) return
@@ -530,22 +527,6 @@ function retry() {
 
 <template>
   <section>
-    <div
-      v-if="definition"
-      class="d-flex justify-content-end mb-3"
-      data-test-id="report-actions"
-    >
-      <button
-        type="button"
-        class="btn btn-outline-primary"
-        :disabled="loading || previewing || saving || deleting"
-        data-test-id="edit-button"
-        @click="openEditor"
-      >
-        Edit Report
-      </button>
-    </div>
-
     <ReportsDisplayControls
       v-model:display-depth="displayDepth"
       v-model:period-mode="periodMode"

@@ -15,6 +15,8 @@ interface Props {
   selectedYear: number | undefined
   /** Whether the shared annual year selector should be visible. */
   showYearSelector?: boolean
+  /** Whether the selected report exposes the compact edit action. */
+  showEditAction?: boolean
   /** Disables both selectors during metadata refresh. */
   disabled?: boolean
 }
@@ -22,6 +24,7 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), {
   disabled: false,
   showYearSelector: true,
+  showEditAction: false,
 })
 
 const emit = defineEmits<{
@@ -29,6 +32,7 @@ const emit = defineEmits<{
   'update:selectedReportId': [string]
   /** Emitted when the shared workspace year changes. */
   'update:selectedYear': [number]
+  editReport: []
 }>()
 
 /** Emits the selected report route state. */
@@ -47,7 +51,17 @@ function updateYear(event: Event) {
     class="row g-3 mb-4"
     data-test-id="report-selection-controls"
   >
-    <div :class="props.showYearSelector ? 'col-md-9' : 'col-12'">
+    <div
+      :class="
+        props.showYearSelector
+          ? props.showEditAction
+            ? 'col-12 col-md-8'
+            : 'col-12 col-md-9'
+          : props.showEditAction
+            ? 'col'
+            : 'col-12'
+      "
+    >
       <label
         for="report-selection"
         class="form-label"
@@ -73,7 +87,7 @@ function updateYear(event: Event) {
     </div>
     <div
       v-if="props.showYearSelector"
-      class="col-md-3"
+      :class="props.showEditAction ? 'col' : 'col-12 col-md-3'"
     >
       <label
         for="report-year-selection"
@@ -96,6 +110,26 @@ function updateYear(event: Event) {
           {{ year }}
         </option>
       </select>
+    </div>
+    <div
+      v-if="showEditAction"
+      class="col-auto d-flex align-items-end"
+    >
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        :disabled="disabled"
+        data-test-id="edit-button"
+        aria-label="Edit report"
+        title="Edit report"
+        @click="emit('editReport')"
+      >
+        <FeatherIcon
+          icon="edit"
+          size="16"
+          aria-hidden="true"
+        />
+      </button>
     </div>
   </div>
 </template>
