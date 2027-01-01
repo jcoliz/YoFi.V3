@@ -348,8 +348,9 @@ in priority order.
 - [ ] Run the existing functional suite once: `.\scripts\Run-Tests.ps1 -Functional`. Fix any regression
       caused by the new frontend before adding scenarios.
 - [ ] Never run `Stop-Container.ps1` or a compose-down command.
-- [ ] This workflow does not use hot reload. After every frontend-only change, verify phase completeness by running `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`. **do not** run `pnpm` verification commands directly. This will also restart the containers to pick up the change in the system under test.
-
+- [ ] This workflow does not use hot reload. During scenario iteration, use
+      `.\scripts\Refresh-Container.ps1` after frontend changes rather than running the full frontend
+      verification after every minor change.
 
 Do not use Aspire hot reload or assume local source changes are live in the running containers.
 
@@ -377,6 +378,9 @@ commit, and wait for the user to commit before starting the next one.
       The generated name is in `tests/Functional/obj/GeneratedFiles/.../<Feature>.feature.g.cs`.
 - [ ] Iterate until this scenario passes. It is not necessary to re-run the full fixture or suite after
       every scenario.
+- [ ] After the scenario passes and before committing it, if any front end changes were made, run
+      `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`. **Do not** run `pnpm` verification
+      commands directly. Fix any failures and rerun the scenario if the fixes affect it.
 - [ ] Present the commit message to the user.
 - [ ] Wait for the user to commit before starting the next scenario.
 
