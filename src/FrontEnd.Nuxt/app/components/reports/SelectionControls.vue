@@ -2,7 +2,7 @@
 import type { ReportDefinitionDto } from '~/utils/apiclient'
 
 /**
- * Selects Summary or a built-in report and the shared workspace year.
+ * Selects Summary or a built-in/custom report and the shared workspace year.
  */
 interface Props {
   /** Ordered report options. */

@@ -1,8 +1,8 @@
 import type { InjectionKey, ComputedRef, Ref } from 'vue'
-import type { ReportDefinitionDto } from '~/utils/apiclient'
+import { ReportsClient, type ReportDefinitionDto } from '~/utils/apiclient'
 import { useUserPreferencesStore } from '~/stores/userPreferences'
 
-/** Shared report catalog, workspace-year, and route state for nested Reports pages. */
+/** Shared report catalog, workspace-year, period, and route state for nested Reports pages. */
 export interface ReportContext {
   tenantKey: ComputedRef<string>
   definitions: Ref<ReportDefinitionDto[]>
@@ -13,13 +13,15 @@ export interface ReportContext {
   selectedYear: Ref<number | undefined>
   isMultiYear: Ref<boolean>
   ready: Ref<boolean>
+  /** Refreshes the tenant-scoped built-in and custom report catalog. */
+  refreshCatalog: () => Promise<void>
   selectReport: (reportId: string | null) => Promise<void>
   selectYear: (year: number) => Promise<void>
 }
 
 const reportContextKey: InjectionKey<ReportContext> = Symbol('report-context')
 
-/** Provides report catalog, workspace-year, and route state to nested Reports pages. */
+/** Provides report catalog, workspace-year, period, route state, and catalog refresh. */
 export function provideReportContext(): ReportContext {
   const preferences = useUserPreferencesStore()
   const route = useRoute()
@@ -33,6 +35,7 @@ export function provideReportContext(): ReportContext {
   const selectedYear = ref<number | undefined>()
   const isMultiYear = ref(false)
   const ready = ref(false)
+  const reportsClient = useApiClient(ReportsClient)
 
   const context: ReportContext = {
     tenantKey,
@@ -44,6 +47,18 @@ export function provideReportContext(): ReportContext {
     selectedYear,
     isMultiYear,
     ready,
+    refreshCatalog: async () => {
+      const key = tenantKey.value
+      if (!key) {
+        definitions.value = []
+        return
+      }
+      const available = await reportsClient.getAvailableReports(key)
+      if (!Array.isArray(available) || available.some((definition) => !definition.id)) {
+        throw new Error('The report catalog has no valid report entries.')
+      }
+      definitions.value = available
+    },
     selectReport: async (reportId: string | null) => {
       const query = {
         ...route.query,
@@ -70,7 +85,7 @@ export function provideReportContext(): ReportContext {
   return context
 }
 
-/** Provides report catalog, workspace-year, and route state to nested Reports pages. */
+/** Uses shared report catalog, workspace-year, period, and route state. */
 export function useReportContext(): ReportContext {
   const context = inject(reportContextKey)
   if (!context) {

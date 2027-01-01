@@ -4,6 +4,7 @@
  */
 import {
   TenantDataAdminClient,
+  type DataImportIssueDto,
   type IProblemDetails,
   type TenantDataImportPreviewDto,
   type TenantDataImportResultDto,
@@ -33,6 +34,7 @@ const error = ref<IProblemDetails>()
 const showError = ref(false)
 const confirmError = ref<IProblemDetails>()
 const showConfirmError = ref(false)
+const confirmedIssues = ref<Array<{ worksheetName: string; issue: DataImportIssueDto }>>([])
 
 const busy = computed(() => previewing.value || importing.value)
 const worksheets = computed(() => preview.value?.worksheets ?? [])
@@ -87,6 +89,7 @@ function worksheetTestId(worksheet: { dataType?: string }): string {
 }
 
 function worksheetLabel(worksheet: { dataType?: string; worksheetName?: string }): string {
+  if (worksheet.dataType === 'CustomReports') return 'Custom reports'
   if (worksheet.dataType === 'PayeeMatchingRules') return 'Payee matching rules'
   if (worksheet.dataType === 'Transactions') return 'Transactions'
   if (worksheet.dataType === 'Splits') return 'Splits'
@@ -126,6 +129,7 @@ function selectFile(file?: File) {
   showError.value = false
   confirmError.value = undefined
   showConfirmError.value = false
+  confirmedIssues.value = []
 
   if (file && !file.name.toLowerCase().endsWith('.xlsx')) {
     selectedFile.value = undefined
@@ -210,6 +214,12 @@ async function importData() {
       workspaceKey,
       { data: file, fileName: file.name },
       sha256,
+    )
+    confirmedIssues.value = (importResult.worksheets ?? []).flatMap((worksheet) =>
+      (worksheet.issues ?? []).map((issue) => ({
+        worksheetName: worksheet.worksheetName ?? worksheet.dataType ?? 'Unknown worksheet',
+        issue,
+      })),
     )
     showConfirm.value = false
     const message = formatImportResult(importResult)
@@ -433,6 +443,24 @@ function downloadErrorReport() {
         >
           Import Data
         </button>
+      </div>
+
+      <div
+        v-if="confirmedIssues.length"
+        class="alert alert-warning mt-3"
+        data-test-id="import-result-row-issues"
+      >
+        <h6>Import completed with row issues</h6>
+        <ul class="small ps-3 mb-0">
+          <li
+            v-for="(entry, index) in confirmedIssues"
+            :key="`${entry.worksheetName}-${index}`"
+          >
+            {{ entry.worksheetName }}: Row {{ entry.issue.rowNumber
+            }}<span v-if="entry.issue.field">, {{ entry.issue.field }}</span
+            >: {{ entry.issue.message }}
+          </li>
+        </ul>
       </div>
     </div>
 

@@ -63,6 +63,7 @@ function showProblem(problem: IProblemDetails) {
 }
 
 function typeLabel(type: TenantDataExportTypeDto): string {
+  if (type.dataType === 'CustomReports') return 'Custom Reports'
   if (type.dataType === 'PayeeMatchingRules') return 'Payee Matching Rules'
   return type.worksheetName ?? type.dataType ?? 'Data'
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ReportsClient, type ReportDefinitionDto, type IProblemDetails } from '~/utils/apiclient'
+import { ReportsClient, type IProblemDetails } from '~/utils/apiclient'
 import { useUserPreferencesStore } from '~/stores/userPreferences'
 import { handleApiError } from '~/utils/errorHandler'
 import { provideReportContext } from '~/composables/useReportContext'
@@ -26,6 +26,7 @@ const {
   isMultiYear,
   selectedYear,
   ready,
+  refreshCatalog,
 } = reportContext
 
 const authenticatedReady = ref(false)
@@ -94,14 +95,11 @@ async function loadWorkspace() {
   }
 
   try {
-    const [available, availability] = await Promise.all([
-      reportsClient.getAvailableReports(key),
+    const [, availability] = await Promise.all([
+      refreshCatalog(),
       reportsClient.getAvailableYears(key),
     ])
     if (version !== requestVersion) return
-    if (!Array.isArray(available) || available.some((definition) => !definition.id)) {
-      throw new Error('The report catalog has no valid report entries.')
-    }
     if (
       !availability ||
       !Array.isArray(availability.years) ||
@@ -114,7 +112,6 @@ async function loadWorkspace() {
       throw new Error('The report year list has no valid default year.')
     }
 
-    definitions.value = available as ReportDefinitionDto[]
     years.value = [...availability.years].sort((left, right) => right - left)
     firstTransactionYear.value = availability.firstTransactionYear ?? undefined
     lastTransactionYear.value = availability.lastTransactionYear ?? undefined

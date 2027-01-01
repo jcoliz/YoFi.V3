@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import {
+  CustomReportDefinitionEditDto,
+  CustomReportPreviewDto,
   ReportPeriodMode as ApiReportPeriodMode,
   ReportsClient,
+  TenantRole,
   type IProblemDetails,
+  type ReportDefinitionDto,
   type ReportResultDto,
 } from '~/utils/apiclient'
 import { useUserPreferencesStore } from '~/stores/userPreferences'
@@ -15,7 +19,7 @@ import {
 import { useReportContext } from '~/composables/useReportContext'
 
 /**
- * Displays one built-in report selected by its route parameter.
+ * Loads, previews, and optionally edits one built-in or custom report.
  */
 definePageMeta({
   title: 'Report',
@@ -34,6 +38,8 @@ const {
   selectedYear,
   isMultiYear,
   ready,
+  refreshCatalog,
+  selectReport,
 } = useReportContext()
 
 const report = ref<ReportResultDto>()
@@ -44,9 +50,29 @@ const endYear = ref(0)
 const loading = ref(false)
 const error = ref<IProblemDetails>()
 const showError = ref(false)
+const editorOpen = ref(false)
+const draft = ref(new CustomReportDefinitionEditDto())
+const editorProblem = ref<IProblemDetails>()
+const previewing = ref(false)
+const saving = ref(false)
+const deleting = ref(false)
+const previewOnly = ref(false)
+const showDeleteDialog = ref(false)
 let requestVersion = 0
 
 const reportId = computed(() => (typeof route.params.key === 'string' ? route.params.key : ''))
+const definition = computed(() => definitions.value.find((item) => item.id === reportId.value))
+const canEditReports = computed(() => {
+  const role = preferences.getCurrentTenant?.role
+  return role === TenantRole.Editor || role === TenantRole.Owner
+})
+const currentApiPeriodMode = computed(() =>
+  periodMode.value === 'annual'
+    ? ApiReportPeriodMode.Annual
+    : periodMode.value === 'months'
+      ? ApiReportPeriodMode.Months
+      : ApiReportPeriodMode.MultiYear,
+)
 
 watch(
   [ready, tenantKey, selectedYear, reportId],
@@ -72,6 +98,7 @@ async function loadReport() {
   const year = selectedYear.value
   const id = reportId.value
   report.value = undefined
+  previewOnly.value = false
   error.value = undefined
   showError.value = false
   loading.value = true
@@ -81,6 +108,198 @@ async function loadReport() {
     return
   }
 
+  await continueLoadReport(version, key, year, id)
+}
+
+/** Creates a normalized editable DTO from catalog metadata. */
+function editableDefinition(source: ReportDefinitionDto): CustomReportDefinitionEditDto {
+  return new CustomReportDefinitionEditDto({
+    id: source.id ?? '',
+    name: source.name ?? '',
+    categoryScope: source.categoryScope ?? '*',
+    categoryColumnHeader: source.categoryColumnHeader ?? 'Category',
+    defaultDepth: source.defaultDepth ?? 1,
+    hasMonthColumns: source.hasMonthColumns ?? false,
+    includesUncategorized: source.includesUncategorized ?? true,
+    sortDescending: source.sortDescending ?? false,
+  })
+}
+
+/** Generates the next custom ID for a built-in report base. */
+function nextCustomReportNumber(baseId: string): number {
+  const pattern = new RegExp(`^c-${baseId}-(\\d+)$`, 'i')
+  return (
+    definitions.value.reduce((highest, item) => {
+      const match = pattern.exec(item.id ?? '')
+      const number = match ? Number(match[1]) : 0
+      return Number.isInteger(number) ? Math.max(highest, number) : highest
+    }, 0) + 1
+  )
+}
+
+/** Opens a draft copied from a saved custom report or derived from a built-in. */
+function openEditor() {
+  const source = definition.value
+  if (!source) return
+  const next = editableDefinition(source)
+  if (!source.isCustom) {
+    const number = nextCustomReportNumber(source.id ?? 'report')
+    next.id = `c-${source.id}-${number}`
+    next.name = `${source.name} (Custom ${number})`
+  }
+  draft.value = next
+  editorProblem.value = undefined
+  editorOpen.value = true
+}
+
+/** Closes the editor and restores the last saved result. */
+function closeEditor() {
+  editorOpen.value = false
+  editorProblem.value = undefined
+  showDeleteDialog.value = false
+  void loadReport()
+}
+
+/** Calculates an unsaved report definition using the current period controls. */
+async function previewDefinition(value: CustomReportDefinitionEditDto) {
+  const key = tenantKey.value
+  if (!key || previewing.value || saving.value) return
+  previewing.value = true
+  editorProblem.value = undefined
+  error.value = undefined
+  showError.value = false
+  try {
+    const result = await reportsClient.previewCustomReport(
+      key,
+      new CustomReportPreviewDto({
+        definition: value,
+        year: periodMode.value === 'multiYear' ? undefined : selectedYear.value,
+        displayDepth: displayDepth.value,
+        showMonths:
+          periodMode.value === 'annual' ? false : periodMode.value === 'months' ? true : undefined,
+        periodMode: currentApiPeriodMode.value,
+        startYear: periodMode.value === 'multiYear' ? startYear.value : undefined,
+        endYear: periodMode.value === 'multiYear' ? endYear.value : undefined,
+      }),
+    )
+    report.value = result
+    previewOnly.value = true
+    draft.value = value
+  } catch (err) {
+    const problem = handleApiError(err, 'Preview Failed', 'Failed to preview custom report')
+    if (problem.status === 400) {
+      editorProblem.value = problem
+    } else {
+      error.value = problem
+      showError.value = true
+    }
+  } finally {
+    previewing.value = false
+  }
+}
+
+/** Persists a custom definition, refreshes the catalog, and routes to its returned ID. */
+async function saveDefinition(value: CustomReportDefinitionEditDto) {
+  const key = tenantKey.value
+  const source = definition.value
+  if (!key || !canEditReports.value || saving.value || previewing.value) return
+  saving.value = true
+  editorProblem.value = undefined
+  error.value = undefined
+  showError.value = false
+  try {
+    const saved =
+      source?.isCustom && source.key
+        ? await reportsClient.updateCustomReport(source.key, key, value)
+        : await reportsClient.createCustomReport(key, value)
+    await refreshCatalog()
+    editorOpen.value = false
+    previewOnly.value = false
+    const savedId = saved.id ?? ''
+    if (!savedId) throw new Error('The saved custom report did not include an ID.')
+    if (savedId === reportId.value) {
+      await loadReport()
+    } else {
+      await selectReport(savedId)
+    }
+  } catch (err) {
+    const problem = handleApiError(err, 'Save Failed', 'Failed to save custom report')
+    if (problem.status === 400) {
+      editorProblem.value = problem
+    } else {
+      error.value = problem
+      showError.value = true
+      if (problem.status === 404) {
+        editorOpen.value = false
+        try {
+          await refreshCatalog()
+        } catch {
+          // The refresh error is represented by the existing save problem.
+        }
+      }
+    }
+  } finally {
+    saving.value = false
+  }
+}
+
+/** Restores the last catalog definition and closes preview-only state. */
+function revertDefinition() {
+  const source = definition.value
+  if (source) draft.value = editableDefinition(source)
+  editorProblem.value = undefined
+  previewOnly.value = false
+  void loadReport()
+}
+
+/** Permanently deletes the selected custom report. */
+async function deleteDefinition() {
+  const key = tenantKey.value
+  const customKey = definition.value?.key
+  if (!key || !customKey || !canEditReports.value || deleting.value) return
+  deleting.value = true
+  error.value = undefined
+  showError.value = false
+  try {
+    await reportsClient.deleteCustomReport(customKey, key)
+    await refreshCatalog()
+    showDeleteDialog.value = false
+    editorOpen.value = false
+    previewOnly.value = false
+    await selectReport(null)
+  } catch (err) {
+    const problem = handleApiError(err, 'Delete Failed', 'Failed to delete custom report')
+    error.value = problem
+    showError.value = true
+    if (problem.status === 404) {
+      editorOpen.value = false
+      showDeleteDialog.value = false
+      try {
+        await refreshCatalog()
+      } catch {
+        // The refresh error is represented by the existing delete problem.
+      }
+    }
+  } finally {
+    deleting.value = false
+  }
+}
+
+/** Refreshes stale report state after a conflict or not-found response. */
+async function retryDefinitionRequest() {
+  try {
+    await refreshCatalog()
+    editorOpen.value = false
+    error.value = undefined
+    showError.value = false
+    await loadReport()
+  } catch (err) {
+    error.value = handleApiError(err, 'Refresh Failed', 'Failed to refresh the report catalog')
+    showError.value = true
+  }
+}
+
+async function continueLoadReport(version: number, key: string, year: number, id: string) {
   const definition = definitions.value.find((item) => item.id === id)
   if (!definition) {
     error.value = handleApiError(
@@ -293,6 +512,22 @@ function retry() {
 
 <template>
   <section>
+    <div
+      v-if="definition"
+      class="d-flex justify-content-end mb-3"
+      data-test-id="report-actions"
+    >
+      <button
+        type="button"
+        class="btn btn-outline-primary"
+        :disabled="loading || previewing || saving || deleting"
+        data-test-id="edit-button"
+        @click="openEditor"
+      >
+        Edit Report
+      </button>
+    </div>
+
     <ReportsDisplayControls
       v-model:display-depth="displayDepth"
       v-model:period-mode="periodMode"
@@ -305,6 +540,21 @@ function retry() {
       @update:start-year="updateStartYear"
       @update:end-year="updateEndYear"
       @reset="resetDisplaySettings"
+    />
+
+    <ReportsDefinitionEditor
+      v-if="editorOpen"
+      v-model:model-value="draft"
+      :is-custom="definition?.isCustom === true"
+      :can-save="canEditReports"
+      :loading="previewing"
+      :saving="saving"
+      :problem="editorProblem"
+      @preview="previewDefinition"
+      @save="saveDefinition"
+      @revert="revertDefinition"
+      @delete="showDeleteDialog = true"
+      @cancel="closeEditor"
     />
 
     <ErrorDisplay
@@ -338,6 +588,13 @@ function retry() {
             : report.year
         }}
       </h2>
+      <div
+        v-if="previewOnly"
+        class="alert alert-warning"
+        data-test-id="preview-marker"
+      >
+        Preview &mdash; not saved
+      </div>
       <ReportsVisualization :report="report" />
     </section>
 
@@ -346,9 +603,16 @@ function retry() {
       type="button"
       class="btn btn-secondary"
       data-test-id="retry"
-      @click="retry"
+      @click="error?.status === 404 || error?.status === 409 ? retryDefinitionRequest() : retry()"
     >
       Retry
     </button>
+
+    <ReportsDeleteCustomDialog
+      v-model:show="showDeleteDialog"
+      :report-name="definition?.name ?? 'Custom report'"
+      :loading="deleting"
+      @confirm="deleteDefinition"
+    />
   </section>
 </template>
