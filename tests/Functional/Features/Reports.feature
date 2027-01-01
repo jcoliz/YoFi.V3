@@ -523,12 +523,12 @@ Feature: Reports
         | 2025-01-15 | Utility     | -100.00 | Home:Utilities |
         | 2025-02-15 | Restaurant  | -40.00  | Food:Dining    |
       And "viewer" can view data in this workspace
-      When I switch to user "viewer"
-      And user visits the "Reports" page
-      And I select the "Report Custom" workspace
-      And I select report year 2025
-      And I select the "Expenses" report
-      And I edit the current report as a custom report
+      And I switched to user "viewer"
+      And user visited the "Reports" page
+      And user selected the "Report Custom" workspace
+      And user selected report year 2025
+      And user selected the "Expenses" report
+      When I edit the current report as a custom report
       And I set the custom report definition:
         | Field                  | Value          |
         | Name                   | Viewer Preview |
