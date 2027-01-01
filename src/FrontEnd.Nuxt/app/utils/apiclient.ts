@@ -1517,7 +1517,7 @@ export class ReportsClient {
     }
 
     /**
-     * Lists the built-in report definitions available to the tenant.
+     * Lists built-in and custom report definitions available to the tenant.
      */
     getAvailableReports(tenantKey: string): Promise<ReportDefinitionDto[]> {
         let url_ = this.baseUrl + "/api/tenant/{tenantKey}/reports/available";
@@ -1582,6 +1582,326 @@ export class ReportsClient {
             });
         }
         return Promise.resolve<ReportDefinitionDto[]>(null as any);
+    }
+
+    /**
+     * Calculates an unsaved custom report definition without persisting it.
+     * @param preview Unsaved custom report definition and report-period inputs.
+     */
+    previewCustomReport(tenantKey: string, preview: CustomReportPreviewDto): Promise<ReportResultDto> {
+        let url_ = this.baseUrl + "/api/tenant/{tenantKey}/reports/preview";
+        if (tenantKey === undefined || tenantKey === null)
+            throw new globalThis.Error("The parameter 'tenantKey' must be defined.");
+        url_ = url_.replace("{tenantKey}", encodeURIComponent("" + tenantKey));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(preview);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processPreviewCustomReport(_response);
+        });
+    }
+
+    protected processPreviewCustomReport(response: Response): Promise<ReportResultDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ReportResultDto.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 500) {
+            return response.text().then((_responseText) => {
+            let result500: any = null;
+            let resultData500 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result500 = ProblemDetails.fromJS(resultData500);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result500);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReportResultDto>(null as any);
+    }
+
+    /**
+     * Creates a custom report definition in the current tenant.
+     * @param tenantKey The tenant workspace route key.
+     * @param report The custom report definition to create.
+     */
+    createCustomReport(tenantKey: string, report: CustomReportDefinitionEditDto): Promise<ReportDefinitionDto> {
+        let url_ = this.baseUrl + "/api/tenant/{tenantKey}/reports/custom";
+        if (tenantKey === undefined || tenantKey === null)
+            throw new globalThis.Error("The parameter 'tenantKey' must be defined.");
+        url_ = url_.replace("{tenantKey}", encodeURIComponent("" + tenantKey));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(report);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processCreateCustomReport(_response);
+        });
+    }
+
+    protected processCreateCustomReport(response: Response): Promise<ReportDefinitionDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 201) {
+            return response.text().then((_responseText) => {
+            let result201: any = null;
+            let resultData201 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result201 = ReportDefinitionDto.fromJS(resultData201);
+            return result201;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ProblemDetails.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 500) {
+            return response.text().then((_responseText) => {
+            let result500: any = null;
+            let resultData500 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result500 = ProblemDetails.fromJS(resultData500);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result500);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReportDefinitionDto>(null as any);
+    }
+
+    /**
+     * Updates a custom report definition in the current tenant.
+     * @param key Stable custom report key.
+     * @param report The updated custom report definition.
+     */
+    updateCustomReport(key: string, tenantKey: string, report: CustomReportDefinitionEditDto): Promise<ReportDefinitionDto> {
+        let url_ = this.baseUrl + "/api/tenant/{tenantKey}/reports/custom/{key}";
+        if (key === undefined || key === null)
+            throw new globalThis.Error("The parameter 'key' must be defined.");
+        url_ = url_.replace("{key}", encodeURIComponent("" + key));
+        if (tenantKey === undefined || tenantKey === null)
+            throw new globalThis.Error("The parameter 'tenantKey' must be defined.");
+        url_ = url_.replace("{tenantKey}", encodeURIComponent("" + tenantKey));
+        url_ = url_.replace(/[?&]$/, "");
+
+        const content_ = JSON.stringify(report);
+
+        let options_: RequestInit = {
+            body: content_,
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                "Accept": "application/json"
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processUpdateCustomReport(_response);
+        });
+    }
+
+    protected processUpdateCustomReport(response: Response): Promise<ReportDefinitionDto> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 200) {
+            return response.text().then((_responseText) => {
+            let result200: any = null;
+            let resultData200 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result200 = ReportDefinitionDto.fromJS(resultData200);
+            return result200;
+            });
+        } else if (status === 400) {
+            return response.text().then((_responseText) => {
+            let result400: any = null;
+            let resultData400 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result400 = ProblemDetails.fromJS(resultData400);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result400);
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ProblemDetails.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 500) {
+            return response.text().then((_responseText) => {
+            let result500: any = null;
+            let resultData500 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result500 = ProblemDetails.fromJS(resultData500);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result500);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<ReportDefinitionDto>(null as any);
+    }
+
+    /**
+     * Permanently deletes a custom report definition from the current tenant.
+     * @param key Stable custom report key.
+     */
+    deleteCustomReport(key: string, tenantKey: string): Promise<void> {
+        let url_ = this.baseUrl + "/api/tenant/{tenantKey}/reports/custom/{key}";
+        if (key === undefined || key === null)
+            throw new globalThis.Error("The parameter 'key' must be defined.");
+        url_ = url_.replace("{key}", encodeURIComponent("" + key));
+        if (tenantKey === undefined || tenantKey === null)
+            throw new globalThis.Error("The parameter 'tenantKey' must be defined.");
+        url_ = url_.replace("{tenantKey}", encodeURIComponent("" + tenantKey));
+        url_ = url_.replace(/[?&]$/, "");
+
+        let options_: RequestInit = {
+            method: "DELETE",
+            headers: {
+            }
+        };
+
+        return this.http.fetch(url_, options_).then((_response: Response) => {
+            return this.processDeleteCustomReport(_response);
+        });
+    }
+
+    protected processDeleteCustomReport(response: Response): Promise<void> {
+        const status = response.status;
+        let _headers: any = {}; if (response.headers && response.headers.forEach) { response.headers.forEach((v: any, k: any) => _headers[k] = v); };
+        if (status === 204) {
+            return response.text().then((_responseText) => {
+            return;
+            });
+        } else if (status === 401) {
+            return response.text().then((_responseText) => {
+            let result401: any = null;
+            let resultData401 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result401 = ProblemDetails.fromJS(resultData401);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result401);
+            });
+        } else if (status === 403) {
+            return response.text().then((_responseText) => {
+            let result403: any = null;
+            let resultData403 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result403 = ProblemDetails.fromJS(resultData403);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result403);
+            });
+        } else if (status === 404) {
+            return response.text().then((_responseText) => {
+            let result404: any = null;
+            let resultData404 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result404 = ProblemDetails.fromJS(resultData404);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result404);
+            });
+        } else if (status === 409) {
+            return response.text().then((_responseText) => {
+            let result409: any = null;
+            let resultData409 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result409 = ProblemDetails.fromJS(resultData409);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result409);
+            });
+        } else if (status === 500) {
+            return response.text().then((_responseText) => {
+            let result500: any = null;
+            let resultData500 = _responseText === "" ? null : JSON.parse(_responseText, this.jsonParseReviver);
+            result500 = ProblemDetails.fromJS(resultData500);
+            return throwException("A server side error occurred.", status, _responseText, _headers, result500);
+            });
+        } else if (status !== 200 && status !== 204) {
+            return response.text().then((_responseText) => {
+            return throwException("An unexpected server error occurred.", status, _responseText, _headers);
+            });
+        }
+        return Promise.resolve<void>(null as any);
     }
 
     /**
@@ -1717,8 +2037,8 @@ export class ReportsClient {
     }
 
     /**
-     * Gets the selected built-in report for a calendar year with optional display overrides.
-     * @param reportId Stable identifier of a built-in report.
+     * Gets the selected built-in or custom report for a calendar year with optional display overrides.
+     * @param reportId Stable identifier of a built-in or custom report.
      * @param year (optional) Calendar year to report, defaulting to the current UTC year.
      * @param displayDepth (optional) Number of category levels below the report filter root.
      * @param showMonths (optional) Whether monthly amounts and month columns are included.
@@ -7093,7 +7413,7 @@ export interface IPayeeMatchingRuleCreateDto extends IPayeeMatchingRuleEditDto {
     applyToUncategorizedTransactions?: boolean;
 }
 
-/** Built-in report metadata used to populate the report selector. */
+/** Built-in or custom report metadata used to populate the report selector. */
 export class ReportDefinitionDto implements IReportDefinitionDto {
     id?: string;
     name?: string;
@@ -7101,6 +7421,11 @@ export class ReportDefinitionDto implements IReportDefinitionDto {
     hasMonthColumns?: boolean;
     includesUncategorized?: boolean;
     invertChartValues?: boolean;
+    isCustom?: boolean;
+    key?: string | undefined;
+    categoryScope?: string;
+    categoryColumnHeader?: string;
+    sortDescending?: boolean;
 
     constructor(data?: IReportDefinitionDto) {
         if (data) {
@@ -7119,6 +7444,11 @@ export class ReportDefinitionDto implements IReportDefinitionDto {
             this.hasMonthColumns = _data["hasMonthColumns"];
             this.includesUncategorized = _data["includesUncategorized"];
             this.invertChartValues = _data["invertChartValues"];
+            this.isCustom = _data["isCustom"];
+            this.key = _data["key"];
+            this.categoryScope = _data["categoryScope"];
+            this.categoryColumnHeader = _data["categoryColumnHeader"];
+            this.sortDescending = _data["sortDescending"];
         }
     }
 
@@ -7137,11 +7467,16 @@ export class ReportDefinitionDto implements IReportDefinitionDto {
         data["hasMonthColumns"] = this.hasMonthColumns;
         data["includesUncategorized"] = this.includesUncategorized;
         data["invertChartValues"] = this.invertChartValues;
+        data["isCustom"] = this.isCustom;
+        data["key"] = this.key;
+        data["categoryScope"] = this.categoryScope;
+        data["categoryColumnHeader"] = this.categoryColumnHeader;
+        data["sortDescending"] = this.sortDescending;
         return data;
     }
 }
 
-/** Built-in report metadata used to populate the report selector. */
+/** Built-in or custom report metadata used to populate the report selector. */
 export interface IReportDefinitionDto {
     id?: string;
     name?: string;
@@ -7149,195 +7484,11 @@ export interface IReportDefinitionDto {
     hasMonthColumns?: boolean;
     includesUncategorized?: boolean;
     invertChartValues?: boolean;
-}
-
-/** Available calendar years for the current tenant's reports and the backend-selected default. */
-export class ReportYearsDto implements IReportYearsDto {
-    /** Distinct transaction years plus the current UTC year, sorted newest first. */
-    years!: number[];
-    /** The current UTC year, always included in Years. */
-    defaultYear!: number;
-    /** Earliest committed transaction year, or null when the tenant has no transactions. */
-    firstTransactionYear?: number | undefined;
-    /** Latest committed transaction year, or null when the tenant has no transactions. */
-    lastTransactionYear?: number | undefined;
-
-    constructor(data?: IReportYearsDto) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-        if (!data) {
-            this.years = [];
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            if (Array.isArray(_data["years"])) {
-                this.years = [] as any;
-                for (let item of _data["years"])
-                    this.years!.push(item);
-            }
-            this.defaultYear = _data["defaultYear"];
-            this.firstTransactionYear = _data["firstTransactionYear"];
-            this.lastTransactionYear = _data["lastTransactionYear"];
-        }
-    }
-
-    static fromJS(data: any): ReportYearsDto {
-        data = typeof data === 'object' ? data : {};
-        let result = new ReportYearsDto();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        if (Array.isArray(this.years)) {
-            data["years"] = [];
-            for (let item of this.years)
-                data["years"].push(item);
-        }
-        data["defaultYear"] = this.defaultYear;
-        data["firstTransactionYear"] = this.firstTransactionYear;
-        data["lastTransactionYear"] = this.lastTransactionYear;
-        return data;
-    }
-}
-
-/** Available calendar years for the current tenant's reports and the backend-selected default. */
-export interface IReportYearsDto {
-    /** Distinct transaction years plus the current UTC year, sorted newest first. */
-    years: number[];
-    /** The current UTC year, always included in Years. */
-    defaultYear: number;
-    /** Earliest committed transaction year, or null when the tenant has no transactions. */
-    firstTransactionYear?: number | undefined;
-    /** Latest committed transaction year, or null when the tenant has no transactions. */
-    lastTransactionYear?: number | undefined;
-}
-
-/** An annual financial summary grouped into the left and right presentation columns. */
-export class ReportSummaryResultDto implements IReportSummaryResultDto {
-    year?: number;
-    leftSections?: ReportSummarySectionDto[];
-    rightSections?: ReportSummarySectionDto[];
-
-    constructor(data?: IReportSummaryResultDto) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.year = _data["year"];
-            if (Array.isArray(_data["leftSections"])) {
-                this.leftSections = [] as any;
-                for (let item of _data["leftSections"])
-                    this.leftSections!.push(ReportSummarySectionDto.fromJS(item));
-            }
-            if (Array.isArray(_data["rightSections"])) {
-                this.rightSections = [] as any;
-                for (let item of _data["rightSections"])
-                    this.rightSections!.push(ReportSummarySectionDto.fromJS(item));
-            }
-        }
-    }
-
-    static fromJS(data: any): ReportSummaryResultDto {
-        data = typeof data === 'object' ? data : {};
-        let result = new ReportSummaryResultDto();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["year"] = this.year;
-        if (Array.isArray(this.leftSections)) {
-            data["leftSections"] = [];
-            for (let item of this.leftSections)
-                data["leftSections"].push(item ? item.toJSON() : undefined as any);
-        }
-        if (Array.isArray(this.rightSections)) {
-            data["rightSections"] = [];
-            for (let item of this.rightSections)
-                data["rightSections"].push(item ? item.toJSON() : undefined as any);
-        }
-        return data;
-    }
-}
-
-/** An annual financial summary grouped into the left and right presentation columns. */
-export interface IReportSummaryResultDto {
-    year?: number;
-    leftSections?: ReportSummarySectionDto[];
-    rightSections?: ReportSummarySectionDto[];
-}
-
-/** One report-backed or calculated table displayed in the financial summary. */
-export class ReportSummarySectionDto implements IReportSummarySectionDto {
-    id?: string;
-    name?: string;
-    detailReportId?: string | undefined;
-    isCalculated?: boolean;
-    percentageLabel?: string;
-    report?: ReportResultDto;
-
-    constructor(data?: IReportSummarySectionDto) {
-        if (data) {
-            for (var property in data) {
-                if (data.hasOwnProperty(property))
-                    (this as any)[property] = (data as any)[property];
-            }
-        }
-    }
-
-    init(_data?: any) {
-        if (_data) {
-            this.id = _data["id"];
-            this.name = _data["name"];
-            this.detailReportId = _data["detailReportId"];
-            this.isCalculated = _data["isCalculated"];
-            this.percentageLabel = _data["percentageLabel"];
-            this.report = _data["report"] ? ReportResultDto.fromJS(_data["report"]) : undefined as any;
-        }
-    }
-
-    static fromJS(data: any): ReportSummarySectionDto {
-        data = typeof data === 'object' ? data : {};
-        let result = new ReportSummarySectionDto();
-        result.init(data);
-        return result;
-    }
-
-    toJSON(data?: any) {
-        data = typeof data === 'object' ? data : {};
-        data["id"] = this.id;
-        data["name"] = this.name;
-        data["detailReportId"] = this.detailReportId;
-        data["isCalculated"] = this.isCalculated;
-        data["percentageLabel"] = this.percentageLabel;
-        data["report"] = this.report ? this.report.toJSON() : undefined as any;
-        return data;
-    }
-}
-
-/** One report-backed or calculated table displayed in the financial summary. */
-export interface IReportSummarySectionDto {
-    id?: string;
-    name?: string;
-    detailReportId?: string | undefined;
-    isCalculated?: boolean;
-    percentageLabel?: string;
-    report?: ReportResultDto;
+    isCustom?: boolean;
+    key?: string | undefined;
+    categoryScope?: string;
+    categoryColumnHeader?: string;
+    sortDescending?: boolean;
 }
 
 /** Annual report data with category rows and explicit report totals. */
@@ -7659,6 +7810,323 @@ export enum ReportPeriodMode {
     Annual = "annual",
     Months = "months",
     MultiYear = "multiYear",
+}
+
+/** Unsaved custom report definition plus existing report-period inputs. */
+export class CustomReportPreviewDto implements ICustomReportPreviewDto {
+    definition?: CustomReportDefinitionEditDto;
+    year?: number | undefined;
+    displayDepth?: number | undefined;
+    showMonths?: boolean | undefined;
+    periodMode?: ReportPeriodMode | undefined;
+    startYear?: number | undefined;
+    endYear?: number | undefined;
+
+    constructor(data?: ICustomReportPreviewDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.definition = _data["definition"] ? CustomReportDefinitionEditDto.fromJS(_data["definition"]) : undefined as any;
+            this.year = _data["year"];
+            this.displayDepth = _data["displayDepth"];
+            this.showMonths = _data["showMonths"];
+            this.periodMode = _data["periodMode"];
+            this.startYear = _data["startYear"];
+            this.endYear = _data["endYear"];
+        }
+    }
+
+    static fromJS(data: any): CustomReportPreviewDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new CustomReportPreviewDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["definition"] = this.definition ? this.definition.toJSON() : undefined as any;
+        data["year"] = this.year;
+        data["displayDepth"] = this.displayDepth;
+        data["showMonths"] = this.showMonths;
+        data["periodMode"] = this.periodMode;
+        data["startYear"] = this.startYear;
+        data["endYear"] = this.endYear;
+        return data;
+    }
+}
+
+/** Unsaved custom report definition plus existing report-period inputs. */
+export interface ICustomReportPreviewDto {
+    definition?: CustomReportDefinitionEditDto;
+    year?: number | undefined;
+    displayDepth?: number | undefined;
+    showMonths?: boolean | undefined;
+    periodMode?: ReportPeriodMode | undefined;
+    startYear?: number | undefined;
+    endYear?: number | undefined;
+}
+
+/** Validated input defining one custom report. */
+export class CustomReportDefinitionEditDto implements ICustomReportDefinitionEditDto {
+    id?: string;
+    name?: string;
+    categoryScope?: string;
+    categoryColumnHeader?: string;
+    defaultDepth?: number;
+    hasMonthColumns?: boolean;
+    includesUncategorized?: boolean;
+    sortDescending?: boolean;
+
+    constructor(data?: ICustomReportDefinitionEditDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.categoryScope = _data["categoryScope"];
+            this.categoryColumnHeader = _data["categoryColumnHeader"];
+            this.defaultDepth = _data["defaultDepth"];
+            this.hasMonthColumns = _data["hasMonthColumns"];
+            this.includesUncategorized = _data["includesUncategorized"];
+            this.sortDescending = _data["sortDescending"];
+        }
+    }
+
+    static fromJS(data: any): CustomReportDefinitionEditDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new CustomReportDefinitionEditDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["categoryScope"] = this.categoryScope;
+        data["categoryColumnHeader"] = this.categoryColumnHeader;
+        data["defaultDepth"] = this.defaultDepth;
+        data["hasMonthColumns"] = this.hasMonthColumns;
+        data["includesUncategorized"] = this.includesUncategorized;
+        data["sortDescending"] = this.sortDescending;
+        return data;
+    }
+}
+
+/** Validated input defining one custom report. */
+export interface ICustomReportDefinitionEditDto {
+    id?: string;
+    name?: string;
+    categoryScope?: string;
+    categoryColumnHeader?: string;
+    defaultDepth?: number;
+    hasMonthColumns?: boolean;
+    includesUncategorized?: boolean;
+    sortDescending?: boolean;
+}
+
+/** Available calendar years for the current tenant's reports and the backend-selected default. */
+export class ReportYearsDto implements IReportYearsDto {
+    /** Distinct transaction years plus the current UTC year, sorted newest first. */
+    years!: number[];
+    /** The current UTC year, always included in Years. */
+    defaultYear!: number;
+    /** Earliest committed transaction year, or null when the tenant has no transactions. */
+    firstTransactionYear?: number | undefined;
+    /** Latest committed transaction year, or null when the tenant has no transactions. */
+    lastTransactionYear?: number | undefined;
+
+    constructor(data?: IReportYearsDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+        if (!data) {
+            this.years = [];
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            if (Array.isArray(_data["years"])) {
+                this.years = [] as any;
+                for (let item of _data["years"])
+                    this.years!.push(item);
+            }
+            this.defaultYear = _data["defaultYear"];
+            this.firstTransactionYear = _data["firstTransactionYear"];
+            this.lastTransactionYear = _data["lastTransactionYear"];
+        }
+    }
+
+    static fromJS(data: any): ReportYearsDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new ReportYearsDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        if (Array.isArray(this.years)) {
+            data["years"] = [];
+            for (let item of this.years)
+                data["years"].push(item);
+        }
+        data["defaultYear"] = this.defaultYear;
+        data["firstTransactionYear"] = this.firstTransactionYear;
+        data["lastTransactionYear"] = this.lastTransactionYear;
+        return data;
+    }
+}
+
+/** Available calendar years for the current tenant's reports and the backend-selected default. */
+export interface IReportYearsDto {
+    /** Distinct transaction years plus the current UTC year, sorted newest first. */
+    years: number[];
+    /** The current UTC year, always included in Years. */
+    defaultYear: number;
+    /** Earliest committed transaction year, or null when the tenant has no transactions. */
+    firstTransactionYear?: number | undefined;
+    /** Latest committed transaction year, or null when the tenant has no transactions. */
+    lastTransactionYear?: number | undefined;
+}
+
+/** An annual financial summary grouped into the left and right presentation columns. */
+export class ReportSummaryResultDto implements IReportSummaryResultDto {
+    year?: number;
+    leftSections?: ReportSummarySectionDto[];
+    rightSections?: ReportSummarySectionDto[];
+
+    constructor(data?: IReportSummaryResultDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.year = _data["year"];
+            if (Array.isArray(_data["leftSections"])) {
+                this.leftSections = [] as any;
+                for (let item of _data["leftSections"])
+                    this.leftSections!.push(ReportSummarySectionDto.fromJS(item));
+            }
+            if (Array.isArray(_data["rightSections"])) {
+                this.rightSections = [] as any;
+                for (let item of _data["rightSections"])
+                    this.rightSections!.push(ReportSummarySectionDto.fromJS(item));
+            }
+        }
+    }
+
+    static fromJS(data: any): ReportSummaryResultDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new ReportSummaryResultDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["year"] = this.year;
+        if (Array.isArray(this.leftSections)) {
+            data["leftSections"] = [];
+            for (let item of this.leftSections)
+                data["leftSections"].push(item ? item.toJSON() : undefined as any);
+        }
+        if (Array.isArray(this.rightSections)) {
+            data["rightSections"] = [];
+            for (let item of this.rightSections)
+                data["rightSections"].push(item ? item.toJSON() : undefined as any);
+        }
+        return data;
+    }
+}
+
+/** An annual financial summary grouped into the left and right presentation columns. */
+export interface IReportSummaryResultDto {
+    year?: number;
+    leftSections?: ReportSummarySectionDto[];
+    rightSections?: ReportSummarySectionDto[];
+}
+
+/** One report-backed or calculated table displayed in the financial summary. */
+export class ReportSummarySectionDto implements IReportSummarySectionDto {
+    id?: string;
+    name?: string;
+    detailReportId?: string | undefined;
+    isCalculated?: boolean;
+    percentageLabel?: string;
+    report?: ReportResultDto;
+
+    constructor(data?: IReportSummarySectionDto) {
+        if (data) {
+            for (var property in data) {
+                if (data.hasOwnProperty(property))
+                    (this as any)[property] = (data as any)[property];
+            }
+        }
+    }
+
+    init(_data?: any) {
+        if (_data) {
+            this.id = _data["id"];
+            this.name = _data["name"];
+            this.detailReportId = _data["detailReportId"];
+            this.isCalculated = _data["isCalculated"];
+            this.percentageLabel = _data["percentageLabel"];
+            this.report = _data["report"] ? ReportResultDto.fromJS(_data["report"]) : undefined as any;
+        }
+    }
+
+    static fromJS(data: any): ReportSummarySectionDto {
+        data = typeof data === 'object' ? data : {};
+        let result = new ReportSummarySectionDto();
+        result.init(data);
+        return result;
+    }
+
+    toJSON(data?: any) {
+        data = typeof data === 'object' ? data : {};
+        data["id"] = this.id;
+        data["name"] = this.name;
+        data["detailReportId"] = this.detailReportId;
+        data["isCalculated"] = this.isCalculated;
+        data["percentageLabel"] = this.percentageLabel;
+        data["report"] = this.report ? this.report.toJSON() : undefined as any;
+        return data;
+    }
+}
+
+/** One report-backed or calculated table displayed in the financial summary. */
+export interface IReportSummarySectionDto {
+    id?: string;
+    name?: string;
+    detailReportId?: string | undefined;
+    isCalculated?: boolean;
+    percentageLabel?: string;
+    report?: ReportResultDto;
 }
 
 /** Display metadata and supported entity types for a bundled sample scenario. */
@@ -8379,6 +8847,8 @@ export class ImportWorksheetResultDto implements IImportWorksheetResultDto {
     updated?: number;
     /** Always zero on success; a failed worksheet throws. */
     failed?: number;
+    /** Optional row-level issues for skipped or failed worksheet records. */
+    issues?: DataImportIssueDto[] | undefined;
 
     constructor(data?: IImportWorksheetResultDto) {
         if (data) {
@@ -8397,6 +8867,11 @@ export class ImportWorksheetResultDto implements IImportWorksheetResultDto {
             this.skipped = _data["skipped"];
             this.updated = _data["updated"];
             this.failed = _data["failed"];
+            if (Array.isArray(_data["issues"])) {
+                this.issues = [] as any;
+                for (let item of _data["issues"])
+                    this.issues!.push(DataImportIssueDto.fromJS(item));
+            }
         }
     }
 
@@ -8415,6 +8890,11 @@ export class ImportWorksheetResultDto implements IImportWorksheetResultDto {
         data["skipped"] = this.skipped;
         data["updated"] = this.updated;
         data["failed"] = this.failed;
+        if (Array.isArray(this.issues)) {
+            data["issues"] = [];
+            for (let item of this.issues)
+                data["issues"].push(item ? item.toJSON() : undefined as any);
+        }
         return data;
     }
 }
@@ -8433,6 +8913,8 @@ export interface IImportWorksheetResultDto {
     updated?: number;
     /** Always zero on success; a failed worksheet throws. */
     failed?: number;
+    /** Optional row-level issues for skipped or failed worksheet records. */
+    issues?: DataImportIssueDto[] | undefined;
 }
 
 /** Result returned after all workspace data deletion commits successfully. */
@@ -8485,6 +8967,8 @@ export class TenantDataDeletionCountsDto implements ITenantDataDeletionCountsDto
     payeeMatchingRules?: number;
     /** Deleted pending bank-import reviews. */
     importReviewTransactions?: number;
+    /** Deleted custom report definitions. */
+    customReports?: number;
 
     constructor(data?: ITenantDataDeletionCountsDto) {
         if (data) {
@@ -8501,6 +8985,7 @@ export class TenantDataDeletionCountsDto implements ITenantDataDeletionCountsDto
             this.splits = _data["splits"];
             this.payeeMatchingRules = _data["payeeMatchingRules"];
             this.importReviewTransactions = _data["importReviewTransactions"];
+            this.customReports = _data["customReports"];
         }
     }
 
@@ -8517,6 +9002,7 @@ export class TenantDataDeletionCountsDto implements ITenantDataDeletionCountsDto
         data["splits"] = this.splits;
         data["payeeMatchingRules"] = this.payeeMatchingRules;
         data["importReviewTransactions"] = this.importReviewTransactions;
+        data["customReports"] = this.customReports;
         return data;
     }
 }
@@ -8531,6 +9017,8 @@ export interface ITenantDataDeletionCountsDto {
     payeeMatchingRules?: number;
     /** Deleted pending bank-import reviews. */
     importReviewTransactions?: number;
+    /** Deleted custom report definitions. */
+    customReports?: number;
 }
 
 /** Workspace name required to authorize deletion of all workspace data. */
