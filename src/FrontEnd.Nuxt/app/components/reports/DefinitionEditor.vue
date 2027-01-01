@@ -82,6 +82,13 @@ function updateDraft() {
   emit('update:modelValue', cloneDraft())
 }
 
+/** Applies the category scope as the conventional column heading on blur. */
+function normalizeCategoryHeader() {
+  const scope = (draft.value.categoryScope ?? '').trim()
+  draft.value.categoryColumnHeader = scope === '*' ? 'Category' : scope
+  updateDraft()
+}
+
 /** Validates client-side constraints shared with the backend contract. */
 function validate(): CustomReportDefinitionEditDto | undefined {
   const value = cloneDraft(true)
@@ -201,6 +208,7 @@ function save() {
             :disabled="loading || saving"
             data-test-id="category-scope"
             @input="updateDraft"
+            @blur="normalizeCategoryHeader"
           />
           <div class="form-text">Use *, Expenses, or a category root such as Home:Utilities.</div>
         </div>
