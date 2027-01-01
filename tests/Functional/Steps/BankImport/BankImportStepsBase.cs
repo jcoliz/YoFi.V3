@@ -30,12 +30,12 @@ public abstract class BankImportStepsBase(ITestContext context)
     }
 
     /// <summary>
-    /// Gets the logged in username from the object store.
+    /// Gets the Test Control setup username from the object store.
     /// </summary>
-    /// <exception cref="InvalidOperationException">If LoggedInAs is not found in object store</exception>
-    protected string GetLoggedInUsername()
+    /// <exception cref="InvalidOperationException">If TestControlUser is not found in object store</exception>
+    protected string GetTestControlUsername()
     {
-        return _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAs);
+        return _context.ObjectStore.Get<string>(ObjectStoreKeys.TestControlUser);
     }
 
     /// <summary>

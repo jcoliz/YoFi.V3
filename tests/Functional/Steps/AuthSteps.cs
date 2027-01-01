@@ -45,21 +45,25 @@ public class AuthSteps(ITestContext _context)
     /// Checks if credentials for "I" already exist in the context before creating.
     /// If they exist, does nothing. Otherwise, creates user credentials and registers
     /// them on the server. The created user credentials are automatically tracked for cleanup.
+    /// Provides TestControlUser so test seeding can occur before browser login.
     /// </remarks>
     [Given("I have an existing account")]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task GivenIHaveAnExistingAccount()
     {
         // Check if "I" already has credentials
         try
         {
-            _ = _context.GetUserCredentials("I");
+            var credentials = _context.GetUserCredentials("I");
+            _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, credentials.Username);
 
             // Credentials already exist, nothing to do
         }
         catch (KeyNotFoundException)
         {
             // Credentials don't exist yet, create them
-            await _context.CreateTestUserCredentialsOnServer("I");  // Auto-tracked
+            var credentials = await _context.CreateTestUserCredentialsOnServer("I");  // Auto-tracked
+            _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, credentials.Username);
         }
     }
 
@@ -108,6 +112,7 @@ public class AuthSteps(ITestContext _context)
     ///
     /// Provides Objects
     /// - LoggedInAs
+    /// - TestControlUser
     /// </remarks>
     [Given("I am logged in as {username}")]
     [Given("I am logged into my existing account")]
@@ -115,6 +120,7 @@ public class AuthSteps(ITestContext _context)
     [When("I log in as {username}")]
     [Provides(ObjectStoreKeys.LoggedInAs)]
     [Provides(ObjectStoreKeys.LoggedInAsFriendlyName)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task GivenIAmLoggedInAs(string shortName = "I")
     {
         var cred = _context.GetUserCredentials(shortName);
@@ -130,6 +136,7 @@ public class AuthSteps(ITestContext _context)
         // Store FULL username and friendly name for future reference
         _context.ObjectStore.Add(ObjectStoreKeys.LoggedInAs, cred.Username);
         _context.ObjectStore.Add(ObjectStoreKeys.LoggedInAsFriendlyName, shortName);
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, cred.Username);
     }
 
     /// <summary>
@@ -170,11 +177,13 @@ public class AuthSteps(ITestContext _context)
     /// Provides Objects
     /// - CurrentWorkspace
     /// - LoggedInAs
+    /// - TestControlUser
     /// </remarks>
     [When("a new user {username} registers and logs in")]
     [Provides(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.LoggedInAs)]
     [Provides(ObjectStoreKeys.LoggedInAsFriendlyName)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task WhenANewUserRegistersAndLogsIn(string shortName)
     {
         // Compose: Perform complete registration (navigate, enter, submit, continue)
@@ -194,6 +203,7 @@ public class AuthSteps(ITestContext _context)
         // Store logged in user and friendly name for future reference
         _context.ObjectStore.Add(ObjectStoreKeys.LoggedInAs, credentials.Username);
         _context.ObjectStore.Add(ObjectStoreKeys.LoggedInAsFriendlyName, shortName);
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, credentials.Username);
     }
 
     #endregion
@@ -302,6 +312,7 @@ public class AuthSteps(ITestContext _context)
     [When("I log out and log back in")]
     [Requires(ObjectStoreKeys.LoggedInAsFriendlyName)]
     [Provides(ObjectStoreKeys.LoggedInAs)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task ILogOutAndLogBackIn()
     {
         var friendlyName = _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAsFriendlyName);

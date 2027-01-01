@@ -79,41 +79,12 @@ public abstract class WorkspaceStepsBase(ITestContext context)
     /// </summary>
     /// <returns>The full username with __TEST__ prefix.</returns>
     /// <remarks>
-    /// Priority order:
-    /// 1. KEY_LOGGED_IN_AS (set after login)
-    /// 2. KEY_PENDING_USER_CONTEXT (set by pre-login entitlement steps)
-    /// 3. First user in credentials (fallback - conditionally compiled)
+    /// Uses the canonical Test Control setup identity. This key is set by login and
+    /// workspace entitlement setup steps, independently of browser authentication state.
     /// </remarks>
     protected string GetCurrentTestUsername()
     {
-        // Check if we have a logged-in user in object store (highest priority)
-        if (_context.ObjectStore.Contains<string>(ObjectStoreKeys.LoggedInAs))
-        {
-            return _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAs)!;
-        }
-
-        // Check if we have a pending user context (for pre-login steps)
-        if (_context.ObjectStore.Contains<string>(ObjectStoreKeys.PendingUserContext))
-        {
-            return _context.ObjectStore.Get<string>(ObjectStoreKeys.PendingUserContext)!;
-        }
-
-#if NEEDS_FIRST_USER_FALLBACK
-        // Fall back to first user from credentials
-        // NOTE: This fallback requires adding GetFirstUserCredentials() to ITestContext
-        // Conditionally compiled until we determine if this is actually needed
-        var firstUsername = _context.GetFirstUserCredentials()?.Username;
-        if (firstUsername == null)
-        {
-            throw new InvalidOperationException("No test users found. Ensure users are created in Background.");
-        }
-
-        return firstUsername;
-#else
-        throw new InvalidOperationException(
-            "No logged-in user or pending user context found in object store. " +
-            $"Ensure either {ObjectStoreKeys.LoggedInAs} or {ObjectStoreKeys.PendingUserContext} is set before calling this method.");
-#endif
+        return _context.ObjectStore.Get<string>(ObjectStoreKeys.TestControlUser);
     }
 
     #endregion

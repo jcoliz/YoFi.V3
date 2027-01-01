@@ -32,7 +32,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     /// </remarks>
     [Given("I have existing transactions with external IDs:")]
     [Given("I have these exact transactions already:")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     public async Task GivenIHaveExistingTransactionsWithExternalIDs(DataTable table)
     {
@@ -40,8 +40,8 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
         var workspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
         var workspaceKey = _context.GetWorkspaceKey(workspaceName);
 
-        // And: Get logged in user
-        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAs);
+        // And: Get Test Control setup user
+        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.TestControlUser);
 
         // And: Convert datatable to TransactionEditDtos
         var transactions = table.Rows.Select(row => new TransactionEditDto
@@ -99,7 +99,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     [Given("I have a workspace with the following transactions:")]
     [Given("The workspace has the following transactions:")]
     [Given("I have a transaction:")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.TransactionPayee)]
     [Provides(ObjectStoreKeys.TransactionAmount)]
@@ -117,8 +117,8 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
         var workspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
         var workspaceKey = _context.GetWorkspaceKey(workspaceName);
 
-        // And: Get logged in user
-        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAs);
+        // And: Get Test Control setup user
+        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.TestControlUser);
 
         // And: Seed transactions via test control API in a single bulk operation
         ICollection<TransactionResultDto>? seededTransactions = null;
@@ -188,7 +188,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     /// Transaction Amount is set to be the sum of the split amounts.
     /// </remarks>
     [Given("I have a workspace with a transaction for payee {string1} having these splits:")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.TransactionPayee)]
     [Provides(ObjectStoreKeys.TransactionAmount)]
@@ -204,7 +204,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     /// Given I have a transaction for payee {string1} with amount {string2} and these splits:
     /// </summary>
     [Given("I have a transaction for payee {string1} with amount {string2} and these splits:")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.TransactionPayee)]
     [Provides(ObjectStoreKeys.TransactionAmount)]
@@ -240,7 +240,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
 
         var workspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
         var workspaceKey = _context.GetWorkspaceKey(workspaceName);
-        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAs);
+        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.TestControlUser);
 
         TransactionDetailDto? seededTransaction = null;
         try
@@ -280,7 +280,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     ///
     /// Requires Objects
     /// - CurrentWorkspace
-    /// - LoggedInAs
+    /// - TestControlUser
     ///
     /// Provides Objects
     /// - TransactionPayee
@@ -293,7 +293,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     /// - EditMode ("TransactionDetailsPage")
     /// </remarks>
     [Given("I am viewing the details page for a transaction with:")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.TransactionPayee)]
     [Provides(ObjectStoreKeys.TransactionAmount)]
@@ -330,7 +330,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     /// Simplified version without DataTable parameter. Seeds a basic transaction and navigates to the details page.
     /// </remarks>
     [Given("I am viewing the details page for a transaction")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.TransactionPayee)]
     [Provides(ObjectStoreKeys.TransactionAmount)]
@@ -356,16 +356,16 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     /// Given I have 5 existing transactions in my workspace
     /// </summary>
     [Given("I have {count} existing transactions in my workspace")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.ExistingTransactionKeys)]
     [Provides(ObjectStoreKeys.ExistingTransactions)]
     public async Task IHaveSomeExistingTransactionsInMyWorkspace(int count)
     {
-        // Get current workspace and logged in user
+        // Get current workspace and Test Control setup user
         var workspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
         var workspaceKey = _context.GetWorkspaceKey(workspaceName);
-        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAs);
+        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.TestControlUser);
 
         // Seed count transactions into the current workspace
         var transactions = await _context.TestControlClient.TestControl_SeedTransactionsAsync(

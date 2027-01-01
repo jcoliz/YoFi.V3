@@ -36,6 +36,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     [Provides(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.LoggedInAs)]
     [Provides(ObjectStoreKeys.LoggedInAsFriendlyName)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task GivenIAmLoggedInAsAUserWithEditorRole()
     {
         // Given: Clear existing test data
@@ -81,6 +82,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     /// </remarks>
     [Given("I have an active workspace {workspaceName}")]
     [Provides(ObjectStoreKeys.CurrentWorkspace)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task GivenIHaveAnActiveWorkspace(string workspaceName)
     {
         var fullWorkspaceName = AddTestPrefix(workspaceName);
@@ -109,6 +111,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
         // Track workspace for cleanup and store current workspace name
         _context.TrackCreatedWorkspace(result!.Name, result.Key);
         _context.ObjectStore.Add(ObjectStoreKeys.CurrentWorkspace, fullWorkspaceName);
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, cred.Username);
     }
 
     /// <summary>
@@ -119,13 +122,13 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     /// <remarks>
     /// Adds __TEST__ prefix to both username and workspace name. Creates workspace
     /// via Test Control API with Owner role. Stores workspace key and sets current
-    /// workspace context and pending user context in object store.
+    /// workspace context and Test Control setup identity in object store.
     /// </remarks>
     [Given("{username} owns a workspace called {workspaceName}")]
     [Given("{username} own a workspace called {workspaceName}")]
     [Given("{username} also own a workspace called {workspaceName}")]
     [Given("{username} owns {workspaceName}")]
-    [Provides(ObjectStoreKeys.PendingUserContext)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     [Provides(ObjectStoreKeys.CurrentWorkspace)]
     public async Task GivenUserOwnsAWorkspaceCalled(string shortName, string workspaceName)
     {
@@ -165,8 +168,8 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
         _context.TrackCreatedWorkspace(result!.Name, result.Key);
         _context.ObjectStore.Add(ObjectStoreKeys.CurrentWorkspace, fullWorkspaceName);
 
-        // Store pending user context for steps that need it before login
-        _context.ObjectStore.Add(ObjectStoreKeys.PendingUserContext, cred.Username);
+        // Store the setup identity for Test Control operations before or after login
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, cred.Username);
     }
 
     /// <summary>
@@ -176,13 +179,13 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     /// <param name="workspacesTable">DataTable with columns: Workspace Name, My Role.</param>
     /// <remarks>
     /// Adds __TEST__ prefix to username and all workspace names. Creates workspaces
-    /// via bulk setup API. Tracks all workspace keys and sets pending user context.
+    /// via bulk setup API. Tracks all workspace keys and sets the Test Control setup identity.
     ///
     /// Provides Objects:
-    /// - PendingUserContext
+    /// - TestControlUser
     /// </remarks>
     [Given("{username} has access to these workspaces:")]
-    [Provides(ObjectStoreKeys.PendingUserContext)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task GivenUserHasAccessToTheseWorkspaces(string shortName, DataTable workspacesTable)
     {
         var cred = _context.GetUserCredentials(shortName);
@@ -203,8 +206,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
             _context.TrackCreatedWorkspace(result.Name, result.Key);
         }
 
-        // Store pending user context for steps that need it before login
-        _context.ObjectStore.Add(ObjectStoreKeys.PendingUserContext, cred.Username);
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, cred.Username);
     }
 
     /// <summary>
@@ -214,13 +216,13 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     /// <param name="workspaceName">The workspace name (without __TEST__ prefix).</param>
     /// <remarks>
     /// Adds __TEST__ prefix to both parameters. Creates workspace access via bulk
-    /// setup API with Viewer role. Tracks workspace and sets pending user context.
+    /// setup API with Viewer role. Tracks workspace and sets the Test Control setup identity.
     ///
     /// Provides Objects:
-    /// - PendingUserContext
+    /// - TestControlUser
     /// </remarks>
     [Given("{username} has access to {workspaceName}")]
-    [Provides(ObjectStoreKeys.PendingUserContext)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task GivenUserHasAccessTo(string shortName, string workspaceName)
     {
         var fullWorkspaceName = AddTestPrefix(workspaceName);
@@ -240,8 +242,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
         // Track workspace for cleanup
         _context.TrackCreatedWorkspace(result.Name, result.Key);
 
-        // Store pending user context for steps that need it before login
-        _context.ObjectStore.Add(ObjectStoreKeys.PendingUserContext, cred.Username);
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, cred.Username);
     }
 
     /// <summary>
@@ -252,10 +253,10 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     /// <remarks>
     /// Adds __TEST__ prefix to both parameters. Creates workspace access via bulk
     /// setup API with Editor role. Tracks workspace, sets current workspace,
-    /// and sets pending user context.
+    /// and sets the Test Control setup identity.
     /// </remarks>
     [Given("{username} can edit data in {workspaceName}")]
-    [Provides(ObjectStoreKeys.PendingUserContext)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     [Provides(ObjectStoreKeys.CurrentWorkspace)]
     public async Task GivenUserCanEditDataIn(string shortName, string workspaceName)
     {
@@ -290,8 +291,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
         // Store current workspace for later reference
         _context.ObjectStore.Add(ObjectStoreKeys.CurrentWorkspace, fullWorkspaceName);
 
-        // Store pending user context for steps that need it before login
-        _context.ObjectStore.Add(ObjectStoreKeys.PendingUserContext, cred.Username);
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, cred.Username);
     }
 
     /// <summary>
@@ -301,6 +301,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     [Given("{username} can edit data in this workspace")]
     [Given("{username} can edit data in my workspace")]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task GivenUserCanEditDataInExistingWorkspace(string shortName)
     {
         var fullWorkspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
@@ -326,6 +327,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
             Role = "Editor"
         };
         await _context.TestControlClient.TestControl_AssignUserToWorkspaceAsync(cred.Username, fullWorkspaceKey, roleAssignment);
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, cred.Username);
     }
 
     /// <summary>
@@ -334,6 +336,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     /// <param name="shortName">The user's short name, e.g. 'viewer'.</param>
     [Given("{username} can view data in this workspace")]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     public async Task GivenUserCanViewDataInExistingWorkspace(string shortName)
     {
         var fullWorkspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
@@ -354,6 +357,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
             credentials.Username,
             _context.GetWorkspaceKey(fullWorkspaceName),
             roleAssignment);
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, credentials.Username);
     }
 
     /// <summary>
@@ -364,10 +368,10 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     /// <remarks>
     /// Adds __TEST__ prefix to both parameters. Creates workspace access via bulk
     /// setup API with Viewer role. Tracks workspace, sets current workspace,
-    /// and sets pending user context.
+    /// and sets the Test Control setup identity.
     /// </remarks>
     [Given("{username} can view data in {workspaceName}")]
-    [Provides(ObjectStoreKeys.PendingUserContext)]
+    [Provides(ObjectStoreKeys.TestControlUser)]
     [Provides(ObjectStoreKeys.CurrentWorkspace)]
     public async Task GivenUserCanViewDataIn(string shortName, string workspaceName)
     {
@@ -402,8 +406,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
         // Store current workspace for later reference
         _context.ObjectStore.Add(ObjectStoreKeys.CurrentWorkspace, fullWorkspaceName);
 
-        // Store pending user context for steps that need it before login
-        _context.ObjectStore.Add(ObjectStoreKeys.PendingUserContext, cred.Username);
+        _context.ObjectStore.Add(ObjectStoreKeys.TestControlUser, cred.Username);
     }
 
     /// <summary>
@@ -508,7 +511,7 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     /// * IHaveSomeExistingPayeeMatchingRulesInMyWorkspace(5)
     /// </remarks>
     [Given("My workspace has existing transactions and payee matching rules")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.ExistingTransactionKeys)]
     [Provides(ObjectStoreKeys.ExistingTransactions)]

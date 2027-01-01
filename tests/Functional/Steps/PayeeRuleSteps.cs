@@ -25,7 +25,7 @@ public class PayeeRuleSteps(ITestContext _context)
     /// </remarks>
     [Given("I have a payee rule:")]
     [Given("I have the following payee rules:")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.ExpectedPayeeRules)]
     [Provides(ObjectStoreKeys.PayeeRuleCategory)]
@@ -41,7 +41,7 @@ public class PayeeRuleSteps(ITestContext _context)
     /// <param name="count">The number of payee matching rules to create.</param>
     [Given("I have {count} payee matching rules in my workspace")]
     [Given("I have {count} payee matching rule in my workspace")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.ExpectedPayeeRules)]
     public Task IHaveSomeExistingPayeeMatchingRulesInMyWorkspace(int count) =>
@@ -60,7 +60,7 @@ public class PayeeRuleSteps(ITestContext _context)
     /// Seeds rules with regex matching enabled for every supplied row.
     /// </summary>
     [Given("I have a regex payee rule:")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.ExpectedPayeeRules)]
     [Provides(ObjectStoreKeys.PayeeRuleCategory)]
@@ -82,8 +82,8 @@ public class PayeeRuleSteps(ITestContext _context)
         var workspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
         var workspaceKey = _context.GetWorkspaceKey(workspaceName);
 
-        // And: Get logged in user
-        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAs);
+        // And: Get Test Control setup user
+        var loggedInUser = _context.ObjectStore.Get<string>(ObjectStoreKeys.TestControlUser);
 
         ICollection<PayeeMatchingRuleResultDto>? seeded = null;
         try

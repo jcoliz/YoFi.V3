@@ -24,16 +24,16 @@ public class BankImportDataSteps(ITestContext context) : BankImportStepsBase(con
     /// This approach is faster and more reliable than uploading OFX files through the UI.
     ///
     /// Requires Objects
-    /// - LoggedInAs (username from auth)
+    /// - TestControlUser (username for Test Control setup)
     /// - CurrentWorkspace (workspace name)
     /// </remarks>
     [Given("There are {count} transactions ready for import review, with {selectedCount} selected")]
-    [Requires(ObjectStoreKeys.LoggedInAs)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     public async Task ThereAreTransactionsReadyForImportReview(int count, int selectedCount)
     {
-        // Given: Get logged in username
-        var username = GetLoggedInUsername();
+        // Given: Get Test Control setup username
+        var username = GetTestControlUsername();
 
         // And: Get current workspace name and resolve workspace key
         var workspaceName = GetCurrentWorkspace();

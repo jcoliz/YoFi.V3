@@ -27,9 +27,13 @@ public static class ObjectStoreKeys
     public const string LoggedInAsFriendlyName = "LoggedInAsFriendlyName";
 
     /// <summary>
-    /// Username set by pre-login entitlement steps before actual login occurs.
+    /// The full username (with __TEST__ prefix) used for Test Control API setup operations.
     /// </summary>
-    public const string PendingUserContext = "PendingUserContext";
+    /// <remarks>
+    /// This key is independent of the browser session. It is set by login and workspace
+    /// entitlement setup steps so that test seeding can occur before or after browser login.
+    /// </remarks>
+    public const string TestControlUser = "TestControlUser";
 
     #endregion
 

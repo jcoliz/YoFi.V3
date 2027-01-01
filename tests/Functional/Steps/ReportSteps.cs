@@ -445,25 +445,12 @@ public class ReportSteps(ITestContext _context)
     /// </remarks>
     [Given("the workspace has a custom report:")]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
+    [Requires(ObjectStoreKeys.TestControlUser)]
     public async Task TheWorkspaceHasACustomReport(DataTable table)
     {
         var workspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
         var workspaceKey = _context.GetWorkspaceKey(workspaceName);
-
-        string username;
-        if (_context.ObjectStore.Contains<string>(ObjectStoreKeys.LoggedInAs))
-        {
-            username = _context.ObjectStore.Get<string>(ObjectStoreKeys.LoggedInAs);
-        }
-        else if (_context.ObjectStore.Contains<string>(ObjectStoreKeys.PendingUserContext))
-        {
-            username = _context.ObjectStore.Get<string>(ObjectStoreKeys.PendingUserContext);
-        }
-        else
-        {
-            throw new InvalidOperationException(
-                "No logged-in or pending test user is available to seed the custom report.");
-        }
+        var username = _context.ObjectStore.Get<string>(ObjectStoreKeys.TestControlUser);
 
         var items = table.Rows.Select(row =>
         {
