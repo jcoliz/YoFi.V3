@@ -255,7 +255,7 @@ Feature: Payee Matching Rules
         | Payee       | Amount | Category |
         | Coffee Shop | -6.50  | Dining   |
       And I am on the transactions page
-      When I apply matching rules to the that transaction
+      When I apply matching rules to that transaction
       Then the rule should be applied successfully
       And I should be informed that the category was overwritten
       And I should see the updated category in the transaction list
@@ -269,7 +269,7 @@ Feature: Payee Matching Rules
         | Payee             | Amount | Category |
         | Groceries Market  | -42.00 |          |
       And I am on the transactions page
-      When I apply matching rules to the that transaction
+      When I apply matching rules to that transaction
       Then the rule should be applied successfully
       And I should be informed that the category was applied normally
       And I should see the updated category in the transaction list
@@ -290,6 +290,6 @@ Feature: Payee Matching Rules
         | Payee          | Amount | Category     |
         | Unknown Vendor | -10.00 | Miscellaneous |
       And I am on the transactions page
-      When I try to apply matching rules to the that transaction
+      When I try to apply matching rules to that transaction
       Then I should be informed that no matching rule was found
       And the transaction category should remain unchanged

@@ -416,8 +416,9 @@ public class PayeeRuleSteps(ITestContext _context)
     #region Manual matching rules
 
     /// <summary>
-    /// When I apply matching rules to the that transaction
+    /// When I apply matching rules to that transaction
     /// </summary>
+    [When("I apply matching rules to that transaction")]
     [When("I apply matching rules to the that transaction")]
     [Requires(ObjectStoreKeys.TransactionPayee)]
     [Requires(ObjectStoreKeys.PayeeRuleCategory)]
@@ -434,11 +435,12 @@ public class PayeeRuleSteps(ITestContext _context)
     }
 
     /// <summary>
-    /// When I apply matching rules to the that transaction
+    /// When I try to apply matching rules to that transaction
     /// </summary>
     /// <remarks>
     /// This variant does not expect to succeed, so doesn't try to copy over the category from the payee rule
     /// </remarks>
+    [When("I try to apply matching rules to that transaction")]
     [When("I try to apply matching rules to the that transaction")]
     [Requires(ObjectStoreKeys.TransactionPayee)]
     [Provides(ObjectStoreKeys.TransactionCategory)]

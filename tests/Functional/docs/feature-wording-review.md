@@ -83,7 +83,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
 
 ### Payee rules
 
-8. **Fix the repeated grammatical error.**
+8. [X] **Fix the repeated grammatical error.**
    In [PayeeRules.feature](../Features/PayeeRules.feature#L258), change
    `When I apply matching rules to the that transaction` to
    `When I apply matching rules to that transaction`. Make the same correction
