@@ -344,15 +344,20 @@ in priority order.
 
 - [ ] Confirm the containers are running the current frontend (Phase 8C refreshed them). If anything
       has changed since, run `.\scripts\Refresh-Container.ps1` again. Agents may run this at any time
-      without asking; run it after every backend or frontend change.
+      without asking; run it after every backend or frontend change when testing against containers.
 - [ ] Run the existing functional suite once: `.\scripts\Run-Tests.ps1 -Functional`. Fix any regression
       caused by the new frontend before adding scenarios.
 - [ ] Never run `Stop-Container.ps1` or a compose-down command.
-- [ ] This workflow does not use hot reload. During scenario iteration, use
-      `.\scripts\Refresh-Container.ps1` after frontend changes rather than running the full frontend
-      verification after every minor change.
-
-Do not use Aspire hot reload or assume local source changes are live in the running containers.
+- [ ] During container-based scenario iteration, use `.\scripts\Refresh-Container.ps1` after
+      frontend changes rather than running the full frontend verification after every minor change.
+      Do not assume local source changes are live in the running containers.
+- [ ] If a single scenario requires more than one frontend change, ask the user to start the
+      development environment with `.\scripts\Start-LocalDev.ps1` and run the focused scenario
+      themselves using:
+      `.\scripts\Run-Tests.ps1 -Functional -Filter "FullyQualifiedName~<GeneratedScenarioName>" -Settings .\tests\Functional\runsettings\development-msedge.runsettings`
+      Ask them to share the results while iterating. The agent must not start the development
+      environment or run functional tests against it. If development locks prevent a build, ask the
+      user to stop it; do not stop the app containers.
 
 ### 9.2 One scenario at a time
 
@@ -371,13 +376,18 @@ commit, and wait for the user to commit before starting the next one.
          `tests/Functional/Infrastructure/TestControl/openapi-test-control.json` (and `apiclient.ts`).
       2. Rebuild `tests/Functional`; the MSBuild target regenerates the C# Test Control client from that
          spec.
-      3. Refresh the containers so the backend serves the new endpoint: `.\scripts\Refresh-Container.ps1`
-- [ ] If changes to the application code were made, be sure to refresh the containers with `.\scripts\Refresh-Container.ps1`
-- [ ] Run only this scenario:
+      3. When testing against containers, refresh them so the backend serves the new endpoint:
+         `.\scripts\Refresh-Container.ps1`
+- [ ] When testing against containers, refresh them after application code changes with
+      `.\scripts\Refresh-Container.ps1`.
+- [ ] Run only this scenario against the containers, or ask the user to run it against development
+      as described above:
       `.\scripts\Run-Tests.ps1 -Functional -Filter "FullyQualifiedName~<GeneratedScenarioName>"`
       The generated name is in `tests/Functional/obj/GeneratedFiles/.../<Feature>.feature.g.cs`.
 - [ ] Iterate until this scenario passes. It is not necessary to re-run the full fixture or suite after
       every scenario.
+- [ ] If the user ran the scenario against development, refresh the containers and run the focused
+      scenario against them until it passes before committing.
 - [ ] After the scenario passes and before committing it, if any front end changes were made, run
       `.\scripts\Verify-Implementation.ps1 -Phase FrontEnd`. **Do not** run `pnpm` verification
       commands directly. Fix any failures and rerun the scenario if the fixes affect it.
