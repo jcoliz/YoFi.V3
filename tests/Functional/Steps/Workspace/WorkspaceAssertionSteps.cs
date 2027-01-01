@@ -147,14 +147,14 @@ public class WorkspaceAssertionSteps(ITestContext context) : WorkspaceStepsBase(
     }
 
     /// <summary>
-    /// Verifies that the user can switch between at least 2 workspaces.
+    /// Verifies that at least 2 workspaces are available in the workspace selector.
     /// </summary>
     /// <remarks>
     /// Navigates to transactions page and checks that workspace selector shows
-    /// at least 2 available workspaces, confirming workspace independence.
+    /// at least 2 available workspaces.
     /// </remarks>
-    [Then("I can work with either workspace independently")]
-    public async Task ThenICanWorkWithEitherWorkspaceIndependently()
+    [Then("at least 2 workspaces should be available in the workspace selector")]
+    public async Task ThenAtLeast2WorkspacesShouldBeAvailableInTheWorkspaceSelector()
     {
         var transactionsPage = _context.GetOrCreatePage<TransactionsPage>();
         await transactionsPage.NavigateAsync();

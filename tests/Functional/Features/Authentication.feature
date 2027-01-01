@@ -97,7 +97,7 @@ Rule: Access Control
 
     Scenario: Logged in user cannot access login page
         Given I am logged in
-        When I try to navigate directly to the login page, expecting it to fail
+        When I navigate directly to the login page without expecting success
         Then I should be redirected to my profile page
         And I should not see the login form
 

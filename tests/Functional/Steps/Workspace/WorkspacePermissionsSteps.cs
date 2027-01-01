@@ -137,17 +137,17 @@ public class WorkspacePermissionsSteps(ITestContext context) : WorkspaceStepsBas
     }
 
     /// <summary>
-    /// Verifies that Owner role can add, edit, and delete transactions.
+    /// Verifies that Owner role can add and edit transactions.
     /// </summary>
     /// <remarks>
     /// Comprehensive permission check: navigates to transactions page, selects
-    /// current workspace, verifies New Transaction button is available, confirms
-    /// at least one transaction exists, and verifies Edit and Delete buttons are
-    /// available for the first transaction.
+    /// current workspace, verifies the New Transaction button is available,
+    /// confirms at least one transaction exists, and verifies the Edit button
+    /// is available for the first transaction.
     /// </remarks>
-    [Then("I can add, edit, and delete transactions")]
+    [Then("the add and edit transaction actions should be available")]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
-    public async Task ThenICanAddEditAndDeleteTransactions()
+    public async Task ThenTheAddAndEditTransactionActionsShouldBeAvailable()
     {
         var transactionsPage = _context.GetOrCreatePage<TransactionsPage>();
         await transactionsPage.NavigateAsync();
@@ -162,7 +162,7 @@ public class WorkspacePermissionsSteps(ITestContext context) : WorkspaceStepsBas
         var canCreate = await transactionsPage.IsNewTransactionAvailableAsync();
         Assert.That(canCreate, Is.True, "Owner should be able to create transactions");
 
-        // Get the first transaction to check edit and delete permissions
+        // Get the first transaction to check edit permission
         var transactionCount = await transactionsPage.GetTransactionCountAsync();
         Assert.That(transactionCount, Is.GreaterThan(0), "Should have at least one transaction to check permissions");
 
@@ -174,13 +174,6 @@ public class WorkspacePermissionsSteps(ITestContext context) : WorkspaceStepsBas
         var canEdit = await transactionsPage.IsEditAvailableAsync(payeeName!);
         Assert.That(canEdit, Is.True, "Owner should be able to edit transactions");
 
-        // TODO: Update this test. Delete has been removed from this page.
-        // Click into the details page and delete there.
-#if false
-        // Check if Delete button is available
-        var canDelete = await transactionsPage.IsDeleteAvailableAsync(payeeName!);
-        Assert.That(canDelete, Is.True, "Owner should be able to delete transactions");
-#endif
     }
 
     /// <summary>

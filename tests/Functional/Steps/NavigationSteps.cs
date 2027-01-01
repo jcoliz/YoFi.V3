@@ -218,8 +218,8 @@ public class NavigationSteps(ITestContext _context)
     /// Tests that authenticated users cannot access the login page directly.
     /// Navigates without expecting the page to load successfully (expecting redirect).
     /// </remarks>
-    [When("I try to navigate directly to the login page, expecting it to fail")]
-    public async Task WhenITryToNavigateDirectlyToTheLoginPageExpectingFailure()
+    [When("I navigate directly to the login page without expecting success")]
+    public async Task WhenINavigateDirectlyToTheLoginPageWithoutExpectingSuccess()
     {
         var loginPage = _context.GetOrCreatePage<LoginPage>();
         await loginPage.NavigateAsync(false);

@@ -34,7 +34,7 @@ Feature: Workspace Management
             When I create a workspace called "Personal Budget"
             And I create a workspace called "Side Business"
             Then I should have 2 workspaces available
-            And I can work with either workspace independently
+            And at least 2 workspaces should be available in the workspace selector
 
     Rule: Viewing Workspaces
         Users can see all workspaces they have access to
@@ -162,7 +162,7 @@ Feature: Workspace Management
             Given "alice" owns "My Workspace"
             And "My Workspace" contains 3 transactions
             And I am logged in as "alice"
-            Then I can add, edit, and delete transactions
+            Then the add and edit transaction actions should be available
             And I can change workspace settings
             And I can remove the workspace if needed
 

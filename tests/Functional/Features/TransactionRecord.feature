@@ -72,7 +72,7 @@ Feature: Transaction Record Fields
             # This is needed for another test, but breaks this one.
             And I should see all the expected transaction fields displayed
 
-        Scenario: User edits all fields on transaction details page
+        Scenario: User edits source and external ID on the transaction details page
             Given I am viewing the details page for a transaction with:
                 | Payee    | Amount | Memo    | Source         | ExternalId |
                 | Gas Mart | -40.00 | Fuel up | Chase Checking | CHK-002    |

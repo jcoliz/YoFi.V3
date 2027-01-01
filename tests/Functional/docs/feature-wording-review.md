@@ -27,7 +27,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
    `Then my registration request should be acknowledged`.
    “Login” remains appropriate as a noun in “login page” and “login button.”
 
-2. **Distinguish navigation that does not require success.**
+2. [X] **Distinguish navigation that does not require success.**
    In [Authentication.feature](../Features/Authentication.feature#L100), replace
    `When I try to navigate directly to the login page, expecting it to fail` with
    `When I navigate directly to the login page without expecting success`.
@@ -99,6 +99,9 @@ scenarios. Do not assume similar-looking steps are interchangeable.
    status; preserve those checks rather than assuming it is the same as the
    search-result assertion.
 
+> Overall, I disagree with the genre of feedback seen in #9. From a DRY perspective, the test
+> knows what it seeded, so it can know what to expect.
+
 ### Reports
 
 10. **Use a consistent point of view for navigation.**
@@ -124,6 +127,9 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     Review the [multi-year use](../Features/Reports.feature#L405) separately:
     its year range already has its own assertion.
 
+> Overall, I disagree with the genre of feedback seen in #12. From a DRY perspective, the test
+> knows what it seeded, so it can know what to expect.
+
 13. **Avoid implying that a report was created in the current scenario.**
     In [the existing-custom-report scenario](../Features/Reports.feature#L581),
     consider `When I select the "Household" report`, followed by
@@ -139,7 +145,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     `Then user should have a workspace ready to use` to
     `Then the new user should have a workspace ready to use`.
 
-15. **Do not imply independence from a selector-only check.**
+15. [X] **Do not imply independence from a selector-only check.**
     In [Tenancy.feature](../Features/Tenancy.feature#L37), consider
     `And at least 2 workspaces should be available in the workspace selector`
     instead of `And I can work with either workspace independently`.
@@ -193,7 +199,10 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     it. First confirm the assertions' exact scope; do not imply that fields
     omitted from the list are checked.
 
-21. **Describe only the fields edited.**
+> Overall, I disagree with the genre of feedback seen in #20. From a DRY perspective, the test
+> knows what it seeded, so it can know what to expect.
+
+21. [X] **Describe only the fields edited.**
     In [TransactionRecord.feature](../Features/TransactionRecord.feature#L75),
     rename `Scenario: User edits all fields on transaction details page` to
     `Scenario: User edits source and external ID on the transaction details page`.
