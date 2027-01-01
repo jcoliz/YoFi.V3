@@ -181,13 +181,13 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     }
 
     /// <summary>
-    /// Given I have a workspace with a transaction for payee {string1} having these splits:
+    /// Given I have a transaction for payee {string1} with these splits:
     /// </summary>
     /// <remarks>
     /// DataTable contains columns for Category, Amount, and Memo for each split.
     /// Transaction Amount is set to be the sum of the split amounts.
     /// </remarks>
-    [Given("I have a workspace with a transaction for payee {string1} having these splits:")]
+    [Given("I have a transaction for payee {string1} with these splits:")]
     [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.TransactionPayee)]
@@ -195,7 +195,7 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     [Provides(ObjectStoreKeys.TransactionCategory)]
     [Provides(ObjectStoreKeys.TransactionMemo)]
     [Provides(ObjectStoreKeys.TransactionKey)]
-    public async Task IHaveAWorkspaceWithATransactionForPayeeHavingTheseSplits(string string1, DataTable table)
+    public async Task IHaveATransactionForPayeeWithTheseSplits(string string1, DataTable table)
     {
         await SeedTransactionWithSplitsAsync(string1, null, table);
     }

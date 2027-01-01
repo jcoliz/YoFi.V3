@@ -117,11 +117,11 @@ Feature: Transaction Filtering
 
     @id:2
     Scenario: Uncategorized filter matches a blank category on any split
-      Given I have a workspace with a transaction for payee "Mixed groceries" having these splits:
+      Given I have a transaction for payee "Mixed groceries" with these splits:
         | Amount | Category |
         | -15.00 | Food     |
         | -5.00  |          |
-      And I have a workspace with a transaction for payee "Categorized grocery" having these splits:
+      And I have a transaction for payee "Categorized grocery" with these splits:
         | Amount | Category  |
         | -20.00 | Food      |
         | -10.00 | Household |

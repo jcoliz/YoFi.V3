@@ -34,7 +34,7 @@ Feature: Transaction Splits
             And the total of the splits should match the transaction amount
 
         Scenario: Add a single split to an existing transaction with multiple splits
-            Given I have a workspace with a transaction for payee "Super Duper Mart" having these splits:
+            Given I have a transaction for payee "Super Duper Mart" with these splits:
                 | Amount  | Category                 | Memo                 |
                 | -125.00 | Groceries                |                      |
                 | -50.00  | Supplies                 |                      |
@@ -62,7 +62,7 @@ Feature: Transaction Splits
             Given I have a workspace with a transaction:
                 | Payee            | Amount  | Category | Days Ago |
                 | Maverick Markets | -100.00 | Fuel     | 1        |
-            And I have a workspace with a transaction for payee "Super Duper Mart" having these splits:
+            And I have a transaction for payee "Super Duper Mart" with these splits:
                 | Amount  | Category                 | Memo                 |
                 | -125.00 | Groceries                |                      |
                 | -50.00  | Supplies                 |                      |
@@ -75,7 +75,7 @@ Feature: Transaction Splits
 
         @id:2
         Scenario: View splits on the transaction details page
-            Given I have a workspace with a transaction for payee "Super Duper Mart" having these splits:
+            Given I have a transaction for payee "Super Duper Mart" with these splits:
                 | Amount  | Category                 | Memo                 |
                 | -125.00 | Groceries                |                      |
                 | -50.00  | Supplies                 |                      |
@@ -94,7 +94,7 @@ Feature: Transaction Splits
 
         @id:1
         Scenario: Edit a non-first split amount
-            Given I have a workspace with a transaction for payee "Maverick Markets" having these splits:
+            Given I have a transaction for payee "Maverick Markets" with these splits:
                 | Amount | Category  | Memo |
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
@@ -112,7 +112,7 @@ Feature: Transaction Splits
 
             This ensures the transaction remains balanced after editing the first split amount
 
-            Given I have a workspace with a transaction for payee "Maverick Markets" having these splits:
+            Given I have a transaction for payee "Maverick Markets" with these splits:
                 | Amount | Category  | Memo |
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
@@ -132,7 +132,7 @@ Feature: Transaction Splits
 
         @id:1
         Scenario: Delete a non-first split
-            Given I have a workspace with a transaction for payee "Maverick Markets" having these splits:
+            Given I have a transaction for payee "Maverick Markets" with these splits:
                 | Amount | Category  | Memo |
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
@@ -148,7 +148,7 @@ Feature: Transaction Splits
 
         @id:2
         Scenario: Delete the first split
-            Given I have a workspace with a transaction for payee "Maverick Markets" having these splits:
+            Given I have a transaction for payee "Maverick Markets" with these splits:
                 | Amount | Category  | Memo |
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
@@ -164,7 +164,7 @@ Feature: Transaction Splits
 
         @id:3
         Scenario: Delete the second of two splits, leaving only one split
-            Given I have a workspace with a transaction for payee "Maverick Markets" having these splits:
+            Given I have a transaction for payee "Maverick Markets" with these splits:
                 | Amount | Category  | Memo |
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
@@ -220,7 +220,7 @@ Feature: Transaction Splits
 
         @id:2
         Scenario: Append uploaded splits to existing allocations and preserve workbook order
-            Given I have a workspace with a transaction for payee "Paystub" having these splits:
+            Given I have a transaction for payee "Paystub" with these splits:
                 | Amount | Category | Memo          |
                 | 1000.00 | Income  | Original row  |
                 |  -25.00 | Tax     | Existing item |

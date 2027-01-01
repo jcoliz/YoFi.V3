@@ -153,7 +153,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     work in both workspaces. If independence is the intended claim, add a
     separate behavior check rather than relabeling this one as stronger.
 
-16. **Describe what the owner-permission assertion checks.**
+16. [X] **Describe what the owner-permission assertion checks.**
     In [Tenancy.feature](../Features/Tenancy.feature#L165), the step
     `Then I can add, edit, and delete transactions` claims more than its binding
     currently verifies: the delete check is disabled and the active checks
@@ -228,7 +228,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     transaction-amount assertion: it also establishes that the original total
     did not change.
 
-24. **Use a less mechanical split-creation phrase.**
+24. [X] **Use a less mechanical split-creation phrase.**
     In [TransactionSplits.feature](../Features/TransactionSplits.feature#L37),
     consider `Given I have a transaction for payee "Super Duper Mart" with these splits:`
     instead of `Given I have a workspace with a transaction for payee "Super Duper Mart" having these splits:`.
@@ -248,14 +248,14 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     [line 34](../Features/WorkspaceData.feature#L34) and
     [lines 97 and 105](../Features/WorkspaceData.feature#L97).
 
-26. **Clarify the sample-download range.**
+26. [X] **Clarify the sample-download range.**
     In [WorkspaceData.feature](../Features/WorkspaceData.feature#L42), check
     whether `default data range` means the default **date** range. If so, use
     `When I download sample OFX data with the default date range`; otherwise,
     name the actual range or simply say `When I download the sample OFX data`
     if the default is not relevant to the behavior.
 
-27. **Use workspace terminology for workspace operations.**
+27. [X] **Use workspace terminology for workspace operations.**
     In [WorkspaceData.feature](../Features/WorkspaceData.feature#L50), consider
     `Rule: Delete workspace data` instead of `Rule: Delete all tenant data`.
     The scenario and feature already speak in terms of workspace data; confirm

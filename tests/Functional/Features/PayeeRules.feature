@@ -276,7 +276,7 @@ Feature: Payee Matching Rules
 
     @id:3
     Scenario: User cannot apply matching rules to a split transaction
-      Given I have a workspace with a transaction for payee "Weekly Shop" having these splits:
+      Given I have a transaction for payee "Weekly Shop" with these splits:
         | Category  | Amount |
         | Groceries | -30.00 |
         | Household | -20.00 |

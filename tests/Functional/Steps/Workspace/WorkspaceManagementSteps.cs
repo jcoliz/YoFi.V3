@@ -357,15 +357,15 @@ public class WorkspaceManagementSteps(ITestContext context) : WorkspaceStepsBase
     }
 
     /// <summary>
-    /// When I download sample OFX data with the default data range
+    /// When I download sample OFX data with the default date range
     /// </summary>
     /// <remarks>
     /// Note that CleanupTestResourcesAsync will attempt to delete the downloaded OFX file and the download directory.
     /// </remarks>
-    [When("I download sample OFX data with the default data range")]
+    [When("I download sample OFX data with the default date range")]
     [Provides(ObjectStoreKeys.OfxFilePath)]
     [Provides(ObjectStoreKeys.DownloadDirectory)]
-    public async Task IDownloadSampleOFXDataWithTheDefaultDataRange()
+    public async Task IDownloadSampleOFXDataWithTheDefaultDateRange()
     {
         var directory = Path.Combine(
             Path.GetTempPath(), Guid.NewGuid().ToString("N"));

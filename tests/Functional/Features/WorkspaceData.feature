@@ -39,7 +39,7 @@ Feature: Workspace Data Administration
     @id:4
     Scenario: Categorize new sample bank transactions automatically
       Given I have loaded the "Personal Finance" sample data
-      When I download sample OFX data with the default data range
+      When I download sample OFX data with the default date range
       And I upload the OFX file
       Then I can see many transactions waiting for review
       And all transactions on the first page are selected
@@ -47,7 +47,7 @@ Feature: Workspace Data Administration
 
   @category:story-2222
   @category:delete-data
-  Rule: Delete all tenant data
+  Rule: Delete all workspace data
 
     @id:5
     Scenario: Clear existing data after choosing sample import
