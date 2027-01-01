@@ -76,9 +76,15 @@ const currentApiPeriodMode = computed(() =>
 
 watch(
   [ready, tenantKey, selectedYear, reportId],
-  () => {
+  (current, previous) => {
     if (ready.value && tenantKey.value && selectedYear.value !== undefined) {
-      void loadReport()
+      const routeChanged =
+        previous !== undefined && (current[1] !== previous[1] || current[3] !== previous[3])
+      if (routeChanged) {
+        editorOpen.value = false
+        previewOnly.value = false
+      }
+      reloadCurrentReport()
     } else {
       report.value = undefined
     }
@@ -160,10 +166,20 @@ function closeEditor() {
   void loadReport()
 }
 
+/** Reloads the saved report or reapplies the active unsaved preview. */
+function reloadCurrentReport() {
+  if (editorOpen.value && previewOnly.value) {
+    void previewDefinition(draft.value)
+  } else {
+    void loadReport()
+  }
+}
+
 /** Calculates an unsaved report definition using the current period controls. */
 async function previewDefinition(value: CustomReportDefinitionEditDto) {
   const key = tenantKey.value
   if (!key || previewing.value || saving.value) return
+  const version = ++requestVersion
   previewing.value = true
   editorProblem.value = undefined
   error.value = undefined
@@ -182,10 +198,12 @@ async function previewDefinition(value: CustomReportDefinitionEditDto) {
         endYear: periodMode.value === 'multiYear' ? endYear.value : undefined,
       }),
     )
+    if (version !== requestVersion) return
     report.value = result
     previewOnly.value = true
     draft.value = value
   } catch (err) {
+    if (version !== requestVersion) return
     const problem = handleApiError(err, 'Preview Failed', 'Failed to preview custom report')
     if (problem.status === 400) {
       editorProblem.value = problem
@@ -194,7 +212,7 @@ async function previewDefinition(value: CustomReportDefinitionEditDto) {
       showError.value = true
     }
   } finally {
-    previewing.value = false
+    if (version === requestVersion) previewing.value = false
   }
 }
 
@@ -417,7 +435,7 @@ function updateDisplayDepth(depth: number) {
     return
   }
   displayDepth.value = depth
-  void loadReport()
+  reloadCurrentReport()
 }
 
 /** Persists and applies the report period mode. */
@@ -449,7 +467,7 @@ function updatePeriodMode(mode: ReportPeriodModeName) {
       endYear.value = startYear.value
     }
   }
-  void loadReport()
+  reloadCurrentReport()
 }
 
 /** Persists and applies the inclusive start year. */
@@ -481,7 +499,7 @@ function persistRangeAndReload() {
     showError.value = true
     return
   }
-  void loadReport()
+  reloadCurrentReport()
 }
 
 /** Restores definition defaults and reloads the report. */
@@ -501,7 +519,7 @@ function resetDisplaySettings() {
   periodMode.value = definition.hasMonthColumns ? 'months' : 'annual'
   startYear.value = 0
   endYear.value = 0
-  void loadReport()
+  reloadCurrentReport()
 }
 
 /** Retries the route-selected report request. */
@@ -534,7 +552,7 @@ function retry() {
       v-model:start-year="startYear"
       v-model:end-year="endYear"
       :years="years"
-      :disabled="loading"
+      :disabled="loading || previewing || saving || deleting"
       @update:display-depth="updateDisplayDepth"
       @update:period-mode="updatePeriodMode"
       @update:start-year="updateStartYear"
