@@ -166,7 +166,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     the separate workspace-setting checks, and restore an actual delete check
     separately if that coverage is desired.
 
-17. **Keep action and outcome phases together.**
+17. [X] **Keep action and outcome phases together.**
     The [viewer](../Features/Tenancy.feature#L139) and
     [editor](../Features/Tenancy.feature#L149) permission scenarios alternate
     `When` and `Then`. Consider splitting each into focused scenarios, or

@@ -1,3 +1,4 @@
+@category: @workspaces
 Feature: Workspace Management
     As a YoFi user
     I want to create and manage separate financial workspaces
@@ -133,6 +134,7 @@ Feature: Workspace Management
             When I try to view transactions in "Private Finances"
             Then I should not be able to access that data
 
+    @category:workspace-permissions
     Rule: Permission Levels
         Different permission levels control what users can do in a workspace
 
@@ -142,16 +144,28 @@ Feature: Workspace Management
             And I am logged in as "charlie"
             When I view transactions in "Family Budget"
             Then I should see the transactions
-            # Error: Should not have multiple When/Then logic in a scenario
+
+        Scenario: Viewer cannot add or edit transactions
+            Given "charlie" can view data in "Family Budget"
+            And "Family Budget" contains 3 transactions
+            And I am logged in as "charlie"
+            And I am on the transactions page
             When I try to add or edit transactions
             Then I should not be able to make those changes
 
-        Scenario: Editor can view and modify data
+        Scenario: Editor can add a transaction
             Given "bob" can edit data in "Family Budget"
             And I am logged in as "bob"
             When I add a transaction to "Family Budget"
             Then the transaction should be saved successfully
-            # Error: Should not have multiple When/Then logic in a scenario
+
+        Scenario: Editor can update a transaction
+            Given "bob" can edit data in "Family Budget"
+            And I have a workspace with a transaction:
+                | Payee              | Amount |
+                | Transaction to edit | -10.00 |
+            And I am logged in as "bob"
+            And I am on the transactions page
             When I update that transaction
             Then my changes should be saved
         #TODO: Needs to be re-implemented to click into details page
