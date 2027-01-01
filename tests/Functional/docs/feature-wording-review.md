@@ -134,7 +134,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
 
 ### Workspace management
 
-14. **Make the new user's ownership explicit.**
+14. [X] **Make the new user's ownership explicit.**
     In [Tenancy.feature](../Features/Tenancy.feature#L20), change
     `Then user should have a workspace ready to use` to
     `Then the new user should have a workspace ready to use`.
@@ -174,7 +174,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
     appears in this feature; verify that its binding has equivalent setup and
     shared-state behavior before replacing the singular one.
 
-19. **Name the behavior, not the historical failure, in the scenario title.**
+19. [X] **Name the behavior, not the historical failure, in the scenario title.**
     In [TransactionFiltering.feature](../Features/TransactionFiltering.feature#L74),
     consider `Scenario: Date filters include transactions within the selected range`
     instead of `Scenario: Bug 2271 Transactions date filter can never pass validation`.

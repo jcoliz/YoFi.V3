@@ -17,7 +17,7 @@ Feature: Workspace Management
         Scenario: New user automatically has a personal workspace
             Given the application is running
             When a new user "david" registers and logs in
-            Then user should have a workspace ready to use
+            Then the new user should have a workspace ready to use
             And the workspace should be personalized with the name "david"
 
     Rule: Creating Workspaces

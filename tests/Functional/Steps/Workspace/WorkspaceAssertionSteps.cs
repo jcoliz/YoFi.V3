@@ -39,6 +39,7 @@ public class WorkspaceAssertionSteps(ITestContext context) : WorkspaceStepsBase(
     /// Navigates to transactions page and checks that the "no workspace" message
     /// is not visible, indicating at least one workspace exists.
     /// </remarks>
+    [Then("the new user should have a workspace ready to use")]
     [Then("user should have a workspace ready to use")]
     public async Task ThenUserShouldHaveAWorkspaceReadyToUse()
     {

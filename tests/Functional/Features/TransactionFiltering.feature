@@ -71,7 +71,7 @@ Feature: Transaction Filtering
   Rule: Users can filter transactions by date
 
     @category:bug-2271
-    Scenario: Bug 2271 Transactions date filter can never pass validation
+    Scenario: Date filters include transactions within the selected range
       Given I have a workspace with the following transactions:
         | Payee            |  Date       |
         | Starbucks Coffee |  2024-06-01 |
