@@ -17,4 +17,10 @@
     <PackageReference Include="OpenTelemetry.Extensions.Hosting" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="..\BackEnd\YoFi.V3.BackEnd.csproj"
+                      IsAspireProjectResource="false"
+                      ReferenceOutputAssembly="false" />
+  </ItemGroup>
+
 </Project>
