@@ -29,7 +29,7 @@ Feature: Reports
     @id:1
     @category:smoke
     Scenario Outline: View a representative financial report
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       Then the page heading should be "Reports"
       When I select the <Report> report
       Then the selected report should be <Report>
@@ -55,7 +55,7 @@ Feature: Reports
     @pri:1
     @id:2
     Scenario: Remember the selected report after reloading the page
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Expenses Detail" report
       Then the displayed report should be "Expenses Detail"
       When I reload the reports page
@@ -71,7 +71,7 @@ Feature: Reports
     @pri:1
     @id:3
     Scenario: All Detail includes every category family in the workspace
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "All Detail" report
       Then the displayed report should be "All Detail"
       And the report should include these categories:
@@ -102,7 +102,7 @@ Feature: Reports
         | 2023-12-31 | Previous Employer | 75.10  | Income:Salary |
         | 2024-01-01 | Employer January  | 100.95 | Income:Salary |
         | 2024-12-31 | Employer December | 25.05  | Income:Salary |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Income" report
       And I select report year 2024
       Then the report year should be 2024
@@ -118,7 +118,7 @@ Feature: Reports
         | 2024-01-01 | Employer January  | 100.00 | Income:Salary  |
         | 2024-12-31 | Employer December | 25.00  | Income:Salary  |
         | 2024-06-15 | Historical Store  | -10.00 | Food:Groceries |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Income" report
       And I select report year 2023
       And I select report year 2024
@@ -135,7 +135,7 @@ Feature: Reports
         | Date       | Payee   | Amount | Category       |
         | 2024-01-15 | Employer | 125.00 | Income:Salary |
         | 2024-02-15 | Grocery  | -40.00 | Food:Groceries |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select report year 2024
       And I select the "Income Detail" report
       And I select annual-only report display
@@ -149,7 +149,7 @@ Feature: Reports
         | Date       | Payee  | Amount | Category             |
         | 2024-03-15 | Grocer | -40.00 | Home:Utilities:Power |
         | 2024-04-15 | Bank   | -20.00 | Home:Banking:Checking |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select report year 2024
       And I select the "Expenses Detail" report
       And I select report depth 1
@@ -162,7 +162,7 @@ Feature: Reports
       Given I have a workspace with a transaction:
         | Date       | Payee  | Amount | Category             |
         | 2024-03-15 | Grocer | -40.00 | Home:Utilities:Power |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select report year 2024
       And I select the "Expenses Detail" report
       And I select report depth 3
@@ -183,7 +183,7 @@ Feature: Reports
         | 2025-02-10 | Home rent          | -900.00 | Home           |
         | 2025-06-15 | Home utility       | -100.00 | Home:Utilities |
         | 2025-03-01 | Restaurant visit   | -40.00  | Food:Dining    |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select report year 2025
       And I select the "Expenses Detail" report
       And I open the Home row drilldown in a new Transactions tab
@@ -203,7 +203,7 @@ Feature: Reports
         | 2025-03-10 | March utility   | -75.00 | Home:Utilities |
         | 2025-04-10 | April utility   | -80.00 | Home:Utilities |
         | 2025-03-20 | March groceries | -60.00 | Food:Groceries |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select report year 2025
       And I select the "Expenses Detail" report
       And I open the March amount for Utilities in a new Transactions tab
@@ -222,7 +222,7 @@ Feature: Reports
         | 2025-05-15 | May salary        | 1200.00 | Income:Salary |
         | 2025-05-20 | May utility       | -100.00 | Home:Utilities|
         | 2025-04-15 | April salary      | 1100.00 | Income:Salary |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select report year 2025
       And I select the "Income Detail" report
       And I open the May column total in a new Transactions tab
@@ -242,7 +242,7 @@ Feature: Reports
         | 2025-02-15 | Home payment      | -900.00 | Home           |
         | 2025-03-15 | Home utility      | -100.00 | Home:Utilities |
         | 2025-04-15 | Income tax prep   | -50.00  | IncomeTax      |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select report year 2025
       And I select the "Expenses" report
       And I open the annual report total in a new Transactions tab
@@ -262,7 +262,7 @@ Feature: Reports
         | Date       | Payee             | Amount | Category       |
         | 2025-07-15 | Uncategorized buy | -25.00 |                |
         | 2025-07-16 | Categorized buy   | -30.00 | Home:Utilities |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select report year 2025
       And I select the "Expenses" report
       And I open the Uncategorized row drilldown in a new Transactions tab
@@ -290,7 +290,7 @@ Feature: Reports
         | 2025-01-20 | Revenue     | -100.00  | Taxes:Income      |
         | 2025-02-10 | Supermarket | -400.00  | Food:Groceries    |
         | 2025-02-15 | Bank        | -200.00  | Savings:Emergency |
-      When user visits the "Financial Summary" page
+      When I visit the "Financial Summary" page
       And I select report year 2025
       Then the Income summary total should be 1000
       And the Taxes summary total should be -100
@@ -305,7 +305,7 @@ Feature: Reports
       Given I have a workspace with a transaction:
         | Date       | Payee    | Amount  | Category      |
         | 2025-03-15 | Employer | 1000.00 | Income:Salary |
-      When user visits the "Financial Summary" page
+      When I visit the "Financial Summary" page
       And I select report year 2025
       And I open the Income summary details
       Then the displayed report should be "Income Detail"
@@ -320,7 +320,7 @@ Feature: Reports
         | 2025-04-15 | Employer    | 1000.00 | Income:Salary  |
         | 2025-04-20 | Tax payment | -250.00 | Taxes:Federal  |
         | 2025-05-01 | Store       | -600.00 | Home:Supplies  |
-      When user visits the "Financial Summary" page
+      When I visit the "Financial Summary" page
       And I select report year 2025
       Then the "Net Income" summary total should be "750"
       And the "Net Income" summary percentage should be "75%"
@@ -336,7 +336,7 @@ Feature: Reports
         | 2025-06-16 | Refund      | -1000.00 | Income:Refund     |
         | 2025-06-17 | Tax paid    | -100.00  | Taxes:Federal     |
         | 2025-06-18 | Tax refund  | 100.00   | Taxes:Federal     |
-      When user visits the "Financial Summary" page
+      When I visit the "Financial Summary" page
       And I select report year 2025
       Then the "Net Income" summary percentage should be unavailable
       And the "Net Savings" summary percentage should be unavailable
@@ -352,7 +352,7 @@ Feature: Reports
         | Date       | Payee        | Amount | Category      |
         | 2022-01-01 | Old salary   | 100.00 | Income:Salary |
         | 2024-12-31 | New salary   | 200.00 | Income:Salary |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Report Years" workspace
       And I select the "Income" report
       And I select multi-year report display
@@ -373,7 +373,7 @@ Feature: Reports
         | 2022-06-15 | Old groceries | -20.00 | Food:Groceries |
         | 2023-06-15 | Groceries     | -30.00 | Food:Groceries |
         | 2024-06-15 | New groceries | -40.00 | Food:Groceries |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Report Years" workspace
       And I select the "Expenses" report
       And I select multi-year report display
@@ -393,7 +393,7 @@ Feature: Reports
         | Date       | Payee   | Amount | Category             |
         | 2023-03-15 | Utility | -30.00 | Home:Utilities:Power |
         | 2024-03-15 | Utility | -40.00 | Home:Utilities:Power |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Report Years" workspace
       And I select the "Expenses Detail" report
       And I select multi-year report display
@@ -414,7 +414,7 @@ Feature: Reports
         | Date       | Payee   | Amount | Category      |
         | 2023-03-15 | Salary  | 100.00 | Income:Salary |
         | 2024-03-15 | Salary  | 125.00 | Income:Salary |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Report Years" workspace
       And I select report year 2024
       And I select the "Income Detail" report
@@ -431,7 +431,7 @@ Feature: Reports
     @id:1
     @category:smoke
     Scenario: View an annual same-sign report as a donut chart
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Expenses" report
       Then the report should display a "doughnut" chart
       And the report table should remain visible
@@ -445,7 +445,7 @@ Feature: Reports
       | Date       | Payee        | Amount  | Category          |
       | 2025-01-10 | Employer     | 1000.00 | Income:Salary     |
       | 2025-02-10 | Supermarket  | -40.00  | Food:Groceries    |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Report Charts" workspace
       And I select report year 2025
       And I select the "All" report
@@ -459,7 +459,7 @@ Feature: Reports
         | Date       | Payee       | Amount | Category        |
         | 2024-01-10 | Supermarket | -40.00 | Food:Groceries |
         | 2025-01-10 | Supermarket | -50.00 | Food:Groceries |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Report Charts" workspace
       And I select the "Expenses Detail" report
       And I select report year 2025
@@ -475,7 +475,7 @@ Feature: Reports
         | Date       | Payee       | Amount | Category        |
         | 2024-01-10 | Supermarket | -40.00 | Food:Groceries |
         | 2025-01-10 | Supermarket | -50.00 | Food:Groceries |
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Report Charts" workspace
       And I select the "Expenses" report
       And I select multi-year report display
@@ -495,10 +495,10 @@ Feature: Reports
         | Date       | Payee       | Amount  | Category       |
         | 2025-01-15 | Utility     | -100.00 | Home:Utilities |
         | 2025-02-15 | Restaurant  | -40.00  | Food:Dining    |
-      And user visited the "Reports" page
-      And user selected the "Report Custom" workspace
-      And user selected report year 2025
-      And user selected the "Expenses" report
+      And I visited the "Reports" page
+      And I selected the "Report Custom" workspace
+      And I selected report year 2025
+      And I selected the "Expenses" report
       When I edit the current report as a custom report
       And I set the custom report definition:
         | Field                  | Value     |
@@ -523,10 +523,10 @@ Feature: Reports
         | 2025-02-15 | Restaurant  | -40.00  | Food:Dining    |
       And "viewer" can view data in this workspace
       And I switched to user "viewer"
-      And user visited the "Reports" page
-      And user selected the "Report Custom" workspace
-      And user selected report year 2025
-      And user selected the "Expenses" report
+      And I visited the "Reports" page
+      And I selected the "Report Custom" workspace
+      And I selected report year 2025
+      And I selected the "Expenses" report
       When I edit the current report as a custom report
       And I set the custom report definition:
         | Field                  | Value          |
@@ -549,7 +549,7 @@ Feature: Reports
         | ID            | Name            | Category Scope |
         | c-personal-1  | Personal Detail | Home           |
       And editor-user owns a workspace called "Shared Reports"
-      When user visits the "Reports" page
+      When I visit the "Reports" page
       And I select the "Shared Reports" workspace
       Then the report picker does not contain "Personal Detail"
 
@@ -575,9 +575,9 @@ Feature: Reports
         | c-home-1 | Household | Home           | Household              | 2             |
       And "viewer" can view data in this workspace
       And I switched to user "viewer"
-      And user visited the "Reports" page
-      And user selected the "Report Custom" workspace
-      And user selected report year 2025
+      And I visited the "Reports" page
+      And I selected the "Report Custom" workspace
+      And I selected report year 2025
       When I select the created report
       Then the created report should be selected
       And the created report should be displayed

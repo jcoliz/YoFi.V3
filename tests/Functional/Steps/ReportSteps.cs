@@ -21,7 +21,7 @@ public class ReportSteps(ITestContext _context)
     /// When I select the {Report} report
     /// </summary>
     [When("I select the {Report} report")]
-    [Given("user selected the {Report} report")]
+    [Given("I selected the {Report} report")]
     [Provides(ObjectStoreKeys.SelectedReport)]
     public async Task ISelectTheReport(string Report)
     {
@@ -48,7 +48,7 @@ public class ReportSteps(ITestContext _context)
     /// When I select the {WorkspaceName} workspace
     /// </summary>
     [When("I select the {WorkspaceName} workspace")]
-    [Given("user selected the {WorkspaceName} workspace")]
+    [Given("I selected the {WorkspaceName} workspace")]
     public async Task ISelectTheWorkspace(string WorkspaceName)
     {
         var fullWorkspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
@@ -65,7 +65,7 @@ public class ReportSteps(ITestContext _context)
     /// When I select report year {Year}
     /// </summary>
     [When("I select report year {Year}")]
-    [Given("user selected report year {Year}")]
+    [Given("I selected report year {Year}")]
     [Provides(ObjectStoreKeys.SelectedReportYear)]
     public async Task ISelectReportYear(int Year)
     {

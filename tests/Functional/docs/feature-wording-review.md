@@ -104,13 +104,17 @@ scenarios. Do not assume similar-looking steps are interchangeable.
 
 ### Reports
 
-10. **Use a consistent point of view for navigation.**
-    In [Reports.feature](../Features/Reports.feature#L32) and similar scenarios,
-    consider `When I visit the "Reports" page` instead of
-    `When user visits the "Reports" page`. For setup, similarly prefer
-    `And I visited the "Reports" page` over `And user visited ...` where it
-    accurately describes the same actor. This aligns with nearby `I select`
-    steps without requiring every navigation phrase in every feature to match.
+10. **Use a consistent point of view for the principal actor.**
+    Step bodies should use first person for the scenario's principal actor:
+    `When I visit the "Reports" page`, `And I selected the "Expenses" report`,
+    and `Then I should see ...`. Reserve third-person or named actors for
+    genuinely different participants, such as `"bob" can edit data...` or
+    `a new user "david" registers and logs in`.
+
+    Scenario titles and feature descriptions may remain third person. In setup
+    or navigation steps, use past tense consistently where the action is already
+    complete, such as `And I visited the "Reports" page`, then use present tense
+    for an action performed now, such as `When I visit the "Reports" page`.
 
 11. [X] **Make the heading assertion read naturally.**
     In [Reports.feature](../Features/Reports.feature#L33), use

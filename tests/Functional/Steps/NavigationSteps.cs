@@ -79,9 +79,9 @@ public class NavigationSteps(ITestContext _context)
     /// Uses the site header navigation component to select and navigate to the specified page.
     /// Can be used as either a When or Given step depending on test context.
     /// </remarks>
-    [When("user visits the {option} page")]
-    [Given("user visited the {option} page")]
-    public async Task UserVisitsPage(string option)
+    [When("I visit the {option} page")]
+    [Given("I visited the {option} page")]
+    public async Task IVisitPage(string option)
     {
         if (string.Equals(option, "Financial Summary", StringComparison.Ordinal))
         {
