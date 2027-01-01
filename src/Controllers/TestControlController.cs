@@ -630,13 +630,13 @@ public partial class TestControlController(
     /// <returns>The collection of created transactions.</returns>
     /// <remarks>
     /// Validates that user has access to the workspace and both user and workspace have __TEST__ prefix.
-    /// Uses anonymous tenant access policy to allow unauthenticated seeding of test data.
+    /// Uses the Test Control tenant-context policy to load the route tenant.
     /// The authorization handler sets the tenant context, and TenantContextMiddleware applies it
     /// before TransactionsFeature is injected via DI.
     /// Returns 403 if either username or workspace name lacks the prefix.
     /// </remarks>
     [HttpPost("users/{username}/workspaces/{tenantKey:guid}/transactions/seed")]
-    [Authorize("AllowAnonymousTenantAccess")]
+    [Authorize("TestControlTenantContext")]
     [ProducesResponseType(typeof(IReadOnlyCollection<TransactionResultDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -708,7 +708,7 @@ public partial class TestControlController(
     /// <remarks>
     /// Validates that user has access to the workspace and both user and workspace have __TEST__ prefix.
     /// Each transaction in the collection is automatically validated by FluentValidation before this method executes.
-    /// Uses anonymous tenant access policy to allow unauthenticated seeding of test data.
+    /// Uses the Test Control tenant-context policy to load the route tenant.
     /// The authorization handler sets the tenant context, and TenantContextMiddleware applies it
     /// before TransactionsFeature is injected via DI.
     /// Returns 403 if either username or workspace name lacks the prefix.
@@ -717,7 +717,7 @@ public partial class TestControlController(
     /// precise transaction details provided by the caller.
     /// </remarks>
     [HttpPost("users/{username}/workspaces/{tenantKey:guid}/transactions/seed-precise")]
-    [Authorize("AllowAnonymousTenantAccess")]
+    [Authorize("TestControlTenantContext")]
     [ProducesResponseType(typeof(IReadOnlyCollection<TransactionResultDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -756,7 +756,7 @@ public partial class TestControlController(
     /// <param name="dataImportService">Service that atomically imports the transaction and its splits.</param>
     /// <returns>The created transaction including its ordered splits.</returns>
     [HttpPost("users/{username}/workspaces/{tenantKey:guid}/transactions/seed-with-splits")]
-    [Authorize("AllowAnonymousTenantAccess")]
+    [Authorize("TestControlTenantContext")]
     [ProducesResponseType(typeof(TransactionDetailDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -824,7 +824,7 @@ public partial class TestControlController(
     /// Returns 400 if any rule fails validation, without creating any rules.
     /// </remarks>
     [HttpPost("users/{username}/workspaces/{tenantKey:guid}/payee-rules/seed")]
-    [Authorize("AllowAnonymousTenantAccess")]
+    [Authorize("TestControlTenantContext")]
     [ProducesResponseType(typeof(IReadOnlyCollection<PayeeMatchingRuleResultDto>), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -866,12 +866,12 @@ public partial class TestControlController(
     /// <remarks>
     /// Validates that user has access to the workspace and both user and workspace have __TEST__ prefix.
     /// Generates deterministic transaction data via ImportReviewFeature.SeedTestDataAsync().
-    /// Uses anonymous tenant access policy to allow unauthenticated seeding of test data.
+    /// Uses the Test Control tenant-context policy to load the route tenant.
     /// Returns 403 if either username or workspace name lacks the prefix.
     /// All transactions are marked as New status. The first selectedCount transactions are marked as selected.
     /// </remarks>
     [HttpPost("users/{username}/workspaces/{tenantKey:guid}/import/seed")]
-    [Authorize("AllowAnonymousTenantAccess")]
+    [Authorize("TestControlTenantContext")]
     [ProducesResponseType(typeof(int), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
@@ -1336,7 +1336,7 @@ public partial class TestControlController(
     /// <param name="transactionsFeature">Feature providing transaction operations.</param>
     /// <returns>A collection of created transaction result DTOs.</returns>
     /// <remarks>
-    /// Tenant context must already be set by AnonymousTenantAccessHandler + TenantContextMiddleware
+    /// Tenant context must already be set by TestControlTenantContextHandler + TenantContextMiddleware
     /// before calling this method.
     /// </remarks>
     private static async Task<IReadOnlyCollection<TransactionResultDto>> CreateTransactionsAsync(

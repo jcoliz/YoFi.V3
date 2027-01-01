@@ -538,7 +538,7 @@ public class ProductControllerTests : AuthenticatedTestBase
 | [`IClaimsEnricher`](../../src/Controllers/Tenancy/Authorization/IClaimsEnricher.cs) | `src/Controllers/Tenancy/Authorization/` | Claims enrichment interface |
 | [`TenantClaimsEnricher`](../../src/Controllers/Tenancy/Authorization/TenantClaimsEnricher.cs) | `src/Controllers/Tenancy/Authorization/` | Tenant claims provider |
 | [`TenantUserClaimsService`](../../src/Controllers/Tenancy/Authorization/TenantUserClaimsService.cs) | `src/Controllers/Tenancy/Authorization/` | JWT claims integration |
-| [`AnonymousTenantAccessHandler`](../../src/Controllers/Tenancy/Authorization/AnonymousTenantAccessHandler.cs) | `src/Controllers/Tenancy/Authorization/` | Test endpoint support |
+| [`TestControlTenantContextHandler`](../../src/Controllers/Tenancy/Authorization/TestControlTenantContextHandler.cs) | `src/Controllers/Tenancy/Authorization/` | Test endpoint support |
 | **Context Management** |
 | [`TenantContext`](../../src/Controllers/Tenancy/Context/TenantContext.cs) | `src/Controllers/Tenancy/Context/` | Current tenant state |
 | [`TenantContextMiddleware`](../../src/Controllers/Tenancy/Context/TenantContextMiddleware.cs) | `src/Controllers/Tenancy/Context/TenantContextMiddleware.cs) | Tenant context setup |

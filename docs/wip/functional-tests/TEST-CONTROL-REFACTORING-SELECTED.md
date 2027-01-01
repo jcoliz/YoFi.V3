@@ -171,7 +171,7 @@ They're passed as method parameters from controllers (tenant context already set
 ### 3. Tenant Context Handling
 
 **Data management endpoints** require tenant context:
-- Use `[Authorize("AllowAnonymousTenantAccess")]` attribute
+- Use `[Authorize("TestControlTenantContext")]` attribute
 - Authorization handler sets `HttpContext.Items["TenantKey"]`
 - TenantContextMiddleware sets tenant in scoped ITenantProvider
 - TransactionsFeature injected via `[FromServices]` with context set
@@ -180,7 +180,7 @@ They're passed as method parameters from controllers (tenant context already set
 **Example:**
 ```csharp
 [HttpPost("users/{username}/workspaces/{tenantKey:guid}/transactions/seed")]
-[Authorize("AllowAnonymousTenantAccess")]
+[Authorize("TestControlTenantContext")]
 public async Task<IActionResult> SeedTransactions(
     string username,
     Guid tenantKey,
@@ -348,7 +348,7 @@ Existing exception handler middleware catches and converts:
 - [ ] Add `[Route("Test/Data")]`
 - [ ] Move 3 data seeding endpoints (transaction seeding + import seeding)
 - [ ] Move pagination/strings endpoint (example data for UI testing)
-- [ ] Use `[Authorize("AllowAnonymousTenantAccess")]` on seeding endpoints
+- [ ] Use `[Authorize("TestControlTenantContext")]` on seeding endpoints
 - [ ] Inject TestControlFeature + TransactionsFeature/ImportReviewFeature via [FromServices] for seeding
 - [ ] No feature dependency for pagination endpoint (simple test utility)
 - [ ] Add LoggerMessage methods (success path only)

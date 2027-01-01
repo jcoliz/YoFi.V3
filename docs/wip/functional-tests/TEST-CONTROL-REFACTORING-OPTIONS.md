@@ -290,7 +290,7 @@ public class TestControlFeature(
 ### Why TransactionsFeature is Special
 
 **TransactionsFeature depends on tenant context** (via ITenantProvider in constructor). This is set by:
-1. `[Authorize("AllowAnonymousTenantAccess")]` on controller endpoint
+1. `[Authorize("TestControlTenantContext")]` on controller endpoint
 2. Authorization handler sets `HttpContext.Items["TenantKey"]`
 3. TenantContextMiddleware reads it and sets tenant in scoped ITenantProvider
 4. TransactionsFeature gets injected with tenant context **already set**
@@ -304,7 +304,7 @@ public class TestControlFeature(
 ```csharp
 // Controller
 [HttpPost("users/{username}/workspaces/{tenantKey:guid}/transactions/seed")]
-[Authorize("AllowAnonymousTenantAccess")]  // ← Sets tenant context
+[Authorize("TestControlTenantContext")]  // ← Sets tenant context
 public async Task<IActionResult> SeedTransactions(
     string username,
     Guid tenantKey,
@@ -676,7 +676,7 @@ If functional test updates are acceptable and you want **maximum separation of c
    - Adds complexity but might be cleaner long-term
 
 4. **What about the anonymous tenant access authorization?**
-   - Currently handled by controller with `[Authorize("AllowAnonymousTenantAccess")]`
+   - Currently handled by controller with `[Authorize("TestControlTenantContext")]`
    - Feature would need access to HttpContext or tenant key passed as parameter
    - May need to refactor how tenant context is set for seeding operations
 

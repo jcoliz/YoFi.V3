@@ -752,7 +752,7 @@ Scenario: User deletes entire import review queue
 
 **Risk 3: Test Control Endpoint Authorization**
 - **Description:** New import seed endpoint must use same anonymous tenant access pattern as transaction seed endpoint.
-- **Mitigation:** Follow existing `SeedTransactions` endpoint pattern. Apply `[Authorize("AllowAnonymousTenantAccess")]` attribute. Test tenant context is set correctly.
+- **Mitigation:** Follow existing `SeedTransactions` endpoint pattern. Apply `[Authorize("TestControlTenantContext")]` attribute. Test tenant context is set correctly.
 
 ## Pre-Implementation Checklist
 

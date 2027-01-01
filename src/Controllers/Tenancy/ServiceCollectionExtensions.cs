@@ -35,7 +35,7 @@ public static class ServiceCollectionExtensions
 
         // Register the authorization handlers
         services.AddSingleton<IAuthorizationHandler, TenantRoleHandler>();
-        services.AddSingleton<IAuthorizationHandler, AnonymousTenantAccessHandler>();
+        services.AddSingleton<IAuthorizationHandler, TestControlTenantContextHandler>();
 
         // Register authorization policies
         services.AddAuthorization(options =>
@@ -48,11 +48,10 @@ public static class ServiceCollectionExtensions
                     policy.Requirements.Add(new TenantRoleRequirement(role)));
             }
 
-            // Register anonymous tenant access policy for test endpoints
-            options.AddPolicy("AllowAnonymousTenantAccess", policy =>
+            // Establish route-derived tenant context for authenticated Test Control endpoints
+            options.AddPolicy("TestControlTenantContext", policy =>
             {
-                policy.Requirements.Add(new AnonymousTenantAccessRequirement());
-                policy.RequireAssertion(_ => true); // Allow all users (authenticated or not)
+                policy.Requirements.Add(new TestControlTenantContextRequirement());
             });
         });
 

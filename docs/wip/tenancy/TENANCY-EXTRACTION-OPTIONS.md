@@ -128,8 +128,8 @@ JColiz.MultiTenant.AspNetCore/
 │   ├── RequireTenantRoleAttribute.cs   # Authorization attribute
 │   ├── TenantRoleHandler.cs            # Authorization handler
 │   ├── TenantRoleRequirement.cs        # Authorization requirement
-│   ├── AnonymousTenantAccessHandler.cs # Test endpoint handler
-│   └── AnonymousTenantAccessRequirement.cs
+│   ├── TestControlTenantContextHandler.cs # Test endpoint handler
+│   └── TestControlTenantContextRequirement.cs
 ├── Context/
 │   ├── TenantContext.cs                # Current tenant manager
 │   └── TenantContextMiddleware.cs      # Middleware to set context

@@ -6,36 +6,36 @@ using Microsoft.Extensions.Logging;
 namespace YoFi.V3.Controllers.Tenancy.Authorization;
 
 /// <summary>
-/// Authorization handler that allows anonymous access to tenant-scoped endpoints.
+/// Authorization handler that establishes tenant context for Test Control endpoints.
 /// </summary>
 /// <param name="httpContextAccessor">Accessor for the current HTTP context.</param>
 /// <param name="logger">Logger for diagnostic output.</param>
 /// <remarks>
 /// This handler extracts the tenant key from the route and stores it in
-/// <see cref="HttpContext.Items"/> without requiring user authentication.
+/// <see cref="HttpContext.Items"/>.
 /// The downstream <see cref="Context.TenantContextMiddleware"/> will pick up
 /// the tenant key and set the tenant context normally.
 ///
 /// <para><strong>SECURITY:</strong></para>
 /// <para>
-/// This handler ONLY validates that a tenant key exists in the route.
-/// Endpoints using this policy MUST implement their own security validation
-/// (e.g., checking __TEST__ prefix on tenant names and usernames).
+/// This handler only establishes tenant context from the route. The controller's
+/// authentication and Functional Tests role policy remain in force, and endpoints
+/// must also validate test-resource prefixes and workspace access.
 /// </para>
 /// </remarks>
-public partial class AnonymousTenantAccessHandler(
+public partial class TestControlTenantContextHandler(
     IHttpContextAccessor httpContextAccessor,
-    ILogger<AnonymousTenantAccessHandler> logger)
-    : AuthorizationHandler<AnonymousTenantAccessRequirement>
+    ILogger<TestControlTenantContextHandler> logger)
+    : AuthorizationHandler<TestControlTenantContextRequirement>
 {
     /// <summary>
     /// Handles the authorization requirement by extracting and storing the tenant key.
     /// </summary>
     /// <param name="context">The authorization context.</param>
-    /// <param name="requirement">The anonymous tenant access requirement.</param>
+    /// <param name="requirement">The Test Control tenant-context requirement.</param>
     protected override Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
-        AnonymousTenantAccessRequirement requirement)
+        TestControlTenantContextRequirement requirement)
     {
         LogHandlerCalled(context.User.Identity?.IsAuthenticated ?? false);
 
@@ -68,7 +68,7 @@ public partial class AnonymousTenantAccessHandler(
         // (same location as TenantRoleHandler uses)
         httpContext.Items["TenantKey"] = tenantKey;
 
-        // Succeed - allow anonymous access with tenant context
+        // Succeed - establish route-derived tenant context
         context.Succeed(requirement);
 
         LogAuthorizationSuccess(tenantKey);
@@ -90,6 +90,6 @@ public partial class AnonymousTenantAccessHandler(
     [LoggerMessage(5, LogLevel.Debug, "{Location}: Setting tenant key {TenantKey}")]
     private partial void LogSettingTenantKey(Guid tenantKey, [CallerMemberName] string? location = null);
 
-    [LoggerMessage(6, LogLevel.Information, "{Location}: Anonymous tenant access granted for tenant {TenantKey}")]
+    [LoggerMessage(6, LogLevel.Information, "{Location}: Test Control tenant context established for tenant {TenantKey}")]
     private partial void LogAuthorizationSuccess(Guid tenantKey, [CallerMemberName] string? location = null);
 }
