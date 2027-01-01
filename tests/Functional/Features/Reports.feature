@@ -1,6 +1,5 @@
 @category:feature-2207
 @category:reports
-@explicit:wip
 Feature: Reports
   As a YoFi user
   I want to view summaries of my financial activity
@@ -546,7 +545,6 @@ Feature: Reports
     @id:3
     Scenario: Custom reports are isolated by workspace
       Given editor-user owns a workspace called "Personal Reports"
-      # NEW
       And the workspace has a custom report:
         | ID            | Name            | Category Scope |
         | c-personal-1  | Personal Detail | Home           |
@@ -554,3 +552,13 @@ Feature: Reports
       When user visits the "Reports" page
       And I select the "Shared Reports" workspace
       Then the report picker does not contain "Personal Detail"
+
+    @id:4
+    Scenario: Export workspace data includes custom reports
+      Given editor-user owns a workspace called "Report Custom Export"
+      And the workspace has a custom report:
+        | ID            | Name             | Category Scope |
+        | c-household-1 | Household Detail | Home           |
+      When I export my entire workspace data
+      Then I should receive a file containing my workspace data
+      And the exported file should include the created custom report

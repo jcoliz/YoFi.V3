@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net;
+using ClosedXML.Excel;
 using YoFi.V3.Tests.Functional.Infrastructure;
 using YoFi.V3.Tests.Functional.Infrastructure.TestControl;
 using YoFi.V3.Tests.Functional.Pages;
@@ -446,6 +447,7 @@ public class ReportSteps(ITestContext _context)
     [Given("the workspace has a custom report:")]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Requires(ObjectStoreKeys.TestControlUser)]
+    [Requires(ObjectStoreKeys.CreatedReport)]
     public async Task TheWorkspaceHasACustomReport(DataTable table)
     {
         var workspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
@@ -472,6 +474,8 @@ public class ReportSteps(ITestContext _context)
         }).ToList();
 
         Assert.That(items, Is.Not.Empty, "At least one custom report row is required.");
+
+        _context.ObjectStore.Add(ObjectStoreKeys.CreatedReport, items.First().Name);
 
         ICollection<ReportDefinitionDto>? seeded = null;
         try
@@ -573,6 +577,31 @@ public class ReportSteps(ITestContext _context)
     {
         var page = _context.GetOrCreatePage<ReportsPage>();
         await page.SaveCustomReportAsync();
+    }
+
+    /// <summary>
+    /// Then the exported file should include the created custom report
+    /// </summary>
+    [Then("the exported file should include the created custom report")]
+    [Requires(ObjectStoreKeys.CreatedReport)]
+    [Requires(ObjectStoreKeys.WorkbookFilePath)]
+    public async Task TheExportedFileShouldIncludeTheCreatedCustomReport()
+    {
+        var filePath = _context.ObjectStore.Get<string>(ObjectStoreKeys.WorkbookFilePath);
+        var expectedReport = _context.ObjectStore.Get<string>(ObjectStoreKeys.CreatedReport);
+
+        Assert.That(filePath, Is.Not.Null.And.Not.Empty);
+        Assert.That(File.Exists(filePath), Is.True, $"Export workbook was not created at '{filePath}'");
+
+        using var workbook = new XLWorkbook(filePath);
+        Assert.That(workbook.TryGetWorksheet("CustomReports", out var customReports),
+            Is.True, "Export workbook should contain a 'CustomReports' worksheet.");
+
+        var reportNames = customReports.CellsUsed()
+            .Select(cell => cell.GetString())
+            .ToArray();
+        Assert.That(reportNames, Does.Contain(expectedReport),
+            $"Export should contain custom report '{expectedReport}'.");
     }
 
     #endregion
