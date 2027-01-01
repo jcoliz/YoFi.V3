@@ -168,9 +168,16 @@ Feature: Workspace Management
             And I am on the transactions page
             When I update that transaction
             Then my changes should be saved
-        #TODO: Needs to be re-implemented to click into details page
-        #When I delete that transaction
-        #Then it should be removed
+
+        Scenario: Editor can delete a transaction
+            Given "bob" can edit data in "Family Budget"
+            And I have a workspace with a transaction:
+                | Payee                | Amount |
+                | Transaction to delete | -10.00 |
+            And I am logged in as "bob"
+            And I am on the transaction details page for that transaction
+            When I delete that transaction
+            Then it should be removed
 
         Scenario: Owner can do everything including managing the workspace
             Given "alice" owns "My Workspace"

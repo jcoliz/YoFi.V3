@@ -93,8 +93,8 @@ public class TransactionEditSteps(ITestContext context) : TransactionStepsBase(c
     /// Deletes the previously added/updated transaction.
     /// </summary>
     /// <remarks>
-    /// Retrieves last transaction payee from object store and performs delete
-    /// operation via transactions page.
+    /// Retrieves last transaction payee and key from object store and performs
+    /// delete operation via the transaction details page.
     ///
     /// Requires Objects:
     /// - TransactionPayee
@@ -105,17 +105,10 @@ public class TransactionEditSteps(ITestContext context) : TransactionStepsBase(c
     [Requires(ObjectStoreKeys.TransactionKey)]
     public async Task WhenIDeleteThatTransaction()
     {
-        var transactionsPage = _context.GetOrCreatePage<TransactionsPage>();
-
-        var payee = GetLastTransactionPayee();
-
-        // Wait for the transaction to appear before attempting deletion
-        // The loading spinner being hidden doesn't guarantee the list is fully rendered
-        var key = _context.ObjectStore.Get<string>(ObjectStoreKeys.TransactionKey);
-        await transactionsPage.WaitForTransactionRowByKeyAsync(Guid.Parse(key));
-
-        // Now it should be safe to do the delete
-        await transactionsPage.DeleteTransactionAsync(payee);
+        var detailsPage = _context.GetOrCreatePage<TransactionDetailsPage>();
+        await detailsPage.WaitForPageReadyAsync();
+        await detailsPage.OpenDeleteModalAsync();
+        await detailsPage.ConfirmDeleteAsync();
     }
 
     /// <summary>
