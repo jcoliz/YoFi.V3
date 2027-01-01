@@ -474,6 +474,36 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
+    /// Then I see an unsaved custom report preview
+    /// </summary>
+    [Then("I see an unsaved custom report preview")]
+    public async Task ISeeAnUnsavedCustomReportPreview()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.ExpectUnsavedCustomReportPreviewAsync();
+    }
+
+    /// <summary>
+    /// Then the custom report save action is unavailable
+    /// </summary>
+    [Then("the custom report save action is unavailable")]
+    public async Task TheCustomReportSaveActionIsUnavailable()
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.ExpectCustomReportSaveUnavailableAsync();
+    }
+
+    /// <summary>
+    /// Then the report picker does not contain a report
+    /// </summary>
+    [Then("the report picker does not contain {string1}")]
+    public async Task TheReportPickerDoesNotContain(string report)
+    {
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.ExpectReportNotAvailableAsync(report);
+    }
+
+    /// <summary>
     /// When I save the custom report definition
     /// </summary>
     [When("I save the custom report definition")]

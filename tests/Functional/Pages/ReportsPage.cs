@@ -233,6 +233,32 @@ public class ReportsPage(IPage page) : BasePage(page)
     }
 
     /// <summary>
+    /// Verifies an unsaved custom report preview is active.
+    /// </summary>
+    public async Task ExpectUnsavedCustomReportPreviewAsync()
+    {
+        await Assertions.Expect(CustomReportPreviewMarker).ToBeVisibleAsync();
+        await Assertions.Expect(CustomReportEditor).ToBeVisibleAsync();
+    }
+
+    /// <summary>
+    /// Verifies a Viewer cannot persist the custom report draft.
+    /// </summary>
+    public async Task ExpectCustomReportSaveUnavailableAsync()
+    {
+        await Assertions.Expect(CustomReportSaveButton).ToHaveCountAsync(0);
+    }
+
+    /// <summary>
+    /// Verifies a report name was not added to the report picker.
+    /// </summary>
+    public async Task ExpectReportNotAvailableAsync(string name)
+    {
+        await Assertions.Expect(ReportSelector.Locator("option", new() { HasText = name }))
+            .ToHaveCountAsync(0);
+    }
+
+    /// <summary>
     /// Saves the custom report definition and waits for the saved report route.
     /// </summary>
     public async Task SaveCustomReportAsync()

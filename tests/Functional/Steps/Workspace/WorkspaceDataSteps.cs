@@ -329,6 +329,34 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     }
 
     /// <summary>
+    /// Grants a user Viewer role access to the current workspace.
+    /// </summary>
+    /// <param name="shortName">The user's short name, e.g. 'viewer'.</param>
+    [Given("{username} can view data in this workspace")]
+    [Requires(ObjectStoreKeys.CurrentWorkspace)]
+    public async Task GivenUserCanViewDataInExistingWorkspace(string shortName)
+    {
+        var fullWorkspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
+        TestUserCredentials? credentials;
+        try
+        {
+            credentials = _context.GetUserCredentials(shortName);
+        }
+        catch (KeyNotFoundException)
+        {
+            credentials = await _context.CreateTestUserCredentialsOnServer(shortName);
+        }
+        var roleAssignment = new UserRoleAssignment
+        {
+            Role = "Viewer"
+        };
+        await _context.TestControlClient.TestControl_AssignUserToWorkspaceAsync(
+            credentials.Username,
+            _context.GetWorkspaceKey(fullWorkspaceName),
+            roleAssignment);
+    }
+
+    /// <summary>
     /// Grants a user Viewer role access to a workspace.
     /// </summary>
     /// <param name="shortName">The username (without __TEST__ prefix).</param>

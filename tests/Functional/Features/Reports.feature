@@ -514,3 +514,31 @@ Feature: Reports
       And the report should include the category Utilities
       And the report should not include the category Dining
       And the report grand total should be -100
+
+    @id:2
+    Scenario: Viewer previews changes to a built-in report but cannot save it
+      Given editor-user owns a workspace called "Report Custom"
+      And the workspace has the following transactions:
+        | Date       | Payee       | Amount  | Category       |
+        | 2025-01-15 | Utility     | -100.00 | Home:Utilities |
+        | 2025-02-15 | Restaurant  | -40.00  | Food:Dining    |
+      And "viewer" can view data in this workspace
+      When I switch to user "viewer"
+      And user visits the "Reports" page
+      And I select the "Report Custom" workspace
+      And I select report year 2025
+      And I select the "Expenses" report
+      And I edit the current report as a custom report
+      And I set the custom report definition:
+        | Field                  | Value          |
+        | Name                   | Viewer Preview |
+        | ID                     | c-viewer-1     |
+        | Category Scope         | Home           |
+        | Category Column Header | Household      |
+      And I preview the custom report definition
+      Then I see an unsaved custom report preview
+      And the custom report save action is unavailable
+      And the selected report should be "Expenses"
+      And the report should include the category Utilities
+      And the report should not include the category Dining
+      And the report picker does not contain "Viewer Preview"
