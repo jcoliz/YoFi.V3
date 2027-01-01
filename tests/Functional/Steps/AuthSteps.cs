@@ -246,6 +246,7 @@ public class AuthSteps(ITestContext _context)
     /// login action (entering credentials and submitting the form in one operation).
     /// This is a helper method used by composite Given steps.
     /// </remarks>
+    [When("I log in with my credentials")]
     [When("I login with my credentials")]
     public async Task WhenILoginWithMyCredentials()
     {

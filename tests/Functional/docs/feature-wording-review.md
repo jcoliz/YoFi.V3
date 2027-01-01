@@ -19,7 +19,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
 
 ### Authentication
 
-1. **Use the verb “log in” and normal sentence capitalization.**
+1. [X] **Use the verb “log in” and normal sentence capitalization.**
    In [Authentication.feature](../Features/Authentication.feature#L55), change
    `When I login with my credentials` to `When I log in with my credentials`.
    In the [registration success scenario](../Features/Authentication.feature#L20),

@@ -17,7 +17,7 @@ Rule: User Registration
         Given I am on the registration page
         When I enter valid registration details
         And I submit the registration form
-        Then My registration request should be acknowledged
+        Then my registration request should be acknowledged
 
     Scenario: User registration fails with weak password
         Given I am on the registration page
@@ -52,7 +52,7 @@ Rule: User Login and Logout
     Scenario: User logs into an existing account
         Given I have an existing account
         And I am on the login page
-        When I login with my credentials
+        When I log in with my credentials
         Then I should see the home page
         And I should be successfully logged in
 
