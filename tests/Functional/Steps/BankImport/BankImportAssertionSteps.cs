@@ -75,7 +75,7 @@ public class BankImportAssertionSteps(ITestContext context) : BankImportStepsBas
     /// Verifies that all transactions on the first page are selected.
     /// </summary>
     /// <returns></returns>
-    [Then("the first page of transactions are all selected")]
+    [Then("all transactions on the first page are selected")]
     public async Task FirstPageOfTransactionsAreAllSelected()
     {
         var importPage = _context.GetOrCreatePage<ImportPage>();
@@ -89,7 +89,7 @@ public class BankImportAssertionSteps(ITestContext context) : BankImportStepsBas
     /// Verifies that all transactions on the first page have been categorized.
     /// </summary>
     /// <returns></returns>
-    [Then("the first page of transactions have all been categorized")]
+    [Then("all transactions on the first page have been categorized")]
     public async Task FirstPageOfTransactionsHaveAllBeenCategorized()
     {
         var importPage = _context.GetOrCreatePage<ImportPage>();

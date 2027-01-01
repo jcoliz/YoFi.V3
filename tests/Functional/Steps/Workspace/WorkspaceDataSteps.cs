@@ -503,14 +503,14 @@ public class WorkspaceDataSteps(ITestContext context) : WorkspaceStepsBase(conte
     }
 
     /// <summary>
-    /// Given My workspace has existing transactions and payee matching rules
+    /// Given my workspace has existing transactions and payee matching rules
     /// </summary>
     /// <remarks>
     /// This is a meta-step to allow the Gherkin to express higher-level BDD scenarios.
     /// * IHaveSomeExistingTransactionsInMyWorkspace(5)
     /// * IHaveSomeExistingPayeeMatchingRulesInMyWorkspace(5)
     /// </remarks>
-    [Given("My workspace has existing transactions and payee matching rules")]
+    [Given("my workspace has existing transactions and payee matching rules")]
     [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.ExistingTransactionKeys)]

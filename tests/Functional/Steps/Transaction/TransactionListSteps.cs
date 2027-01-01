@@ -37,9 +37,10 @@ public class TransactionListSteps(ITestContext context) : TransactionStepsBase(c
     }
 
     /// <summary>
-    /// Given I am on the transactions detail page for that transaction
+    /// Given I am on the transaction details page for that transaction
     /// </summary>
-    [Given("I am on the transactions detail page for that transaction")]
+    [Given("I am on the transaction details page for that transaction")]
+
     [Requires(ObjectStoreKeys.TransactionPayee)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     public async Task IAmOnTheTransactionsDetailPageForThatTransaction()
@@ -472,9 +473,9 @@ public class TransactionListSteps(ITestContext context) : TransactionStepsBase(c
     }
 
     /// <summary>
-    /// Then the transactions for {workspace} is empty
+    /// Then the transaction list for {workspace} is empty
     /// </summary>
-    [Then("the transactions for {workspace} is empty")]
+    [Then("the transaction list for {workspace} is empty")]
     [Provides(ObjectStoreKeys.CurrentWorkspace)]
     public async Task TheTransactionsForIsEmpty(string workspace)
     {

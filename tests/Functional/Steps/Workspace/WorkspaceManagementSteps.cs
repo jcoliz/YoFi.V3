@@ -29,7 +29,7 @@ public class WorkspaceManagementSteps(ITestContext context) : WorkspaceStepsBase
 
     #region Steps: GIVEN
 
-    [Given("My workspace has existing data spanning multiple years")]
+    [Given("my workspace has existing data spanning multiple years")]
     [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.ExistingTransactions)]

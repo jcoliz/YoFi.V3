@@ -22,7 +22,7 @@ Feature: Transaction Splits
             Given I have a workspace with a transaction:
                 | Payee            | Amount  | Category |
                 | Maverick Markets | -100.00 | Fuel     |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I add a new split with the following details:
                 | Category | Amount | Memo         |
                 | Snacks   | -10.00 | I was hungry |
@@ -39,7 +39,7 @@ Feature: Transaction Splits
                 | -125.00 | Groceries                |                      |
                 | -50.00  | Supplies                 |                      |
                 | -75.00  | Healthcare:Prescriptions | Can't forget my meds |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I add a new split with the following details:
                 | Category   | Amount | Memo                  |
                 | Dining Out | -25.00 | Also had dinner there |
@@ -80,7 +80,7 @@ Feature: Transaction Splits
                 | -125.00 | Groceries                |                      |
                 | -50.00  | Supplies                 |                      |
                 | -75.00  | Healthcare:Prescriptions | Can't forget my meds |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             Then the following splits are displayed:
                 | Amount  | Category                 | Memo                 |
                 | -125.00 | Groceries                |                      |
@@ -98,7 +98,7 @@ Feature: Transaction Splits
                 | Amount | Category  | Memo |
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I edit the "Household" split amount to -50.00
             Then the following splits are displayed:
                 | Amount | Category  | Memo |
@@ -116,7 +116,7 @@ Feature: Transaction Splits
                 | Amount | Category  | Memo |
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I edit the "Groceries" split amount to -70.00
             Then the following splits are displayed:
                 | Amount | Category  | Memo |
@@ -137,7 +137,7 @@ Feature: Transaction Splits
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
                 | -10.00 | Snacks |      |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I delete the "Household" split
             Then the following splits are displayed:
                 | Amount | Category  | Memo |
@@ -153,7 +153,7 @@ Feature: Transaction Splits
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
                 | -10.00 | Snacks |      |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I delete the "Groceries" split
             Then the following splits are displayed:
                 | Amount | Category  | Memo |
@@ -168,7 +168,7 @@ Feature: Transaction Splits
                 | Amount | Category  | Memo |
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I delete the "Household" split
             Then the splits list is empty
             And the transaction amount remains -100.00
@@ -193,7 +193,7 @@ Feature: Transaction Splits
                 | Amount | Category  |
                 | -90.00 | Groceries |
                 | -5.00  | Household |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             Then the split balance warning is visible
             And the split balance warning shows transaction amount "-100.00" and split total "-95.00"
 
@@ -206,7 +206,7 @@ Feature: Transaction Splits
             Given I have a workspace with a transaction:
                 | Payee          | Amount  | Category |
                 | Paystub        | 1000.00 | Income   |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I upload a split workbook with these first-worksheet rows:
                 | Category | Amount | Memo     |
                 | Salary   | 800.00 | Base pay |
@@ -224,7 +224,7 @@ Feature: Transaction Splits
                 | Amount | Category | Memo          |
                 | 1000.00 | Income  | Original row  |
                 |  -25.00 | Tax     | Existing item |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I upload a split workbook with these first-worksheet rows:
                 | Category  | Amount | Memo        |
                 | Deduction | -50.00 | Healthcare  |
@@ -244,7 +244,7 @@ Feature: Transaction Splits
             Given I have a workspace with a transaction:
                 | Payee   | Amount | Category |
                 | Paystub | 100.00 | Income   |
-            And I am on the transactions detail page for that transaction
+            And I am on the transaction details page for that transaction
             When I download the transaction split upload template
             Then an XLSX file is downloaded
             And the first worksheet contains only the headers "Category", "Amount", and "Memo"

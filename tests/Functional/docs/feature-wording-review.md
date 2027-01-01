@@ -202,7 +202,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
 
 ### Transaction splits
 
-22. **Use the same natural name for the details page.**
+22. [X] **Use the same natural name for the details page.**
     In [TransactionSplits.feature](../Features/TransactionSplits.feature#L25)
     and its repeated uses, change
     `And I am on the transactions detail page for that transaction` to
@@ -226,7 +226,7 @@ scenarios. Do not assume similar-looking steps are interchangeable.
 
 ### Workspace data
 
-25. **Correct subject–verb agreement and sentence case.**
+25. [X] **Correct subject–verb agreement and sentence case.**
     In [WorkspaceData.feature](../Features/WorkspaceData.feature#L30), use
     `And the transaction list for "My Finances" is empty` instead of
     `And the transactions for "My Finances" is empty`.

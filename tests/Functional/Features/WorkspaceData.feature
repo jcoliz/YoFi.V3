@@ -27,11 +27,11 @@ Feature: Workspace Data Administration
       When I open the manage page for "Practice"
       And I load the "Personal Finance" sample data
       Then I can see many pages of transactions in "Practice"
-      And the transactions for "My Finances" is empty
+      And the transaction list for "My Finances" is empty
 
     @id:3
     Scenario: Keep my existing data while trying sample data
-      Given My workspace has existing transactions and payee matching rules
+      Given my workspace has existing transactions and payee matching rules
       When I load the "Personal Finance" sample data
       Then my existing transactions and rules remain unchanged
       And the sample transactions and rules are available alongside them
@@ -42,8 +42,8 @@ Feature: Workspace Data Administration
       When I download sample OFX data with the default data range
       And I upload the OFX file
       Then I can see many transactions waiting for review
-      And the first page of transactions are all selected
-      And the first page of transactions have all been categorized
+      And all transactions on the first page are selected
+      And all transactions on the first page have been categorized
 
   @category:story-2222
   @category:delete-data
@@ -94,7 +94,7 @@ Feature: Workspace Data Administration
     @id:1
     @category:smoke
     Scenario: Export workspace data
-      Given My workspace has existing data spanning multiple years
+      Given my workspace has existing data spanning multiple years
       When I export my entire workspace data
       Then I should receive a file containing my workspace data
       And the exported file should include all transactions from the workspace
@@ -102,7 +102,7 @@ Feature: Workspace Data Administration
 
     @id:2
     Scenario: Export transactions for one year only
-      Given My workspace has existing data spanning multiple years
+      Given my workspace has existing data spanning multiple years
       When I export transactions for one year only
       Then I should receive a file containing only that year's transactions
       And the exported file should not include transactions from previous years
