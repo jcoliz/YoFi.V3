@@ -89,28 +89,30 @@ public class ReportsPage(IPage page) : BasePage(page)
     /// </summary>
     public async Task SelectReportAsync(string name)
     {
+        await SelectReportOptionAsync(new SelectOptionValue { Label = name });
+    }
+
+    /// <summary>
+    /// Selects a report by its option value and waits for its result.
+    /// </summary>
+    public async Task SelectReportByIdAsync(string id)
+    {
+        await SelectReportOptionAsync(new SelectOptionValue { Value = id });
+    }
+
+    private async Task SelectReportOptionAsync(SelectOptionValue option)
+    {
         await ReportSelector.WaitForAsync(new() { State = WaitForSelectorState.Visible });
-        await ReportSelector.SelectOptionAsync(new SelectOptionValue { Label = name });
-        var reportId = name switch
-        {
-            "Summary" => "",
-            "Income" => "income",
-            "Taxes" => "taxes",
-            "Expenses" => "expenses",
-            "Savings" => "savings",
-            "Transfers" => "transfers",
-            "Income Detail" => "income-detail",
-            "Taxes Detail" => "taxes-detail",
-            "Expenses Detail" => "expenses-detail",
-            "Savings Detail" => "savings-detail",
-            "All" => "all",
-            "All Detail" => "all-detail",
-            _ => throw new ArgumentException($"Unsupported report name '{name}'.", nameof(name))
-        };
+        await ReportSelector.SelectOptionAsync(option);
+        var reportId = await ReportSelector.InputValueAsync();
         await Page.WaitForURLAsync(reportId.Length == 0
             ? new Regex(@"/reports(?:\?|$)")
             : new Regex($@"/reports/{Regex.Escape(reportId)}(?:\?|$)", RegexOptions.IgnoreCase));
-        await ExpectDisplayedReportAsync(name);
+
+        var reportName = await SelectedReport.TextContentAsync();
+        await ExpectDisplayedReportAsync(
+            reportName?.Trim()
+            ?? throw new InvalidOperationException("The selected report option has no name."));
     }
 
     /// <summary>

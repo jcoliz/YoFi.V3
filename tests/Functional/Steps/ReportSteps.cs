@@ -31,6 +31,20 @@ public class ReportSteps(ITestContext _context)
     }
 
     /// <summary>
+    /// When I select the created report
+    /// </summary>
+    [When("I select the created report")]
+    [Requires(ObjectStoreKeys.CreatedReport)]
+    [Provides(ObjectStoreKeys.SelectedReport)]
+    public async Task ISelectTheCreatedReport()
+    {
+        var report = _context.ObjectStore.Get<string>(ObjectStoreKeys.CreatedReport);
+        var page = _context.GetOrCreatePage<ReportsPage>();
+        await page.SelectReportAsync(report);
+        _context.ObjectStore.Add(ObjectStoreKeys.SelectedReport, report);
+    }
+
+    /// <summary>
     /// When I select the {WorkspaceName} workspace
     /// </summary>
     [When("I select the {WorkspaceName} workspace")]

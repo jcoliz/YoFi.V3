@@ -562,3 +562,25 @@ Feature: Reports
       When I export my entire workspace data
       Then I should receive a file containing my workspace data
       And the exported file should include the created custom report
+
+    @id:5
+    Scenario: Viewer can select and view an existing custom report
+      Given editor-user owns a workspace called "Report Custom"
+      And the workspace has the following transactions:
+        | Date       | Payee       | Amount  | Category       |
+        | 2025-01-15 | Utility     | -100.00 | Home:Utilities |
+        | 2025-02-15 | Restaurant  | -40.00  | Food:Dining    |
+      And the workspace has a custom report:
+        | ID       | Name      | Category Scope | Category Column Header | Default Depth |
+        | c-home-1 | Household | Home           | Household              | 2             |
+      And "viewer" can view data in this workspace
+      And I switched to user "viewer"
+      And user visited the "Reports" page
+      And user selected the "Report Custom" workspace
+      And user selected report year 2025
+      When I select the created report
+      Then the created report should be selected
+      And the created report should be displayed
+      And the report should include the category Utilities
+      And the report should not include the category Dining
+      And the report grand total should be -100
