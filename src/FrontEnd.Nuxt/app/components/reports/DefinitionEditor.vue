@@ -339,16 +339,6 @@ function save() {
           Revert
         </button>
         <button
-          v-if="canSave && isCustom"
-          type="button"
-          class="btn btn-outline-danger"
-          :disabled="loading || saving"
-          data-test-id="delete-button"
-          @click="emit('delete')"
-        >
-          Delete
-        </button>
-        <button
           type="button"
           class="btn btn-link"
           :disabled="loading || saving"
@@ -356,6 +346,16 @@ function save() {
           @click="emit('cancel')"
         >
           Cancel
+        </button>
+        <button
+          v-if="canSave && isCustom"
+          type="button"
+          class="btn btn-outline-danger ms-auto"
+          :disabled="loading || saving"
+          data-test-id="delete-button"
+          @click="emit('delete')"
+        >
+          Delete
         </button>
       </div>
     </div>
