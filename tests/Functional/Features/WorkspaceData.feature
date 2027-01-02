@@ -91,10 +91,12 @@ Feature: Workspace Data Administration
   @category:data-export
   Rule: Export workspace data
 
+    Background:
+      Given my workspace has existing data spanning multiple years
+
     @id:1
     @category:smoke
     Scenario: Export workspace data
-      Given my workspace has existing data spanning multiple years
       When I export my entire workspace data
       Then I should receive a file containing my workspace data
       And the exported file should include all transactions from the workspace
@@ -102,7 +104,6 @@ Feature: Workspace Data Administration
 
     @id:2
     Scenario: Export transactions for one year only
-      Given my workspace has existing data spanning multiple years
       When I export transactions for one year only
       Then I should receive a file containing only that year's transactions
       And the exported file should not include transactions from previous years

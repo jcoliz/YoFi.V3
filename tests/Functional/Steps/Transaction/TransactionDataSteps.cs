@@ -99,6 +99,8 @@ public class TransactionDataSteps(ITestContext context) : TransactionStepsBase(c
     [Given("I have a workspace with the following transactions:")]
     [Given("The workspace has the following transactions:")]
     [Given("I have a transaction:")]
+    [Given("I also have a transaction:")]
+    [Given("I have the following transactions:")]
     [Requires(ObjectStoreKeys.TestControlUser)]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Provides(ObjectStoreKeys.TransactionPayee)]

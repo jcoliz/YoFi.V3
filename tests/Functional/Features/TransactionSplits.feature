@@ -92,13 +92,15 @@ Feature: Transaction Splits
     @category:scenario-2251
     Rule: Edit splits
 
-        @id:1
-        Scenario: Edit a non-first split amount
+        Background:
             Given I have a transaction for payee "Maverick Markets" with these splits:
                 | Amount | Category  | Memo |
                 | -60.00 | Groceries |      |
                 | -40.00 | Household |      |
             And I am on the transaction details page for that transaction
+
+        @id:1
+        Scenario: Edit a non-first split amount
             When I edit the "Household" split amount to -50.00
             Then the following splits are displayed:
                 | Amount | Category  | Memo |
@@ -112,11 +114,6 @@ Feature: Transaction Splits
 
             This ensures the transaction remains balanced after editing the first split amount
 
-            Given I have a transaction for payee "Maverick Markets" with these splits:
-                | Amount | Category  | Memo |
-                | -60.00 | Groceries |      |
-                | -40.00 | Household |      |
-            And I am on the transaction details page for that transaction
             When I edit the "Groceries" split amount to -70.00
             Then the following splits are displayed:
                 | Amount | Category  | Memo |
@@ -178,21 +175,19 @@ Feature: Transaction Splits
     @category:unbalanced-splits
     Rule: Handle unbalanced transactions
 
-        @id:1
-        Scenario: List shows an indicator for an unbalanced transaction
+        Background:
             Given I have a transaction for payee "Out of balance" with amount "-100.00" and these splits:
                 | Amount | Category  |
                 | -90.00 | Groceries |
                 | -5.00  | Household |
+
+        @id:1
+        Scenario: List shows an indicator for an unbalanced transaction
             When I view my transactions
             Then that transaction is shown with an unbalanced indicator
 
         @id:2
         Scenario: Details show transaction and split totals for an unbalanced transaction
-            Given I have a transaction for payee "Out of balance" with amount "-100.00" and these splits:
-                | Amount | Category  |
-                | -90.00 | Groceries |
-                | -5.00  | Household |
             And I am on the transaction details page for that transaction
             Then the split balance warning is visible
             And the split balance warning shows transaction amount "-100.00" and split total "-95.00"

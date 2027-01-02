@@ -297,6 +297,9 @@ public class ReportSteps(ITestContext _context)
     /// <summary>
     /// Then the report grand total should be {Total}
     /// </summary>
+    /// <remarks>
+    /// Note that this value must be a string because the value sometimes comes from the scenario outline.
+    /// </remarks>
     /// <param name="Total">The expected grand total of the report, as a stringified decimal value</param>
     [Then("the report grand total should be {Total}")]
     public async Task TheReportGrandTotalShouldBe(string Total)
@@ -418,6 +421,7 @@ public class ReportSteps(ITestContext _context)
     [Then("the report should show monthly amounts")]
     public Task TheReportShouldShowMonthlyAmounts() =>
         TheReportShouldShowAmounts("monthly");
+
     #endregion
 
     /// <summary>

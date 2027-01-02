@@ -102,8 +102,10 @@ Feature: Transaction Record Fields
     @category:create-transactions
     Rule: Users can create new transactions with all transaction record fields
 
-        Scenario: User sees all fields in create transaction modal
+        Background:
             Given I am on the transactions page
+
+        Scenario: User sees all fields in create transaction modal
             When I click the "Add Transaction" button
             Then I should see a create transaction modal
             And I should see the following fields in the create form:
@@ -116,7 +118,6 @@ Feature: Transaction Record Fields
                 | External ID |
 
         Scenario: User creates transaction with all fields populated
-            Given I am on the transactions page
             When I click the "Add Transaction" button
             And I fill in the following transaction fields:
                 | Field       | Value                   |
@@ -134,7 +135,6 @@ Feature: Transaction Record Fields
 
         @category:scenario-2365
         Scenario: User creates transaction with zero amount
-            Given I am on the transactions page
             When I click the "Add Transaction" button
             And I fill in the following transaction fields:
                 | Field       | Value                   |
@@ -148,7 +148,6 @@ Feature: Transaction Record Fields
             And it contains the expected list fields
 
         Scenario: Created transaction displays all fields on details page
-            Given I am on the transactions page
             When I click the "Add Transaction" button
             And I fill in the following transaction fields:
                 | Field       | Value                   |
@@ -167,11 +166,13 @@ Feature: Transaction Record Fields
     @category:scenario-2235
     Rule: User gets suggestions when entering categories
 
-        Scenario Outline: Category picker suggests existing values while editing transactions
-            Given I have a workspace with a transaction:
+        Background:
+            Given I have a transaction:
                 | Payee          | Amount | Category |
                 | Restaurant XYZ | -32.50 | Dining   |
-            And I have a workspace with a transaction:
+
+        Scenario Outline: Category picker suggests existing values while editing transactions
+            Given I also have a transaction:
                 | Payee          | Amount | Category |
                 | Uncategorized  | -32.50 |          |
             And I am on the transaction <page> page
@@ -189,10 +190,7 @@ Feature: Transaction Record Fields
                 | details  | edit split dialog  |
 
         Scenario Outline: Category picker suggests existing values while editing payee rules
-            Given I have a workspace with a transaction:
-                | Payee          | Amount | Category |
-                | Restaurant XYZ | -32.50 | Dining   |
-            And I have 1 payee matching rule in my workspace
+            Given I have 1 payee matching rule in my workspace
             And I am viewing my payee rules
             And I open the rule <surface>
             When I enter "d" in the category picker

@@ -345,10 +345,12 @@ Feature: Reports
   @category:report-years
   Rule: [User Can] View complete history of income/expenses over multiple years
 
+    Background:
+      Given editor-user owns a workspace called "Report Years"
+
     @id:1
     Scenario: Multi-year report defaults to the known transaction timeframe
-      Given editor-user owns a workspace called "Report Years"
-      And The workspace has the following transactions:
+      Given the workspace has the following transactions:
         | Date       | Payee        | Amount | Category      |
         | 2022-01-01 | Old salary   | 100.00 | Income:Salary |
         | 2024-12-31 | New salary   | 200.00 | Income:Salary |
@@ -367,8 +369,7 @@ Feature: Reports
 
     @id:2
     Scenario: User chooses a narrower year range
-      Given editor-user owns a workspace called "Report Years"
-      And The workspace has the following transactions:
+      Given the workspace has the following transactions:
         | Date       | Payee         | Amount | Category       |
         | 2022-06-15 | Old groceries | -20.00 | Food:Groceries |
         | 2023-06-15 | Groceries     | -30.00 | Food:Groceries |
@@ -388,8 +389,7 @@ Feature: Reports
 
     @id:3
     Scenario: Multi-year range and category depth are report-specific
-      Given editor-user owns a workspace called "Report Years"
-      And The workspace has the following transactions:
+      Given the workspace has the following transactions:
         | Date       | Payee   | Amount | Category             |
         | 2023-03-15 | Utility | -30.00 | Home:Utilities:Power |
         | 2024-03-15 | Utility | -40.00 | Home:Utilities:Power |
@@ -409,8 +409,7 @@ Feature: Reports
 
     @id:4
     Scenario: Reset restores report definition defaults without changing the workspace year
-      Given editor-user owns a workspace called "Report Years"
-      And The workspace has the following transactions:
+      Given the workspace has the following transactions:
         | Date       | Payee   | Amount | Category      |
         | 2023-03-15 | Salary  | 100.00 | Income:Salary |
         | 2024-03-15 | Salary  | 125.00 | Income:Salary |
