@@ -461,7 +461,7 @@ public class ReportSteps(ITestContext _context)
     [Given("the workspace has a custom report:")]
     [Requires(ObjectStoreKeys.CurrentWorkspace)]
     [Requires(ObjectStoreKeys.TestControlUser)]
-    [Requires(ObjectStoreKeys.CreatedReport)]
+    [Provides(ObjectStoreKeys.CreatedReport)]
     public async Task TheWorkspaceHasACustomReport(DataTable table)
     {
         var workspaceName = _context.ObjectStore.Get<string>(ObjectStoreKeys.CurrentWorkspace);
