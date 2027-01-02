@@ -427,23 +427,27 @@ Feature: Reports
   @category:story-2343
   Rule: [User Can] view a report in chart form
 
+    Background:
+      Given editor-user owns a workspace called "Report Charts"
+      And The workspace has the following transactions:
+        | Date       | Payee       | Amount | Category       |
+        | 2025-01-10 | Supermarket | -50.00 | Food:Groceries |
+
     @id:1
     @category:smoke
     Scenario: View an annual same-sign report as a donut chart
       When I visit the "Reports" page
+      And I select the "Report Charts" workspace
+      And I select report year 2025
       And I select the "Expenses" report
       Then the report should display a "doughnut" chart
       And the report table should remain visible
 
-    # TODO: When we have Rule background available, put this first step in the background.
-
     @id:2
     Scenario: View a mixed-sign annual report as a bar chart
-      Given editor-user owns a workspace called "Report Charts"
-      And The workspace has the following transactions:
-      | Date       | Payee        | Amount  | Category          |
-      | 2025-01-10 | Employer     | 1000.00 | Income:Salary     |
-      | 2025-02-10 | Supermarket  | -40.00  | Food:Groceries    |
+      Given The workspace has the following transactions:
+        | Date       | Payee    | Amount  | Category      |
+        | 2025-02-10 | Employer | 1000.00 | Income:Salary |
       When I visit the "Reports" page
       And I select the "Report Charts" workspace
       And I select report year 2025
@@ -453,11 +457,9 @@ Feature: Reports
 
     @id:3
     Scenario: View a monthly report as a line chart
-      Given editor-user owns a workspace called "Report Charts"
-      And The workspace has the following transactions:
-        | Date       | Payee       | Amount | Category        |
+      Given The workspace has the following transactions:
+        | Date       | Payee       | Amount | Category       |
         | 2024-01-10 | Supermarket | -40.00 | Food:Groceries |
-        | 2025-01-10 | Supermarket | -50.00 | Food:Groceries |
       When I visit the "Reports" page
       And I select the "Report Charts" workspace
       And I select the "Expenses Detail" report
@@ -469,11 +471,9 @@ Feature: Reports
 
     @id:4
     Scenario: View a multi-year report as a line chart
-      Given editor-user owns a workspace called "Report Charts"
-      And The workspace has the following transactions:
-        | Date       | Payee       | Amount | Category        |
+      Given The workspace has the following transactions:
+        | Date       | Payee       | Amount | Category       |
         | 2024-01-10 | Supermarket | -40.00 | Food:Groceries |
-        | 2025-01-10 | Supermarket | -50.00 | Food:Groceries |
       When I visit the "Reports" page
       And I select the "Report Charts" workspace
       And I select the "Expenses" report
