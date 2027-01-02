@@ -35,7 +35,7 @@ Users need to find specific transactions quickly from potentially hundreds or th
 
 ## User Stories
 
-### Story 2213: User - Quick Text Search
+### Story 2213: User - Quick Text Search [DONE]
 
 **As a** user
 **I want** to search all fields with a single text input
@@ -51,7 +51,7 @@ Users need to find specific transactions quickly from potentially hundreds or th
 
 **Focused design**: [Story 2213: Transaction Quick Text Search](TRANSACTION-QUICK-SEARCH-DESIGN.md).
 
-### Story 2214: User - Find Uncategorized Transactions
+### Story 2214: User - Find Uncategorized Transactions [DONE]
 
 **As a** user
 **I want** to filter for uncategorized transactions
@@ -59,10 +59,10 @@ Users need to find specific transactions quickly from potentially hundreds or th
 
 **Acceptance Criteria**:
 
-- [ ] Checkbox filter for "Uncategorized only"
-- [ ] Finds transactions where ANY split has an empty category; whitespace-only category input is sanitized to empty before saving
-- [ ] Transactions with mixed categorized/uncategorized splits ARE included (they need attention)
-- [ ] Works in combination with other filters (date range, text search)
+- [X] Checkbox filter for "Uncategorized only"
+- [X] Finds transactions where ANY split has an empty category; whitespace-only category input is sanitized to empty before saving
+- [X] Transactions with mixed categorized/uncategorized splits ARE included (they need attention)
+- [X] Works in combination with other filters (date range, text search)
 
 **Combined design**: [Advanced Filtering and Uncategorized Transactions](TRANSACTION-ADVANCED-FILTERING-DESIGN.md)
 implements Stories 2214 and 2216 together in the existing collapsible filter panel.
@@ -80,7 +80,7 @@ implements Stories 2214 and 2216 together in the existing collapsible filter pan
 - [ ] User can clear default filter to see all transactions
 - [ ] Preference persists in browser (localStorage)
 
-### Story 2216: User - Advanced Filtering
+### Story 2216: User - Advanced Filtering [DONE]
 
 **As a** power user
 **I want** to filter by specific fields and date ranges
@@ -88,13 +88,13 @@ implements Stories 2214 and 2216 together in the existing collapsible filter pan
 
 **Acceptance Criteria**:
 
-- [ ] Collapsible filter panel hidden by default
-- [ ] Field-specific inputs for payee, split category, and one Memo input that matches the transaction memo or any split memo
-- [ ] The dedicated Category filter and regular quick search's category predicate use the shared [category sanitization rules](PRD-TRANSACTION-SPLITS.md#category-sanitization) before matching; quick search preserves its original trimmed term for other fields and amount parsing
-- [ ] Exact amount search (matches transaction amount, not split amounts)
-- [ ] Date range quick-select buttons (Last 30d, 3mo, 12mo, This year, All time)
-- [ ] Custom date range inputs (From/To)
-- [ ] "Clear All" button resets all filters
+- [X] Collapsible filter panel hidden by default
+- [X] Field-specific inputs for payee, split category, and one Memo input that matches the transaction memo or any split memo
+- [X] The dedicated Category filter and regular quick search's category predicate use the shared [category sanitization rules](PRD-TRANSACTION-SPLITS.md#category-sanitization) before matching; quick search preserves its original trimmed term for other fields and amount parsing
+- [X] Exact amount search (matches transaction amount, not split amounts)
+- [X] Date range quick-select buttons (Last 30d, 3mo, 12mo, This year, All time)
+- [X] Custom date range inputs (From/To)
+- [X] "Clear All" button resets all filters
 
 **Combined design**: [Advanced Filtering and Uncategorized Transactions](TRANSACTION-ADVANCED-FILTERING-DESIGN.md).
 
@@ -111,7 +111,7 @@ implements Stories 2214 and 2216 together in the existing collapsible filter pan
 - [ ] Balance status visible in transaction list (indicator or badge)
 - [ ] Works in combination with other filters (date range, text search, uncategorized)
 
-### Story 2218: Reports User - Investigates underlying transactions [NEW][V3.1]
+### Story 2218: Reports User - Investigates underlying transactions [DONE]
 
 **As a** User
 **I want** discover which transactions exactly comprise one of the numbers shown
@@ -121,8 +121,8 @@ See [`PRD-REPORTS`](../reports/PRD-REPORTS.md).
 
 **Acceptance Criteria**:
 
-- [ ] When viewing a report, user can select any number to understand what transactions comprise that total.
-- [ ] Reports page will launch a navigation to a transaction page with a filter it constructs to match a report cell. Current understanding of this is that report-driven filters will be a date range (already supported), and categories with an ending wild card, e.g. "Income:*"
+- [X] When viewing a report, user can select any number to understand what transactions comprise that total.
+- [X] Reports page will launch a navigation to a transaction page with a filter it constructs to match a report cell. Current understanding of this is that report-driven filters will be a date range (already supported), and categories with an ending wild card, e.g. "Income:*"
 
 ---
 

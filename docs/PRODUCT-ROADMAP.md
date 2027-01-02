@@ -236,19 +236,19 @@ My general practice is to break release miletones down into iterations as it app
 | Story 2215 - Default Date Range                 | V3.0      |           | 🎨 Design Complete   |
 | Story 2216 - Advanced Filtering                 | B1        |           | ✅ Implemented       |
 | Story 2217 - Filter by Balance Status           | V3.1      |           | 💡 Future            |
-| Story 2218 - Reports Integration                | V3.1      |           | 💡 Future            |
+| Story 2218 - Reports Integration                | B2        | 7         | ✅ Implemented       |
 | **Feature 2204: Bank Import**                   |           |           | ✅ Implemented       |
 | Story 1 - Upload Bank File                      | A1        | 1         | ✅ Implemented       |
 | Story 2 - Review Imported Transactions          | B2        |           | ✅ Implemented       |
 | Story 3 - Manage Import State                   | B2        |           | ✅ Implemented       |
 | Story 4 - Handle Import Errors                  | B2        |           | ✅ Implemented       |
-| **Feature 2205: Payee Rules**                   |           |           | 🚧 In Progress       |
+| **Feature 2205: Payee Rules**                   |           |           | ✅ Implemented (V3)  |
 | Story 2211 - Establish Rules (CRUD)             | B2        |           | ✅ Implemented       |
 | Story 2212 - Auto-categorize on Import          | A1        | 3         | ✅ Implemented       |
 | Story 2266 - Manual Trigger Matching            | B2        | 6         | ✅ Implemented       |
 | Story 4 - Advanced Matching (Source/Amount)     | Post V3   |           | ✔️ Approved          |
 | Story 5 - Rule Cleanup                          | Post V3   |           | ✔️ Approved          |
-| **Feature 2206: Tenant Data Admin**             |           |           | ✅ Implemented       |
+| **Feature 2206: Tenant Data Admin**             |           |           | ✅ Implemented (V3)  |
 | Story 2220 - Export with Selection              | B1        | 5         | ✅ Implemented       |
 | Story 2221 - Import with Detection              | B1        | 5         | ✅ Implemented       |
 | Story 2222 - Delete All Data                    | V3.0      |           | ✅ Implemented       |
@@ -262,7 +262,7 @@ My general practice is to break release miletones down into iterations as it app
 | Story 5 - View Budget Reports                   | B3        | 8         | ✔️ Approved          |
 | Story 2345 - View Complete History Over Time    | B2        | 7         | ✅ Implemented       |
 | Story 2346 - Investigate Underlying Transactions | B2       | 7         | ✅ Implemented       |
-| Story 2280 - Define Custom Report               | B2        | 7         | ✔️ Approved          |
+| Story 2280 - Define Custom Report               | B2        | 7         | ✅ Implemented       |
 | **Feature 2208: Reports Export API**            |           |           | 🎨 Design Complete   |
 | Story 1 - Connect Excel to YoFi Reports         | B3        | 9         | 🎨 Design Complete   |
 | Story 2 - Access Multiple Workspaces from Excel | B3        | 9         | 🎨 Design Complete   |
